@@ -250,14 +250,22 @@ jobs:
   # ============================================
   # LAYER 2: DOCKER BUILD (push only)
   # ============================================
+  # Built alongside the checks, not after them: the image goes to ghcr only as `ci-<sha>` and is
+  # scanned there; `publish` gives it its real tags once every check passed (seconds, no rebuild),
+  # so an image that fails a check or the scan is never published, and `abort-on-failure` cancels
+  # the run as soon as a quick check fails.
+  #
+  # No layer cache: exporting it (mode=max) took ~3 min of a ~5 min build, to save ~20 s of
+  # installing dependencies and the apt layer; the app build runs every time anyway.
 
   docker-build:
     if: github.event_name == 'push'
-    needs: [format, lint, test, i18n, security, typecheck, e2e, migration-upgrade]
     runs-on: ubuntu-latest
     env:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       SENTRY_URL: ${{ secrets.SENTRY_URL }}
+      # the image as built, before the checks passed; `publish` gives it its real tags
+      STAGED: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
 
@@ -265,51 +273,31 @@ jobs:
 
       - uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - uses: docker/login-action@v4
-        with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # labels only (source, revision, version); the tags come with `publish`
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          flavor: |
-            latest=false
-          images: |
-            ghcr.io/${{ github.repository }}
-            deutschemodelunitednations/chase
-          tags: |
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+          images: ghcr.io/${{ github.repository }}
 
       - id: build
         uses: docker/build-push-action@v7
         with:
           context: .
-          # TODO we should consider not pushing when any vulnerabilities are found in the next step
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ env.STAGED }}
           labels: ${{ steps.meta.outputs.labels }}
           file: ./Dockerfile
-          cache-from: type=gha,scope=docker
-          cache-to: type=gha,mode=max,scope=docker
           build-args: |
             VERSION=${{ github.ref_name }}
             SHA=${{ github.sha }}
 
-      - id: split-tags
-        run: echo "fragment=$(echo "${DOCKER_METADATA_OUTPUT_TAGS}" | head -n 1)" >> "$GITHUB_OUTPUT"
-
       - uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ steps.split-tags.outputs.fragment }}
+          image-ref: ${{ env.STAGED }}
           format: 'table'
           exit-code: '1'
           ignore-unfixed: true
@@ -324,7 +312,7 @@ jobs:
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT || 'chase' }}
         run: |
           echo "::group::Extracting build artifacts from Docker image"
-          CONTAINER_ID=$(docker create "${{ steps.split-tags.outputs.fragment }}")
+          CONTAINER_ID=$(docker create "$STAGED")
           mkdir -p ./build-artifacts
           docker cp "$CONTAINER_ID:/app/release/build" ./build-artifacts/
           docker rm "$CONTAINER_ID"
@@ -356,17 +344,76 @@ jobs:
           echo "  - SENTRY_AUTH_TOKEN: Your Bugsink authentication token"
           echo "  - SENTRY_URL: Your Bugsink instance URL (e.g., https://bugsink.example.com/)"
 
+  # The staged image under its real tags (main, x.y.z, x.y, x, latest; ghcr + DockerHub), once
+  # every check, the build and its scan passed. Copies the manifest, never rebuilds.
+  publish:
+    if: github.event_name == 'push'
+    needs: [format, lint, test, i18n, security, typecheck, e2e, migration-upgrade, docker-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          flavor: |
+            latest=false
+          images: |
+            ghcr.io/${{ github.repository }}
+            deutschemodelunitednations/chase
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+
+      - name: Tag the image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          STAGED: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
+        run: |
+          args=()
+          while read -r tag; do [ -n "$tag" ] && args+=(-t "$tag"); done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" "$STAGED"
+
+  # A quick check failed: the run is cancelled, so the image build and the long checks stop instead
+  # of finishing for a commit that will not be published; the failed check keeps its red mark. Only
+  # the quick ones: a job waits for all it needs, and by the time e2e ends the image is built
+  # already, so for it the gate is `publish`.
+  abort-on-failure:
+    needs: [format, lint, i18n, security, typecheck]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   # ============================================
   # LAYER 3: DEPLOY (push to main / tag only)
   # ============================================
   # Triggers a Dokploy redeploy of the application once the new image has
-  # been built, pushed, and passed the Trivy scan above. Dokploy's per-app
+  # been built, scanned and published under its tags. Dokploy's per-app
   # deploy webhook just needs a POST to its URL — the application to
   # redeploy is encoded in the URL itself, so no body/auth header is needed.
 
   deploy:
     if: github.event_name == 'push'
-    needs: [docker-build]
+    needs: [publish]
     runs-on: ubuntu-latest
     env:
       DOKPLOY_DEPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK_URL }}
@@ -388,7 +435,7 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: [docker-build]
+    needs: [publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write

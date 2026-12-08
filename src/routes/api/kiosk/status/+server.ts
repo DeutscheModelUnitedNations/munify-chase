@@ -10,18 +10,26 @@ import type { RequestHandler } from './$types';
 const RATE_LIMIT_WINDOW_MS = 1000 * 60;
 const DEVICE_LIMIT = 60;
 const IP_LIMIT = 600;
-// In-memory only (matches the pattern in api/handlers/ai.ts); keys are
-// attacker-controlled, so entries are pruned as they expire.
+// In-memory only (matches the pattern in api/handlers/ai.ts). Keys are
+// attacker-controlled, so the map is capped and pruned once per window
+// rather than on every request.
+// ponytail: a full map refuses new keys until the next prune; a TTL store if that ever bites.
+const MAX_KEYS = 10_000;
 const requestCounts = new Map<string, { count: number; resetAt: number }>();
+let nextPruneAt = 0;
 
 function rateLimited(key: string, max: number): boolean {
 	const now = Date.now();
-	for (const [k, entry] of requestCounts) {
-		if (now > entry.resetAt) requestCounts.delete(k);
+	if (now > nextPruneAt) {
+		for (const [k, entry] of requestCounts) {
+			if (now > entry.resetAt) requestCounts.delete(k);
+		}
+		nextPruneAt = now + RATE_LIMIT_WINDOW_MS;
 	}
 
 	const entry = requestCounts.get(key);
 	if (!entry || now > entry.resetAt) {
+		if (!entry && requestCounts.size >= MAX_KEYS) return true;
 		requestCounts.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
 		return false;
 	}

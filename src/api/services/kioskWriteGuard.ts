@@ -1,6 +1,7 @@
 import {
 	GraphQLError,
 	Kind,
+	execute,
 	getOperationAST,
 	type DocumentNode,
 	type FragmentDefinitionNode,
@@ -67,27 +68,43 @@ function collectRootFieldNames(document: DocumentNode, selectionSet: SelectionSe
 	return names;
 }
 
+/** The errors that refuse this operation for a kiosk session, or undefined when it may run. */
+function kioskRefusal(
+	contextValue: unknown,
+	document: DocumentNode,
+	operationName?: string | null
+): GraphQLError[] | undefined {
+	if (!(contextValue as { isKioskSession?: boolean } | undefined)?.isKioskSession) return;
+
+	const operation = getOperationAST(document, operationName ?? undefined);
+	if (!operation || operation.operation !== 'mutation') return;
+
+	const disallowedFields = collectRootFieldNames(document, operation.selectionSet).filter(
+		(name) => !KIOSK_MUTATION_ALLOWLIST.has(name)
+	);
+	if (disallowedFields.length === 0) return;
+
+	return disallowedFields.map(
+		(name) =>
+			new GraphQLError(`Display kiosks are read-only: '${name}' is not permitted.`, {
+				extensions: { code: 'FORBIDDEN' }
+			})
+	);
+}
+
+/** Yoga's HTTP executor. */
 export const kioskWriteGuardPlugin: Plugin<{ isKioskSession?: boolean }> = {
 	onExecute({ args, setResultAndStopExecution }) {
-		if (!args.contextValue.isKioskSession) return;
-
-		const operation = getOperationAST(args.document, args.operationName ?? undefined);
-		if (!operation || operation.operation !== 'mutation') return;
-
-		const disallowedFields = collectRootFieldNames(args.document, operation.selectionSet).filter(
-			(name) => !KIOSK_MUTATION_ALLOWLIST.has(name)
-		);
-
-		if (disallowedFields.length > 0) {
-			setResultAndStopExecution({
-				data: null,
-				errors: disallowedFields.map(
-					(name) =>
-						new GraphQLError(`Display kiosks are read-only: '${name}' is not permitted.`, {
-							extensions: { code: 'FORBIDDEN' }
-						})
-				)
-			});
-		}
+		const errors = kioskRefusal(args.contextValue, args.document, args.operationName);
+		if (errors) setResultAndStopExecution({ data: null, errors });
 	}
+};
+
+/**
+ * `execute` with the same guard, for the executors that skip Yoga's plugins: the WebSocket server
+ * (rumble's `createWs`) and the SSR remote functions (`graphql.remote.ts`).
+ */
+export const guardedExecute: typeof execute = (args) => {
+	const errors = kioskRefusal(args.contextValue, args.document, args.operationName);
+	return errors ? { data: null, errors } : execute(args);
 };

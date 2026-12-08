@@ -266,7 +266,7 @@ schemaBuilder.mutationFields((t) => ({
 				const session = await findActiveSession(tx, args.sessionId);
 				// upsertVote writes past the votingVote `update` ability, so check chair rights here:
 				// without it any participant could set any seat's vote.
-				await findUpdatableCommittee(ctx, session.committeeId);
+				await findUpdatableCommittee(ctx, session.committeeId, tx);
 				return upsertVote({ tx, ...args });
 			});
 

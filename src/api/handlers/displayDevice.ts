@@ -15,6 +15,7 @@ import {
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
+import { eq, isNull, or } from 'drizzle-orm';
 import { assertMayClaim, assignmentChanges } from './helpers/displayDeviceRules';
 
 const displayDeviceLocaleEnum = enum_({
@@ -111,10 +112,10 @@ schemaBuilder.mutationFields((t) => ({
 	 * shows a pairing QR) until an organizer assigns it.
 	 *
 	 * Also (re)stamps `provisionedByUserId` with whoever is currently signed
-	 * into this device, every call — not insert-only — so it always reflects
-	 * whoever most recently completed the device flow here, not just whoever
-	 * happened to be first. That's who assignDisplayDevice lets do the
-	 * initial conference claim below.
+	 * into this device while it is still unassigned, so it reflects whoever
+	 * most recently completed the device flow here, not just whoever happened
+	 * to be first. That's who assignDisplayDevice lets do the initial
+	 * conference claim below. Once assigned, the provisioner stays.
 	 */
 	registerDisplayDevice: t.drizzleField({
 		type: DisplayDeviceRef,
@@ -132,7 +133,14 @@ schemaBuilder.mutationFields((t) => ({
 				.values({ id: args.id, lastSeenAt: new Date(), provisionedByUserId })
 				.onConflictDoUpdate({
 					target: schema.displayDevice.id,
-					set: { lastSeenAt: new Date(), provisionedByUserId }
+					set: { lastSeenAt: new Date(), provisionedByUserId },
+					// The id is on screen as the pairing QR. Taking over a display that is already
+					// assigned would hand its conference to whoever signs in with that id, so only
+					// its own provisioner refreshes it; anyone else gets "not found" below.
+					setWhere: or(
+						isNull(schema.displayDevice.conferenceId),
+						eq(schema.displayDevice.provisionedByUserId, provisionedByUserId)
+					)
 				});
 
 			pubsub.updated(args.id);
@@ -174,8 +182,10 @@ schemaBuilder.mutationFields((t) => ({
 			// that ability just makes sure the write below can even touch this
 			// row, this is "and only into a conference you're allowed to add
 			// devices to".
+			const device = await db.query.displayDevice.findFirst({ where: { id: args.id } });
+			if (!device) throw new GraphQLError('Display device not found');
+
 			if (args.conferenceId !== undefined && !isGlobalAdmin(ctx)) {
-				const device = await db.query.displayDevice.findFirst({ where: { id: args.id } });
 				const userId = ctx.mustBeLoggedIn().sub;
 				const conferenceId = assertMayClaim({ device, userId, conferenceId: args.conferenceId });
 				const membership = await db.query.conferenceUser.findFirst({
@@ -190,8 +200,6 @@ schemaBuilder.mutationFields((t) => ({
 				}
 			}
 
-			const set = assignmentChanges(args);
-
 			if (args.committeeId) {
 				const committee = await db.query.committee.findFirst({
 					where: { id: args.committeeId }
@@ -200,25 +208,26 @@ schemaBuilder.mutationFields((t) => ({
 					throw new GraphQLError('Committee not found');
 				}
 				const effectiveConferenceId =
-					args.conferenceId !== undefined
-						? args.conferenceId
-						: (
-								await db.query.displayDevice.findFirst({
-									where: { id: args.id }
-								})
-							)?.conferenceId;
+					args.conferenceId !== undefined ? args.conferenceId : device.conferenceId;
 				if (committee.conferenceId !== effectiveConferenceId) {
 					throw new GraphQLError('Committee does not belong to the assigned conference');
 				}
 			}
 
-			await db
+			// Only while the device still sits in the conference checked above: a concurrent
+			// reassignment must not leave it with a committee of its old conference.
+			const updated = await db
 				.update(schema.displayDevice)
-				.set(set)
+				.set(assignmentChanges(args, device.conferenceId))
 				.where(
-					(await ctx.abilities.displayDevice.filter('update')).merge({ where: { id: args.id } }).sql
-						.where
-				);
+					(await ctx.abilities.displayDevice.filter('update')).merge({
+						where: { id: args.id, conferenceId: device.conferenceId ?? { isNull: true } }
+					}).sql.where
+				)
+				.returning({ id: schema.displayDevice.id });
+			if (updated.length === 0) {
+				throw new GraphQLError('This display was changed meanwhile, or you may not change it');
+			}
 
 			pubsub.updated(args.id);
 

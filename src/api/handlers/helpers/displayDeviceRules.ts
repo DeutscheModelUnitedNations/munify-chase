@@ -30,8 +30,9 @@ export function assertMayClaim({
 }
 
 /**
- * The columns an assignment writes: the fields given (`null` clears one), and the committee
- * cleared along with the conference, since a committee always belongs to a conference.
+ * The columns an assignment writes: the fields given (`null` clears one). A committee always
+ * belongs to a conference, so moving the device to another conference (or none) clears the
+ * committee unless a new one comes with it; the caller checks that one belongs.
  */
 export function assignmentChanges<
 	A extends {
@@ -41,11 +42,14 @@ export function assignmentChanges<
 		locale?: string | null;
 		timezone?: string | null;
 	}
->(args: A) {
+>(args: A, currentConferenceId: string | null) {
 	const fields = givenFields({
 		args,
 		keys: [],
 		clearable: ['conferenceId', 'committeeId', 'name', 'locale', 'timezone']
 	});
-	return args.conferenceId === null ? { ...fields, committeeId: null } : fields;
+	const moved = args.conferenceId !== undefined && args.conferenceId !== currentConferenceId;
+	return args.conferenceId === null || (moved && args.committeeId === undefined)
+		? { ...fields, committeeId: null }
+		: fields;
 }

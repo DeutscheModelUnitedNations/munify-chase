@@ -39,23 +39,37 @@ describe('assertMayClaim', () => {
 
 describe('assignmentChanges', () => {
 	test('writes only the fields given, null clears one', () => {
-		expect(assignmentChanges({ name: 'Room 1', timezone: null })).toEqual({
+		expect(assignmentChanges({ name: 'Room 1', timezone: null }, 'conf')).toEqual({
 			name: 'Room 1',
 			timezone: null
 		});
 	});
 
 	test('clearing the conference clears the committee too', () => {
-		expect(assignmentChanges({ conferenceId: null, committeeId: 'c1' })).toEqual({
+		expect(assignmentChanges({ conferenceId: null, committeeId: 'c1' }, 'conf')).toEqual({
 			conferenceId: null,
 			committeeId: null
 		});
 	});
 
 	test('a new conference keeps the committee given with it', () => {
-		expect(assignmentChanges({ conferenceId: 'conf', committeeId: 'c1' })).toEqual({
+		expect(assignmentChanges({ conferenceId: 'conf', committeeId: 'c1' }, null)).toEqual({
 			conferenceId: 'conf',
 			committeeId: 'c1'
+		});
+	});
+
+	test('moving to another conference clears a committee not given with it', () => {
+		expect(assignmentChanges({ conferenceId: 'other' }, 'conf')).toEqual({
+			conferenceId: 'other',
+			committeeId: null
+		});
+	});
+
+	test('resending the same conference keeps the committee', () => {
+		expect(assignmentChanges({ conferenceId: 'conf', name: 'Hall' }, 'conf')).toEqual({
+			conferenceId: 'conf',
+			name: 'Hall'
 		});
 	});
 });

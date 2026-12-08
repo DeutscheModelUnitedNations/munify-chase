@@ -24,18 +24,13 @@ abilityBuilder.displayDevice.allow('read').when((ctx) => {
 	if (isGlobalAdmin(ctx)) {
 		return { where: {} };
 	}
-	// The shared kiosk account may read any device row, including revoked
-	// ones — per-device scoping comes from the deviceId the kiosk queries,
-	// not the identity. Excluding revoked rows here used to seem like the
-	// obvious extra lockout, but it actively breaks revocation: a revoked
-	// device's own live query on itself is how /kiosk notices `revoked` and
-	// shows the "you've been revoked" screen. Once that row disappeared from
-	// its own read filter, the by-id query started throwing (findFirst
-	// required, nothing matched), which surfaced through the live
-	// subscription as a dropped connection — an "offline" banner instead of
-	// the revoked message, on the one row a revoked kiosk most needs to see.
+	// A kiosk session reads the devices its signed-in person paired, revoked
+	// ones included: a revoked device's own live query on itself is how
+	// /kiosk notices `revoked` and shows the "you've been revoked" screen.
+	// Hiding revoked rows made that by-id query throw (findFirst required),
+	// which surfaced as an "offline" banner instead of the revoked message.
 	if (isDisplayKiosk(ctx)) {
-		return { where: {} };
+		return { where: { provisionedByUserId: ctx.mustBeLoggedIn().sub } };
 	}
 	// Conference admins and team members see devices assigned to one of
 	// their conferences only. Unassigned devices are explicitly excluded

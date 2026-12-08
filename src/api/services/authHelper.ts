@@ -104,10 +104,15 @@ export function isTeamInConference(ctx: Context) {
 
 /**
  * Who may read a conference: its participants, or a kiosk session (read-only, see
- * `isDisplayKiosk`), which reads any conference that has a display that isn't revoked.
+ * `isDisplayKiosk`). A kiosk reads only conferences of displays the signed-in person paired
+ * themselves (`provisionedByUserId`), so a stolen Pi or a device-flow token can't read the
+ * other conferences that happen to have displays.
  */
 export function readableConference(ctx: Context) {
-	return isDisplayKiosk(ctx) ? { displayDevices: { revoked: false } } : isParticipant(ctx);
+	if (!isDisplayKiosk(ctx)) return isParticipant(ctx);
+	const userId = sessionUserId(ctx);
+	if (!userId) return NO_ROWS;
+	return { displayDevices: { revoked: false, provisionedByUserId: userId } };
 }
 
 /** `readableConference` for a row that belongs to a conference. */

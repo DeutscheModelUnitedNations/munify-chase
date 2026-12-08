@@ -6,6 +6,13 @@
 	import { locales } from '#lib/paraglide/runtime';
 	import toast from 'svelte-french-toast';
 	import { promiseToastStrings } from '#lib/utils/toast';
+	import {
+		assignArgs,
+		canClaim as canClaimFor,
+		conferenceOptionsFor as optionsFor,
+		type Draft,
+		type Viewer
+	} from './displays';
 
 	const user = await getCurrentUser();
 	// Any staff member — including a global/conference admin — can end up
@@ -72,14 +79,12 @@
 			.filter((cu) => cu.conferenceUserType === 'ADMIN' || cu.conferenceUserType === 'TEAM')
 			.map((cu) => cu.conferenceId)
 	);
-	// Whoever provisioned a still-unassigned device may claim it — see the
-	// same check, resolver-side, in assignDisplayDevice.
-	function canClaim(d: {
-		conferenceId: string | null;
-		provisionedByUserId: string | null;
-	}): boolean {
-		return !isGlobalAdminUser && d.conferenceId === null && d.provisionedByUserId === user.id;
-	}
+	const viewer: Viewer = {
+		isGlobalAdmin: isGlobalAdminUser,
+		userId: user.id,
+		adminOrTeamConferenceIds: myAdminOrTeamConferenceIds
+	};
+	const canClaim = (d: Parameters<typeof canClaimFor>[1]) => canClaimFor(viewer, d);
 
 	const focusId = page.url.searchParams.get('focus');
 
@@ -132,14 +137,7 @@
 			})
 		: null;
 
-	type Draft = {
-		name: string;
-		conferenceId: string;
-		committeeId: string;
-		locale: (typeof locales)[number] | '';
-		timezone: string;
-	};
-	let drafts = $state<Record<string, Draft>>({});
+	let drafts = $state<Record<string, Draft<(typeof locales)[number]>>>({});
 
 	// Seed an editable draft for every device id once it appears. Done in an
 	// effect (not during render) so we never mutate $state while deriving.
@@ -161,24 +159,8 @@
 		return (conferences ?? []).find((c) => c.id === conferenceId)?.committees ?? [];
 	}
 
-	// Global admins may assign into any conference; a claiming non-admin only
-	// into one of their own ADMIN/TEAM conferences (see myAdminOrTeamConferenceIds).
-	function conferenceOptionsFor(d: {
-		conferenceId: string | null;
-		provisionedByUserId: string | null;
-		conference?: { id: string; title: string } | null;
-	}) {
-		if (isGlobalAdminUser) return conferences ?? [];
-		if (!canClaim(d)) {
-			// Locked (view-only) select for this viewer — still show the
-			// device's own already-assigned conference as its one option
-			// (from the device row itself, not the separate `conferences`
-			// list, which is scoped to conferences *this* viewer has a role
-			// in and may not include it) so the dropdown reflects reality
-			// instead of rendering blank.
-			return d.conference ? [d.conference] : [];
-		}
-		return (conferences ?? []).filter((c) => myAdminOrTeamConferenceIds.has(c.id));
+	function conferenceOptionsFor(d: Parameters<typeof optionsFor>[1]) {
+		return optionsFor(viewer, d, conferences ?? []);
 	}
 
 	let busy = $state<string | null>(null);
@@ -192,23 +174,7 @@
 		try {
 			await toast.promise(
 				client.mutate.assignDisplayDevice({
-					__args: {
-						id,
-						name: d.name.trim() === '' ? null : d.name.trim(),
-						// Conference (re)assignment is normally a global-admin-only
-						// action; the one exception is the device's own provisioner
-						// claiming it while unassigned (canClaim). Everyone else has
-						// the select disabled, so omitting the arg entirely — rather
-						// than resending the unchanged value — keeps them from
-						// tripping the server-side guard on every unrelated
-						// settings save.
-						...(isGlobalAdminUser || canClaim(device)
-							? { conferenceId: d.conferenceId === '' ? null : d.conferenceId }
-							: {}),
-						committeeId: d.committeeId === '' ? null : d.committeeId,
-						locale: d.locale === '' ? null : d.locale,
-						timezone: d.timezone === '' ? null : d.timezone
-					},
+					__args: assignArgs(viewer, device, id, d),
 					id: true
 				}),
 				promiseToastStrings(targetName, 'update')

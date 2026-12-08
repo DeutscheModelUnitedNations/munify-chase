@@ -1,0 +1,51 @@
+import { GraphQLError } from 'graphql';
+import { givenFields } from './givenFields';
+
+/**
+ * Throws unless a non-admin may make this conference change: the initial claim of a still
+ * unassigned device they provisioned themselves. Re-assigning or unassigning stays a global-admin
+ * action. Whether the target conference is one of the caller's ADMIN/TEAM conferences is the
+ * caller's check (it needs the database). Returns that conference.
+ */
+export function assertMayClaim({
+	device,
+	userId,
+	conferenceId
+}: {
+	device: { conferenceId: string | null; provisionedByUserId: string | null } | undefined;
+	userId: string;
+	conferenceId: string | null;
+}): string {
+	if (!device) throw new GraphQLError('Display device not found');
+	if (device.conferenceId !== null) {
+		throw new GraphQLError('Only global admins can reassign or unassign a display device');
+	}
+	if (device.provisionedByUserId !== userId) {
+		throw new GraphQLError('Only the team member who provisioned this device can claim it');
+	}
+	if (conferenceId === null) {
+		throw new GraphQLError('Only global admins can unassign a display device');
+	}
+	return conferenceId;
+}
+
+/**
+ * The columns an assignment writes: the fields given (`null` clears one), and the committee
+ * cleared along with the conference, since a committee always belongs to a conference.
+ */
+export function assignmentChanges<
+	A extends {
+		conferenceId?: string | null;
+		committeeId?: string | null;
+		name?: string | null;
+		locale?: string | null;
+		timezone?: string | null;
+	}
+>(args: A) {
+	const fields = givenFields({
+		args,
+		keys: [],
+		clearable: ['conferenceId', 'committeeId', 'name', 'locale', 'timezone']
+	});
+	return args.conferenceId === null ? { ...fields, committeeId: null } : fields;
+}

@@ -15,6 +15,7 @@ import {
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
+import { assertMayClaim, assignmentChanges } from './helpers/displayDeviceRules';
 
 const displayDeviceLocaleEnum = enum_({
 	tsName: 'displayDeviceLocale'
@@ -174,49 +175,22 @@ schemaBuilder.mutationFields((t) => ({
 			// row, this is "and only into a conference you're allowed to add
 			// devices to".
 			if (args.conferenceId !== undefined && !isGlobalAdmin(ctx)) {
-				const device = await db.query.displayDevice.findFirst({
-					where: { id: args.id }
-				});
-				if (!device) {
-					throw new GraphQLError('Display device not found');
-				}
-				if (device.conferenceId !== null) {
-					throw new GraphQLError('Only global admins can reassign or unassign a display device');
-				}
+				const device = await db.query.displayDevice.findFirst({ where: { id: args.id } });
 				const userId = ctx.mustBeLoggedIn().sub;
-				if (device.provisionedByUserId !== userId) {
-					throw new GraphQLError('Only the team member who provisioned this device can claim it');
-				}
-				if (args.conferenceId !== null) {
-					const membership = await db.query.conferenceUser.findFirst({
-						where: {
-							conferenceId: args.conferenceId,
-							conferenceUserType: { in: ['ADMIN', 'TEAM'] },
-							user: { id: userId }
-						}
-					});
-					if (!membership) {
-						throw new GraphQLError('You are not an admin or team member of that conference');
+				const conferenceId = assertMayClaim({ device, userId, conferenceId: args.conferenceId });
+				const membership = await db.query.conferenceUser.findFirst({
+					where: {
+						conferenceId,
+						conferenceUserType: { in: ['ADMIN', 'TEAM'] },
+						user: { id: userId }
 					}
-				} else {
-					// Clearing an already-unassigned device to `null` is a no-op
-					// a non-admin has no reason to send, and "unassign" is
-					// otherwise an admin-only action — reject it explicitly
-					// rather than silently no-op-ing.
-					throw new GraphQLError('Only global admins can unassign a display device');
+				});
+				if (!membership) {
+					throw new GraphQLError('You are not an admin or team member of that conference');
 				}
 			}
 
-			const set: Partial<typeof schema.displayDevice.$inferInsert> = {};
-			if (args.conferenceId !== undefined) set.conferenceId = args.conferenceId;
-			if (args.committeeId !== undefined) set.committeeId = args.committeeId;
-			if (args.name !== undefined) set.name = args.name;
-			if (args.locale !== undefined) set.locale = args.locale;
-			if (args.timezone !== undefined) set.timezone = args.timezone;
-			// Clearing the conference also clears the committee — a committee
-			// always belongs to a conference, so leaving committeeId set with a
-			// null conferenceId would orphan the FK.
-			if (args.conferenceId === null) set.committeeId = null;
+			const set = assignmentChanges(args);
 
 			if (args.committeeId) {
 				const committee = await db.query.committee.findFirst({

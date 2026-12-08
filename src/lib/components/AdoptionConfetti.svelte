@@ -36,7 +36,13 @@
 		const interval = setInterval(() => {
 			now = Date.now();
 		}, 1000);
-		return () => clearInterval(interval);
+		return () => {
+			clearInterval(interval);
+			// The kiosk remounts this per committee; unclosed contexts pile up
+			// until the browser refuses to create new ones.
+			audioCtx?.close().catch(() => {});
+			audioCtx = null;
+		};
 	});
 
 	// --- Gong sound (kiosk only) ---------------------------------------------

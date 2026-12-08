@@ -2,29 +2,30 @@ import { db } from '#api/db/db';
 import { isValidNanoid } from '#lib/helpers/nanoid';
 import type { RequestHandler } from './$types';
 
-// Unauthenticated + hits the DB on every call, so it's rate-limited per
-// client IP. Real traffic is one paired Pi polling every PROVISION_PROBE_
-// INTERVAL (30s default) — generous headroom above that for NATted venues
-// where many displays can share one public IP.
+// Unauthenticated + hits the DB on every call, so it's rate-limited. Real
+// traffic is one paired Pi polling every PROVISION_PROBE_INTERVAL (30s
+// default). Valid probes are counted per deviceId, so a guest on the same
+// venue NAT can't starve the displays; the per-IP cap only bounds DB load
+// from random ids and sits far above what a venue's displays together send.
 const RATE_LIMIT_WINDOW_MS = 1000 * 60;
-const RATE_LIMIT_MAX = 60;
-// In-memory only (matches the pattern in api/handlers/ai.ts); IPs are
-// attacker-controlled unlike that handler's userId keys, so entries are
-// pruned as they expire rather than left to accumulate forever.
+const DEVICE_LIMIT = 60;
+const IP_LIMIT = 600;
+// In-memory only (matches the pattern in api/handlers/ai.ts); keys are
+// attacker-controlled, so entries are pruned as they expire.
 const requestCounts = new Map<string, { count: number; resetAt: number }>();
 
-function rateLimited(ip: string): boolean {
+function rateLimited(key: string, max: number): boolean {
 	const now = Date.now();
-	for (const [key, entry] of requestCounts) {
-		if (now > entry.resetAt) requestCounts.delete(key);
+	for (const [k, entry] of requestCounts) {
+		if (now > entry.resetAt) requestCounts.delete(k);
 	}
 
-	const entry = requestCounts.get(ip);
+	const entry = requestCounts.get(key);
 	if (!entry || now > entry.resetAt) {
-		requestCounts.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+		requestCounts.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
 		return false;
 	}
-	if (entry.count >= RATE_LIMIT_MAX) return true;
+	if (entry.count >= max) return true;
 	entry.count++;
 	return false;
 }
@@ -56,13 +57,16 @@ function rateLimited(ip: string): boolean {
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
 export const GET: RequestHandler = async ({ url, getClientAddress }) => {
-	if (rateLimited(getClientAddress())) {
-		return new Response('Too many requests', { status: 429, headers: NO_STORE });
-	}
-
 	const deviceId = url.searchParams.get('deviceId');
 	if (!deviceId || !isValidNanoid(deviceId)) {
 		return new Response('Missing or invalid deviceId', { status: 400, headers: NO_STORE });
+	}
+
+	if (
+		rateLimited(`device:${deviceId}`, DEVICE_LIMIT) ||
+		rateLimited(`ip:${getClientAddress()}`, IP_LIMIT)
+	) {
+		return new Response('Too many requests', { status: 429, headers: NO_STORE });
 	}
 
 	const device = await db.query.displayDevice.findFirst({

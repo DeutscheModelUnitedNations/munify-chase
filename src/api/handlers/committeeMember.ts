@@ -2,11 +2,10 @@ import { db, schema } from '#api/db/db';
 import { abilityBuilder, schemaBuilder, object, pubsub as rumblePubsub, query } from '#api/rumble';
 import {
 	isAdminInConference,
-	isDisplayKiosk,
-	isParticipantInConference,
 	isTeamInConference,
 	linkedDelegator,
-	SYNCED_CONFERENCE
+	SYNCED_CONFERENCE,
+	readableInConference
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
@@ -24,14 +23,9 @@ abilityBuilder.committeeMember.allow('read').when(
 );
 
 abilityBuilder.committeeMember.allow('read').when((ctx) => {
-	if (isDisplayKiosk(ctx)) {
-		return {
-			where: { committee: { conference: { displayDevices: { revoked: false } } } }
-		};
-	}
 	return {
 		where: {
-			committee: isParticipantInConference(ctx)
+			committee: readableInConference(ctx)
 		}
 	};
 });

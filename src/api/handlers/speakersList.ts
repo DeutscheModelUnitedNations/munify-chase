@@ -10,11 +10,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { assertFindFirstExists, mapNullFieldsToUndefined } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
-import {
-	isTeamInConference,
-	isParticipantInConference,
-	isDisplayKiosk
-} from '#api/services/authHelper';
+import { isTeamInConference, readableInConference } from '#api/services/authHelper';
 import type { HandlerContext, Transaction } from './helpers/scopedLookups';
 import {
 	derivePhase,
@@ -24,17 +20,10 @@ import {
 } from './helpers/speakersListTimer';
 
 abilityBuilder.speakersList.allow('read').when((ctx) => {
-	if (isDisplayKiosk(ctx)) {
-		return {
-			where: {
-				agendaItem: { committee: { conference: { displayDevices: { revoked: false } } } }
-			}
-		};
-	}
 	return {
 		where: {
 			agendaItem: {
-				committee: isParticipantInConference(ctx)
+				committee: readableInConference(ctx)
 			}
 		}
 	};

@@ -97,7 +97,7 @@ abilityBuilder.displayDevice.allow('delete').when((ctx) => {
 	};
 });
 
-export const DisplayDeviceRef = object({
+const DisplayDeviceRef = object({
 	table: 'displayDevice'
 });
 

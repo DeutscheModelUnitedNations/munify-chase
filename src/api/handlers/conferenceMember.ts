@@ -9,10 +9,9 @@ import {
 } from '#api/rumble';
 import {
 	isAdminInConference,
-	isParticipantInConference,
 	linkedDelegator,
 	SYNCED_CONFERENCE,
-	isDisplayKiosk
+	readableInConference
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
@@ -28,11 +27,8 @@ abilityBuilder.conferenceMember.allow('read').when(
 );
 
 abilityBuilder.conferenceMember.allow('read').when((ctx) => {
-	if (isDisplayKiosk(ctx)) {
-		return { where: { conference: { displayDevices: { revoked: false } } } };
-	}
 	return {
-		where: isParticipantInConference(ctx)
+		where: readableInConference(ctx)
 	};
 });
 

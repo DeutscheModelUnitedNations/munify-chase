@@ -9,10 +9,9 @@ import {
 } from '#api/rumble';
 import {
 	isAdminInConference,
-	isParticipantInConference,
 	linkedDelegator,
 	SYNCED_CONFERENCE,
-	isDisplayKiosk
+	readableInConference
 } from '#api/services/authHelper';
 import {
 	assertFindFirstExists,
@@ -41,11 +40,8 @@ abilityBuilder.representation.allow('read').when(
 );
 
 abilityBuilder.representation.allow('read').when((ctx) => {
-	if (isDisplayKiosk(ctx)) {
-		return { where: { conference: { displayDevices: { revoked: false } } } };
-	}
 	return {
-		where: isParticipantInConference(ctx)
+		where: readableInConference(ctx)
 	};
 });
 

@@ -4,10 +4,9 @@ import { ConferenceMemberRef, ConferenceMemberWhereInput } from './conferenceMem
 import {
 	isAdmin,
 	isGlobalAdmin,
-	isParticipant,
 	linkedDelegator,
 	SYNCED_CONFERENCE,
-	isDisplayKiosk
+	readableConference
 } from '#api/services/authHelper';
 import { assertFindFirstExists, mapNullFieldsToUndefined } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
@@ -25,10 +24,7 @@ abilityBuilder.conference.allow('read').when((ctx) => {
 	// A display kiosk may read any conference that has a non-revoked device
 	// assigned; the kiosk only ever queries the single conferenceId from its
 	// own device row.
-	if (isDisplayKiosk(ctx)) {
-		return { where: { displayDevices: { revoked: false } } };
-	}
-	return { where: isParticipant(ctx) };
+	return { where: readableConference(ctx) };
 });
 
 abilityBuilder.conference.allow('update').when((ctx) => {

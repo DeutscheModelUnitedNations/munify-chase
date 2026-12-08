@@ -102,6 +102,19 @@ export function isTeamInConference(ctx: Context) {
 	};
 }
 
+/**
+ * Who may read a conference: its participants, or a kiosk session (read-only, see
+ * `isDisplayKiosk`), which reads any conference that has a display that isn't revoked.
+ */
+export function readableConference(ctx: Context) {
+	return isDisplayKiosk(ctx) ? { displayDevices: { revoked: false } } : isParticipant(ctx);
+}
+
+/** `readableConference` for a row that belongs to a conference. */
+export function readableInConference(ctx: Context) {
+	return { conference: readableConference(ctx) };
+}
+
 export function isParticipantInConference(ctx: Context) {
 	return {
 		conference: isParticipant(ctx)
@@ -132,7 +145,7 @@ export function isAdmin(ctx: Context) {
 	};
 }
 
-export function isParticipant(ctx: Context) {
+function isParticipant(ctx: Context) {
 	if (isGlobalAdmin(ctx)) {
 		return ANY_ROW;
 	}

@@ -1,20 +1,13 @@
 import { db, schema } from '#api/db/db';
 import { abilityBuilder, schemaBuilder, object, pubsub as rumblePubsub, query } from '#api/rumble';
-import {
-	isTeamInConference,
-	isParticipantInConference,
-	isDisplayKiosk
-} from '#api/services/authHelper';
+import { isTeamInConference, readableInConference } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { findUpdatableCommittee, type HandlerContext } from './helpers/scopedLookups';
 import { sessionStartColumns, setActiveSession } from './helpers/committeeSessions';
 
 abilityBuilder.rollCallSession.allow('read').when((ctx) => {
-	if (isDisplayKiosk(ctx)) {
-		return { where: { committee: { conference: { displayDevices: { revoked: false } } } } };
-	}
-	return { where: { committee: isParticipantInConference(ctx) } };
+	return { where: { committee: readableInConference(ctx) } };
 });
 
 abilityBuilder.rollCallSession.allow('update').when((ctx) => ({

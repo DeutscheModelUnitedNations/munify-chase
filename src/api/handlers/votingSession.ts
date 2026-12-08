@@ -8,11 +8,10 @@ import {
 	query
 } from '#api/rumble';
 import {
-	isDisplayKiosk,
 	isTeamInConference,
-	isParticipantInConference,
 	linkedDelegator,
-	SYNCED_CONFERENCE
+	SYNCED_CONFERENCE,
+	readableInConference
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { eq } from 'drizzle-orm';
@@ -33,10 +32,7 @@ import {
 } from './helpers/votingRules';
 
 abilityBuilder.votingSession.allow('read').when((ctx) => {
-	if (isDisplayKiosk(ctx)) {
-		return { where: { committee: { conference: { displayDevices: { revoked: false } } } } };
-	}
-	return { where: { committee: isParticipantInConference(ctx) } };
+	return { where: { committee: readableInConference(ctx) } };
 });
 
 // The outcome of the vote that concluded a paper, for the linked DELEGATOR (`docs/plans/delegator-link.md`).
@@ -52,14 +48,7 @@ abilityBuilder.votingSession.allow('update').when((ctx) => ({
 }));
 
 abilityBuilder.votingVote.allow('read').when((ctx) => {
-	if (isDisplayKiosk(ctx)) {
-		return {
-			where: {
-				votingSession: { committee: { conference: { displayDevices: { revoked: false } } } }
-			}
-		};
-	}
-	return { where: { votingSession: { committee: isParticipantInConference(ctx) } } };
+	return { where: { votingSession: { committee: readableInConference(ctx) } } };
 });
 
 abilityBuilder.votingVote.allow('update').when((ctx) => ({

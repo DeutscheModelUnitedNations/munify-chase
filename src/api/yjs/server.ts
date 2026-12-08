@@ -18,7 +18,8 @@ import {
 	isDisplayKiosk,
 	isParticipantInConference,
 	isPaperEditor,
-	isTeamInConference
+	isTeamInConference,
+	readableInConference
 } from '#api/services/authHelper';
 import { authenticatedEvent } from '#api/services/auth';
 import { READ_ONLY_DOWNGRADE_STATELESS_MESSAGE } from '#lib/api/yjs/statelessMessages';
@@ -83,7 +84,7 @@ async function authorize(paperId: string, ctx: Context): Promise<AuthResult> {
 		const paper = await db.query.resolutionPaper.findFirst({
 			where: {
 				id: paperId,
-				committee: { conference: { displayDevices: { revoked: false } } }
+				committee: readableInConference(ctx)
 			}
 		});
 		return paper ? { allowed: true, canWrite: false } : { allowed: false, canWrite: false };

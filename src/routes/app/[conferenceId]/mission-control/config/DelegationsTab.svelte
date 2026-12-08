@@ -1,36 +1,16 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages';
-	import BasicCard from '$lib/components/BasicCard.svelte';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { nanoid } from '$lib/helpers/nanoid';
+	import { m } from '#lib/paraglide/messages';
+	import BasicCard from '#lib/components/BasicCard.svelte';
+	import { client } from '#lib/api/rumbleClient/client';
+	import { nanoid } from '#lib/helpers/nanoid';
 	import toast from 'svelte-french-toast';
-	import { promiseToastStrings } from '$lib/utils/toast';
-	import Flag from '$lib/components/Flag.svelte';
-	import { getTranslatedCountryNameFromAlpha3Code } from '$lib/utils/nationTranslationHelper.svelte';
-	import AddCountriesModal from '$lib/components/AddCountriesModal.svelte';
+	import { promiseToastStrings } from '#lib/utils/toast';
+	import Flag from '#lib/components/Flag.svelte';
+	import { getTranslatedCountryNameFromAlpha3Code } from '#lib/utils/nationTranslationHelper.svelte';
+	import AddCountriesModal from '#lib/components/AddCountriesModal.svelte';
 	import EditDelegationModal from './EditDelegationModal.svelte';
-
-	interface Representation {
-		id: string;
-		name: string | null;
-		alpha2Code: string | null;
-		alpha3Code: string | null;
-		type: string;
-		faIcon: string | null;
-	}
-
-	interface Committee {
-		id: string;
-		name: string;
-		abbreviation: string;
-		members: {
-			id: string;
-			representation: {
-				id: string;
-				type: string;
-			};
-		}[];
-	}
+	import RowActions from './RowActions.svelte';
+	import { committeesSeating, type Committee, type Representation } from './delegations';
 
 	interface Props {
 		conferenceId: string;
@@ -51,8 +31,7 @@
 	}
 
 	function getCommitteesForDelegation(representationId: string): string {
-		return committees
-			.filter((c) => c.members.some((cm) => cm.representation.id === representationId))
+		return committeesSeating({ committees, representationId })
 			.map((c) => c.abbreviation)
 			.join(', ');
 	}
@@ -122,22 +101,11 @@
 								{getCommitteesForDelegation(delegation.id) || '—'}
 							</td>
 							<td>
-								<div class="flex gap-1">
-									<button
-										class="btn btn-ghost btn-sm"
-										onclick={() => openEditModal(delegation)}
-										aria-label={m.edit()}
-									>
-										<i class="fas fa-pen text-sm"></i>
-									</button>
-									<button
-										class="btn btn-ghost btn-sm text-error"
-										onclick={() => deleteDelegation(delegation.id)}
-										aria-label={m.deleteRepresentation()}
-									>
-										<i class="fas fa-trash text-sm"></i>
-									</button>
-								</div>
+								<RowActions
+									onEdit={() => openEditModal(delegation)}
+									onDelete={() => deleteDelegation(delegation.id)}
+									deleteLabel={m.deleteRepresentation()}
+								/>
 							</td>
 						</tr>
 					{/each}
@@ -148,7 +116,7 @@
 
 	<div class="mt-6">
 		<button class="btn btn-primary" onclick={() => (addCountriesModalOpen = true)}>
-			<i class="fas fa-plus"></i>
+			<i aria-hidden="true" class="ph-fill ph-plus"></i>
 			{m.addRepresentation()}
 		</button>
 	</div>

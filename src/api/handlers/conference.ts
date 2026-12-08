@@ -1,9 +1,25 @@
-import { db, schema } from '$api/db/db';
-import { abilityBuilder, object, query, schemaBuilder, pubsub as rumblePubsub } from '$api/rumble';
+import { db, schema } from '#api/db/db';
+import { abilityBuilder, object, query, schemaBuilder, pubsub as rumblePubsub } from '#api/rumble';
 import { ConferenceMemberRef, ConferenceMemberWhereInput } from './conferenceMember';
-import { isAdmin, isDisplayKiosk, isGlobalAdmin, isParticipant } from '$api/services/authHelper';
+import {
+	isAdmin,
+	isGlobalAdmin,
+	isParticipant,
+	linkedDelegator,
+	SYNCED_CONFERENCE,
+	isDisplayKiosk
+} from '#api/services/authHelper';
 import { assertFindFirstExists, mapNullFieldsToUndefined } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
+import { assertNotManagedByDelegator } from '#api/services/link/managedRows';
+import { logoSvgUpdate } from './helpers/conferenceLogo';
+
+// The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
+abilityBuilder.conference
+	.allow('read')
+	.when(
+		linkedDelegator({ where: SYNCED_CONFERENCE, columns: { id: true, managedByDelegator: true } })
+	);
 
 abilityBuilder.conference.allow('read').when((ctx) => {
 	// A display kiosk may read any conference that has a non-revoked device
@@ -41,7 +57,7 @@ export const ConferenceRef = object({
 				return (
 					await db.query.conferenceMember.findMany(
 						query({
-							...ctx.abilities.conferenceMember.filter('read').merge({
+							...(await ctx.abilities.conferenceMember.filter('read')).merge({
 								where: {
 									...args.where,
 									conferenceId: parent.id
@@ -83,22 +99,18 @@ schemaBuilder.mutationFields((t) => ({
 			logoSvg: t.arg.string()
 		},
 		resolve: async (query, root, args, ctx) => {
+			// title, place and dates of a conference from DELEGATOR are changed there
+			const row = await db.query.conference.findFirst({
+				where: { id: args.id },
+				columns: { managedByDelegator: true }
+			});
+			assertNotManagedByDelegator({
+				managed: row?.managedByDelegator,
+				touchesDelegatorFields: [args.title, args.location, args.startDate, args.endDate].some(
+					(value) => value != null
+				)
+			});
 			const mappedArgs = mapNullFieldsToUndefined(args);
-
-			// Explicitly resolve the logo so it can be cleared: an empty string
-			// removes the logo (stored as null), anything else is validated and
-			// stored verbatim. `undefined` leaves the existing logo untouched.
-			let logoSvgUpdate: { logoSvg?: string | null } = {};
-			if (args.logoSvg !== undefined && args.logoSvg !== null) {
-				const trimmed = args.logoSvg.trim();
-				if (trimmed === '') {
-					logoSvgUpdate = { logoSvg: null };
-				} else if (!trimmed.includes('<svg') || args.logoSvg.length > 512 * 1024) {
-					throw new GraphQLError('Invalid SVG logo');
-				} else {
-					logoSvgUpdate = { logoSvg: args.logoSvg };
-				}
-			}
 
 			await db
 				.update(schema.conference)
@@ -109,10 +121,11 @@ schemaBuilder.mutationFields((t) => ({
 					startDate: mappedArgs.startDate,
 					endDate: mappedArgs.endDate,
 					hasModeratedCaucus: mappedArgs.hasModeratedCaucus,
-					...logoSvgUpdate
+					...logoSvgUpdate(args.logoSvg)
 				})
 				.where(
-					ctx.abilities.conference.filter('update').merge({ where: { id: args.id } }).sql.where
+					(await ctx.abilities.conference.filter('update')).merge({ where: { id: args.id } }).sql
+						.where
 				);
 
 			pubsub.updated(args.id);
@@ -120,7 +133,7 @@ schemaBuilder.mutationFields((t) => ({
 			return db.query.conference
 				.findFirst(
 					query(
-						ctx.abilities.conference.filter('read').merge({
+						(await ctx.abilities.conference.filter('read')).merge({
 							where: { id: args.id }
 						}).query.single
 					)
@@ -137,7 +150,8 @@ schemaBuilder.mutationFields((t) => ({
 			await db
 				.delete(schema.conference)
 				.where(
-					ctx.abilities.conference.filter('delete').merge({ where: { id: args.id } }).sql.where
+					(await ctx.abilities.conference.filter('delete')).merge({ where: { id: args.id } }).sql
+						.where
 				);
 
 			pubsub.removed();

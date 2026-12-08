@@ -1,61 +1,31 @@
 <script lang="ts">
-	import { enableViewTransitionApi } from '$lib/helpers/viewTransitionApi.svelte';
+	import { enableViewTransitionApi } from '#lib/helpers/viewTransitionApi.svelte';
 	import { Toaster, useToasterStore } from 'svelte-french-toast';
 	import toast from 'svelte-french-toast';
 	import { page } from '$app/state';
 	import dayjs from 'dayjs';
 	import duration from 'dayjs/plugin/duration';
 	import '../app.css';
-	import '/node_modules/flag-icons/css/flag-icons.min.css';
+	import 'flag-icons/css/flag-icons.min.css';
+	import '@phosphor-icons/web/regular/style.css';
+	import '@phosphor-icons/web/fill/style.css';
+	import '@phosphor-icons/web/duotone/style.css';
 
-	import { browser, dev } from '$app/environment';
-	import { initialSetTheme } from '$lib/utils/theme.svelte';
+	import { dev } from '$app/env';
+	import { initialSetTheme } from '#lib/utils/theme.svelte';
 	import { onMount } from 'svelte';
-	import Alert from '$lib/components/Alert/PromiseAlert.svelte';
-	import OfflineBanner from '$lib/components/OfflineBanner.svelte';
+	import Alert from '#lib/components/Alert/PromiseAlert.svelte';
+	import OfflineBanner from '#lib/components/OfflineBanner.svelte';
+	import CookieBanner from '#lib/components/CookieBanner.svelte';
 	import Inspect from 'svelte-inspect-value';
+	import { BrandHead } from '@deutschemodelunitednations/munify-brand';
+	import { m } from '#lib/paraglide/messages';
 
 	dayjs.extend(duration);
 
 	let { children } = $props();
 
 	enableViewTransitionApi();
-
-	const changeFaDuotoneTheme = () => {
-		const r = document.querySelector<HTMLElement>(':root');
-		const html = document.querySelector('html');
-		if (html?.getAttribute('data-theme') === 'dark') {
-			r?.style.setProperty('--fa-primary-color', '#b1cbed');
-			r?.style.setProperty('--fa-primary-opacity', '1');
-			r?.style.setProperty('--fa-secondary-color', '#3d7dd2');
-			r?.style.setProperty('--fa-secondary-opacity', '1');
-		} else {
-			r?.style.setProperty('--fa-primary-color', '#000000');
-			r?.style.setProperty('--fa-primary-opacity', '1');
-			r?.style.setProperty('--fa-secondary-color', '#3d7dd2');
-			r?.style.setProperty('--fa-secondary-opacity', '1');
-		}
-
-		//--fa-primary-opacity: 1;
-		// --fa-secondary-color: #3d7dd2;
-		// --fa-secondary-opacity: 1;
-	};
-
-	if (browser) {
-		changeFaDuotoneTheme();
-		const observer = new MutationObserver((mutationsList) => {
-			for (const mutation of mutationsList) {
-				if (mutation.type === 'attributes' && mutation.attributeName === 'data-theme') {
-					changeFaDuotoneTheme();
-				}
-			}
-		});
-
-		observer.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-theme']
-		});
-	}
 
 	onMount(() => {
 		initialSetTheme();
@@ -82,6 +52,17 @@
 	<title>MUNify CHASE</title>
 </svelte:head>
 
+<!-- theme-color stays in app.html: the theme switch rewrites it (setThemeInHTML) -->
+<BrandHead product="chase" themeColor={false} />
+
+<!-- The first thing Tab reaches: past the navigation, to the layout's <main> -->
+<a
+	href="#main-content"
+	class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100]"
+>
+	{m.a11ySkipToContent()}
+</a>
+
 {@render children()}
 
 <Toaster
@@ -91,6 +72,7 @@
 />
 <Alert />
 <OfflineBanner />
+<CookieBanner />
 
 {#if dev}
 	<Inspect.Panel />

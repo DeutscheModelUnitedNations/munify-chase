@@ -1,0 +1,37 @@
+{
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"default": "false",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "delegates_only",
+				"notNull": true,
+				"schema": "public",
+				"table": "request_type",
+				"type": "boolean",
+				"typeSchema": null
+			}
+		}
+	],
+	"dialect": "postgres",
+	"footprints": [
+		{
+			"reads": ["n|tbl|public.request_type", "n|sch|public"],
+			"statementTarget": ["column", "public", "request_type", "delegates_only"],
+			"statementType": "add_column",
+			"writes": [
+				"s|col|public.request_type.delegates_only",
+				"n|col|public.request_type.delegates_only",
+				"e|col|public.request_type.delegates_only"
+			]
+		}
+	],
+	"id": "f5521f47-4823-4d3e-975f-8ea2033b13b0",
+	"prevIds": ["2aaba91f-66d5-405e-8079-e905b3bf6673"],
+	"type": "diff",
+	"version": "9"
+}

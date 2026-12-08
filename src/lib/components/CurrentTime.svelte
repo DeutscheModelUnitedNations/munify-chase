@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { getLocale } from '$lib/paraglide/runtime';
-	import { getServerTime } from '$lib/state/serverTime.svelte';
+	import { getLocale } from '#lib/paraglide/runtime';
+	import { getServerTime } from '#lib/state/serverTime.svelte';
 
 	// Defaults to the browser/OS timezone (previous behavior) when unset —
 	// only the kiosk currently passes an explicit one (its display's assigned

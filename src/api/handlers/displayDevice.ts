@@ -1,4 +1,4 @@
-import { db, schema } from '$api/db/db';
+import { db, schema } from '#api/db/db';
 import {
 	abilityBuilder,
 	enum_,
@@ -6,13 +6,13 @@ import {
 	query,
 	schemaBuilder,
 	pubsub as rumblePubsub
-} from '$api/rumble';
+} from '#api/rumble';
 import {
 	isAdminInConference,
 	isDisplayKiosk,
 	isGlobalAdmin,
 	isTeamInConference
-} from '$api/services/authHelper';
+} from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
 
@@ -144,7 +144,7 @@ schemaBuilder.mutationFields((t) => ({
 			return db.query.displayDevice
 				.findFirst(
 					query(
-						ctx.abilities.displayDevice.filter('read').merge({
+						(await ctx.abilities.displayDevice.filter('read')).merge({
 							where: { id: args.id }
 						}).query.single
 					)
@@ -247,7 +247,8 @@ schemaBuilder.mutationFields((t) => ({
 				.update(schema.displayDevice)
 				.set(set)
 				.where(
-					ctx.abilities.displayDevice.filter('update').merge({ where: { id: args.id } }).sql.where
+					(await ctx.abilities.displayDevice.filter('update')).merge({ where: { id: args.id } }).sql
+						.where
 				);
 
 			pubsub.updated(args.id);
@@ -255,7 +256,7 @@ schemaBuilder.mutationFields((t) => ({
 			return db.query.displayDevice
 				.findFirst(
 					query(
-						ctx.abilities.displayDevice.filter('read').merge({
+						(await ctx.abilities.displayDevice.filter('read')).merge({
 							where: { id: args.id }
 						}).query.single
 					)
@@ -275,7 +276,8 @@ schemaBuilder.mutationFields((t) => ({
 				.update(schema.displayDevice)
 				.set({ revoked: args.revoked })
 				.where(
-					ctx.abilities.displayDevice.filter('update').merge({ where: { id: args.id } }).sql.where
+					(await ctx.abilities.displayDevice.filter('update')).merge({ where: { id: args.id } }).sql
+						.where
 				);
 
 			pubsub.updated(args.id);
@@ -283,7 +285,7 @@ schemaBuilder.mutationFields((t) => ({
 			return db.query.displayDevice
 				.findFirst(
 					query(
-						ctx.abilities.displayDevice.filter('read').merge({
+						(await ctx.abilities.displayDevice.filter('read')).merge({
 							where: { id: args.id }
 						}).query.single
 					)
@@ -306,7 +308,8 @@ schemaBuilder.mutationFields((t) => ({
 			const deleted = await db
 				.delete(schema.displayDevice)
 				.where(
-					ctx.abilities.displayDevice.filter('delete').merge({ where: { id: args.id } }).sql.where
+					(await ctx.abilities.displayDevice.filter('delete')).merge({ where: { id: args.id } }).sql
+						.where
 				)
 				.returning({ id: schema.displayDevice.id });
 

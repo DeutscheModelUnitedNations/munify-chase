@@ -1,6 +1,6 @@
 <script lang="ts">
-	import Flag from '$lib/components/Flag.svelte';
-	import { getTranslatedCountryNameFromAlpha3Code } from '$lib/utils/nationTranslationHelper.svelte';
+	import Flag from '#lib/components/Flag.svelte';
+	import { getTranslatedCountryNameFromAlpha3Code } from '#lib/utils/nationTranslationHelper.svelte';
 
 	interface Props {
 		representation?: {
@@ -8,7 +8,7 @@
 			alpha2Code?: string | null;
 			alpha3Code?: string | null;
 			type?: 'DELEGATION' | 'NSA' | 'UN';
-			faIcon?: string | null;
+			icon?: string | null;
 		} | null;
 	}
 

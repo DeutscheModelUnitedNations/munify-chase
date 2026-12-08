@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import CommitteePresentation from '$lib/components/presentation/CommitteePresentation.svelte';
+	import CommitteePresentation from './CommitteePresentation.svelte';
 
 	let committeeId = $derived(page.params.committeeId!);
 </script>

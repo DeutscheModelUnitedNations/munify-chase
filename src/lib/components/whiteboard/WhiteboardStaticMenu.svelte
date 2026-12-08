@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages';
+	import WhiteboardButtonGroups, { type WhiteboardButton } from './WhiteboardButtonGroups.svelte';
+	import { m } from '#lib/paraglide/messages';
 	import type { Editor } from 'svelte-tiptap';
 	import UploadImage from './UploadImage.svelte';
 	import GenQRCode from './GenQRCode.svelte';
@@ -29,28 +30,23 @@
 		});
 	}
 
-	let buttonGroups: {
-		label: string;
-		icon?: string;
-		command: () => void;
-		active?: () => boolean;
-	}[][] = [
+	let buttonGroups: WhiteboardButton[][] = [
 		[
 			{
 				label: m.h1(),
-				icon: 'fa-1',
+				icon: 'number-one',
 				command: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
 				active: () => editor.isActive('heading', { level: 2 })
 			},
 			{
 				label: m.h2(),
-				icon: 'fa-2',
+				icon: 'number-two',
 				command: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
 				active: () => editor.isActive('heading', { level: 3 })
 			},
 			{
 				label: m.h3(),
-				icon: 'fa-3',
+				icon: 'number-three',
 				command: () => editor.chain().focus().toggleHeading({ level: 4 }).run(),
 				active: () => editor.isActive('heading', { level: 4 })
 			}
@@ -58,19 +54,19 @@
 		[
 			{
 				label: m.bulletedList(),
-				icon: 'fa-list-ul',
+				icon: 'list-bullets',
 				command: () => editor.chain().focus().toggleBulletList().run(),
 				active: () => editor.isActive('bulletList')
 			},
 			{
 				label: m.numberedList(),
-				icon: 'fa-list-ol',
+				icon: 'list-numbers',
 				command: () => editor.chain().focus().toggleOrderedList().run(),
 				active: () => editor.isActive('orderedList')
 			},
 			{
 				label: m.blockquote(),
-				icon: 'fa-quote-left',
+				icon: 'quotes',
 				command: () => editor.chain().focus().toggleBlockquote().run(),
 				active: () => editor.isActive('blockquote')
 			}
@@ -78,14 +74,14 @@
 		[
 			{
 				label: m.horizontalRule(),
-				icon: 'fa-ellipsis',
+				icon: 'dots-three',
 				command: () => editor.chain().focus().setHorizontalRule().run()
 			}
 		],
 		[
 			{
 				label: m.img(),
-				icon: 'fa-image',
+				icon: 'image',
 				command: async () => {
 					const imageUrl = await openImageModal();
 					if (imageUrl) {
@@ -95,7 +91,7 @@
 			},
 			{
 				label: m.genQRCode(),
-				icon: 'fa-qrcode',
+				icon: 'qr-code',
 				command: async () => {
 					const qrCodeURL = await openQRCodeModal();
 					if (qrCodeURL) {
@@ -107,35 +103,19 @@
 		[
 			{
 				label: m.undo(),
-				icon: 'fa-rotate-left',
+				icon: 'arrow-counter-clockwise',
 				command: () => editor.chain().focus().undo().run()
 			},
 			{
 				label: m.redo(),
-				icon: 'fa-rotate-right',
+				icon: 'arrow-clockwise',
 				command: () => editor.chain().focus().redo().run()
 			}
 		]
 	];
 </script>
 
-<div class="card bg-base-300 sticky top-0 z-10 flex flex-row flex-nowrap gap-2 p-2 shadow-sm">
-	{#each buttonGroups as group, groupIdx (groupIdx)}
-		<div class="join">
-			{#each group as button (button.label)}
-				<div class="tooltip tooltip-bottom" data-tip={button.label}>
-					<button
-						class="btn btn-sm join-item {button.active && button.active() ? 'btn-active' : ''}"
-						aria-label={button.label}
-						onclick={() => button.command()}
-					>
-						<i class={`fa-duotone ${button.icon}`}></i>
-					</button>
-				</div>
-			{/each}
-		</div>
-	{/each}
-</div>
+<WhiteboardButtonGroups {buttonGroups} class="sticky top-0 z-10" tooltipClass="tooltip-bottom" />
 
 <UploadImage
 	showModal={showImageModal}

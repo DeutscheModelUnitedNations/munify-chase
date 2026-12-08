@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { m } from '$lib/paraglide/messages';
-	import BasicCard from '$lib/components/BasicCard.svelte';
+	import { client } from '#lib/api/rumbleClient/client';
+	import { m } from '#lib/paraglide/messages';
+	import { registerCommands } from '#lib/commands/registry.svelte';
+	import BasicCard from '#lib/components/BasicCard.svelte';
 	import NsaScannerDrawer from './NsaScannerDrawer.svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { presentInCommittee } from './nsaAttendance';
 
 	interface Props {
 		conferenceId: string;
@@ -31,30 +32,26 @@
 			userEmail: true,
 			name: true,
 			conferenceMember: {
-				representation: { name: true, faIcon: true }
+				representation: { name: true, icon: true }
 			}
 		}
 	});
 
-	type PresenceEvent = NonNullable<typeof allEvents>[number];
+	let presentHere = $derived(presentInCommittee(allEvents ?? [], committeeId));
 
-	let presentHere = $derived.by(() => {
-		const seen = new SvelteSet<string>();
-		const out: PresenceEvent[] = [];
-		for (const e of allEvents ?? []) {
-			const uid = e.conferenceUser?.id;
-			if (!uid || seen.has(uid)) continue;
-			seen.add(uid);
-			if (e.present && e.committeeId === committeeId) out.push(e);
+	function openScanner() {
+		drawerOpen = true;
+	}
+
+	registerCommands(() => [
+		{
+			id: 'presence.scan-nsa',
+			title: m.scanNsaPerson,
+			group: 'page',
+			icon: 'qr-code',
+			run: openScanner
 		}
-		return out.sort((a, b) => {
-			const aName =
-				a.conferenceUser?.name ?? a.conferenceUser?.conferenceMember?.representation?.name ?? '';
-			const bName =
-				b.conferenceUser?.name ?? b.conferenceUser?.conferenceMember?.representation?.name ?? '';
-			return aName.localeCompare(bName);
-		});
-	});
+	]);
 
 	function formatSince(ts: string | Date) {
 		const d = ts instanceof Date ? ts : new Date(ts);
@@ -62,10 +59,10 @@
 	}
 </script>
 
-<BasicCard title={m.nsaAttendance()}>
+<BasicCard title={m.nsaAttendance()} data-tour="presence.nsa">
 	<div class="flex flex-col gap-3">
-		<button class="btn btn-primary btn-xl" onclick={() => (drawerOpen = true)}>
-			<i class="fas fa-qrcode mr-2"></i>
+		<button class="btn btn-primary btn-xl" onclick={openScanner}>
+			<i aria-hidden="true" class="ph-fill ph-qr-code mr-2"></i>
 			{m.scanNsaPerson()}
 		</button>
 
@@ -76,10 +73,10 @@
 					<li
 						class="hover:bg-base-200 card flex w-full flex-row items-center gap-4 p-2 transition-all duration-300"
 					>
-						{#if rep?.faIcon}
-							<i class="fas {rep.faIcon} text-xl"></i>
+						{#if rep?.icon}
+							<i aria-hidden="true" class="ph-fill ph-{rep.icon} text-xl"></i>
 						{:else}
-							<i class="fas fa-user-tag text-xl"></i>
+							<i aria-hidden="true" class="ph-fill ph-identification-badge text-xl"></i>
 						{/if}
 						<div class="flex flex-1 flex-col">
 							<h3 class="text-lg">
@@ -104,4 +101,4 @@
 	</div>
 </BasicCard>
 
-<NsaScannerDrawer bind:open={drawerOpen} {committeeId} />
+<NsaScannerDrawer bind:open={drawerOpen} {conferenceId} {committeeId} />

@@ -1,46 +1,15 @@
 <script lang="ts">
 	import Flag from '../Flag.svelte';
-	import { getTranslatedCountryNameFromAlpha3Code } from '$lib/utils/nationTranslationHelper.svelte';
-	import { m } from '$lib/paraglide/messages';
+	import { getTranslatedCountryNameFromAlpha3Code } from '#lib/utils/nationTranslationHelper.svelte';
+	import { m } from '#lib/paraglide/messages';
 	import Timer from './Timer.svelte';
+	import type { SpeakersListData } from './types';
 	import { scale } from 'svelte/transition';
 	import { bounceOut } from 'svelte/easing';
-	import { compareSpeakers } from '$lib/helpers/speakerSort';
+	import { compareSpeakers } from '#lib/helpers/speakerSort';
 
 	interface Props {
-		speakersList?: {
-			id: string;
-			type: string;
-			isClosed: boolean;
-			speakingTime: number;
-			startTimestamp?: Date | null;
-			timeLeft: number;
-			speakers: Array<{
-				id: string;
-				position: number;
-				overwriteName?: string | null;
-				committeeMember?: {
-					id: string;
-					representation?: {
-						name?: string | null;
-						alpha2Code?: string | null;
-						alpha3Code?: string | null;
-						faIcon?: string | null;
-						type?: string | null;
-					} | null;
-				} | null;
-				conferenceMember?: {
-					id: string;
-					representation?: {
-						name?: string | null;
-						alpha2Code?: string | null;
-						alpha3Code?: string | null;
-						faIcon?: string | null;
-						type?: string | null;
-					} | null;
-				} | null;
-			}>;
-		} | null;
+		speakersList?: SpeakersListData | null;
 	}
 
 	let { speakersList }: Props = $props();
@@ -67,7 +36,7 @@
 			in:scale={{ duration: 800, opacity: 0.5, start: 0, easing: bounceOut }}
 			out:scale={{ duration: 500, opacity: 0.5, start: 0 }}
 		>
-			<i class="fas fa-lock"></i>
+			<i aria-hidden="true" class="ph-fill ph-lock"></i>
 		</div>
 	{/if}
 

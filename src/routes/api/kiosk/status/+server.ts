@@ -1,5 +1,5 @@
-import { db } from '$api/db/db';
-import { isValidNanoid } from '$lib/helpers/nanoid';
+import { db } from '#api/db/db';
+import { isValidNanoid } from '#lib/helpers/nanoid';
 import type { RequestHandler } from './$types';
 
 // Unauthenticated + hits the DB on every call, so it's rate-limited per

@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages';
+	import { m } from '#lib/paraglide/messages';
 	import Modal from '../Modal.svelte';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { nanoid } from '$lib/helpers/nanoid';
+	import { client } from '#lib/api/rumbleClient/client';
+	import { nanoid } from '#lib/helpers/nanoid';
 	import DeviceVotingCountdown from './DeviceVotingCountdown.svelte';
 	import toast from 'svelte-french-toast';
+	import { registerCommands } from '#lib/commands/registry.svelte';
 
 	interface Props {
 		active: boolean;
@@ -60,9 +61,44 @@
 			toast.error(m.deviceVoteError());
 		}
 	}
+
+	// The vote buttons, while the modal is open. They stop working once the window expired.
+	const voteContext = () => voteName || m.deviceBasedVoting();
+	registerCommands(() => [
+		{
+			id: 'participant.device-vote.pro',
+			title: m.commandVoteInFavor,
+			context: voteContext,
+			group: 'page',
+			icon: 'plus-circle',
+			visible: () => open,
+			enabled: () => !expired,
+			run: () => cast('PRO')
+		},
+		{
+			id: 'participant.device-vote.con',
+			title: m.commandVoteAgainst,
+			context: voteContext,
+			group: 'page',
+			icon: 'minus-circle',
+			visible: () => open,
+			enabled: () => !expired,
+			run: () => cast('CON')
+		},
+		{
+			id: 'participant.device-vote.abstain',
+			title: m.commandVoteAbstain,
+			context: voteContext,
+			group: 'page',
+			icon: 'circle',
+			visible: () => open && !!withAbstentions,
+			enabled: () => !expired,
+			run: () => cast('ABSTAIN')
+		}
+	]);
 </script>
 
-<Modal bind:open closeOnEsc={false}>
+<Modal bind:open closeOnEsc={false} label={voteName || m.deviceBasedVoting()}>
 	<h1 class="mb-4 text-center text-2xl font-bold">{voteName || m.deviceBasedVoting()}</h1>
 
 	<DeviceVotingCountdown
@@ -71,43 +107,52 @@
 		bind:expired
 	/>
 
-	<!-- Buttons stay enabled-looking (not `disabled`) once expired so the locked-in
-		selection keeps its color — daisyUI's disabled state greys out every button
+	<!-- Buttons stay enabled-looking (not `disabled`, but `aria-disabled`) once expired so the
+		locked-in selection keeps its color — daisyUI's disabled state greys out every button
 		equally, which would hide which choice was actually cast. Sized well past
 		btn-xl since this is a phone-first tap target, not a desktop control. -->
 	<div class="mt-6 flex flex-col gap-4">
 		<button
 			class="btn h-28 text-3xl {selected === 'PRO' ? 'btn-success' : 'btn-outline btn-success'}
 				{expired ? 'pointer-events-none' : ''}"
+			aria-pressed={selected === 'PRO'}
+			aria-disabled={expired}
 			onclick={() => cast('PRO')}
 		>
-			<i class="fas fa-circle-plus text-4xl"></i>
+			<i aria-hidden="true" class="ph-fill ph-plus-circle text-4xl"></i>
 			{m.pro()}
 		</button>
 		<button
 			class="btn h-28 text-3xl {selected === 'CON' ? 'btn-error' : 'btn-outline btn-error'}
 				{expired ? 'pointer-events-none' : ''}"
+			aria-pressed={selected === 'CON'}
+			aria-disabled={expired}
 			onclick={() => cast('CON')}
 		>
-			<i class="fas fa-circle-minus text-4xl"></i>
+			<i aria-hidden="true" class="ph-fill ph-minus-circle text-4xl"></i>
 			{m.con()}
 		</button>
 		{#if withAbstentions}
 			<button
 				class="btn h-28 text-3xl {selected === 'ABSTAIN' ? 'btn-info' : 'btn-outline btn-info'}
 					{expired ? 'pointer-events-none' : ''}"
+				aria-pressed={selected === 'ABSTAIN'}
+				aria-disabled={expired}
 				onclick={() => cast('ABSTAIN')}
 			>
-				<i class="fas fa-circle text-4xl"></i>
+				<i aria-hidden="true" class="ph-fill ph-circle text-4xl"></i>
 				{m.abstain()}
 			</button>
 		{/if}
 	</div>
 
-	{#if expired}
-		<div class="alert alert-info mt-4">
-			<i class="fas fa-lock"></i>
-			<span>{selected ? m.deviceVoteLockedIn() : m.deviceVoteLockedNone()}</span>
-		</div>
-	{/if}
+	<!-- Always there, so a screen reader announces the lock-in when it appears -->
+	<div role="status">
+		{#if expired}
+			<div class="alert alert-info mt-4">
+				<i aria-hidden="true" class="ph-fill ph-lock"></i>
+				<span>{selected ? m.deviceVoteLockedIn() : m.deviceVoteLockedNone()}</span>
+			</div>
+		{/if}
+	</div>
 </Modal>

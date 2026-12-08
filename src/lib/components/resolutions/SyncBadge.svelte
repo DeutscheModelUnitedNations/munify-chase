@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages';
-	import type { YjsConnectionState } from '$lib/api/yjs/createPaperYjs.svelte';
+	import { m } from '#lib/paraglide/messages';
+	import type { YjsConnectionState } from '#lib/api/yjs/createPaperYjs.svelte';
+	import { syncBadgeState } from './presenceDisplay';
 
 	interface Props {
 		connectionState: YjsConnectionState;
@@ -10,14 +11,7 @@
 
 	let { connectionState, persistenceLoaded, wsSynced }: Props = $props();
 
-	const state = $derived.by(() => {
-		if (connectionState === 'error') return 'error';
-		if (!persistenceLoaded) return 'loading';
-		if (wsSynced) return 'synced';
-		if (connectionState === 'connected') return 'syncing';
-		if (connectionState === 'connecting') return 'syncing';
-		return 'offline';
-	});
+	const state = $derived(syncBadgeState({ connectionState, persistenceLoaded, wsSynced }));
 </script>
 
 <div
@@ -29,19 +23,19 @@
 	title={state === 'error' ? m.yjsCorrupt() : undefined}
 >
 	{#if state === 'synced'}
-		<i class="fas fa-cloud-check"></i>
+		<i aria-hidden="true" class="ph-fill ph-cloud-check"></i>
 		{m.yjsSynced()}
 	{:else if state === 'syncing'}
-		<i class="fas fa-cloud-arrow-up fa-fade"></i>
+		<i aria-hidden="true" class="ph-fill ph-cloud-arrow-up icon-fade"></i>
 		{m.yjsSyncing()}
 	{:else if state === 'loading'}
-		<i class="fas fa-spinner fa-spin"></i>
+		<i aria-hidden="true" class="ph-fill ph-spinner-gap animate-spin"></i>
 		{m.loadingDocument()}
 	{:else if state === 'error'}
-		<i class="fas fa-triangle-exclamation"></i>
+		<i aria-hidden="true" class="ph-fill ph-warning"></i>
 		{m.yjsCorrupt()}
 	{:else}
-		<i class="fas fa-cloud-slash"></i>
+		<i aria-hidden="true" class="ph-fill ph-cloud-slash"></i>
 		{m.yjsOffline()}
 	{/if}
 </div>

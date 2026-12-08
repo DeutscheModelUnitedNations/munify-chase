@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { m } from '$lib/paraglide/messages';
+	import { m } from '#lib/paraglide/messages';
+	import { userInitials } from '#lib/components/initials';
 
 	interface Props {
 		givenName?: string | null;
@@ -10,13 +11,7 @@
 
 	let { givenName = null, familyName = null, email = null }: Props = $props();
 
-	const initials = $derived.by(() => {
-		const first = givenName?.trim()?.[0] ?? '';
-		const last = familyName?.trim()?.[0] ?? '';
-		const both = `${first}${last}`.toUpperCase();
-		if (both) return both;
-		return email?.trim()?.[0]?.toUpperCase() ?? '?';
-	});
+	const initials = $derived(userInitials({ givenName, familyName, email }));
 
 	const fullName = $derived(
 		[givenName, familyName].filter(Boolean).join(' ').trim() || (email ?? '')
@@ -49,14 +44,14 @@
 		</li>
 		<li>
 			<a href="https://delegator.munify.cloud/my-account" target="_blank" rel="noopener noreferrer">
-				<i class="fa-duotone fa-user"></i>
+				<i aria-hidden="true" class="ph-duotone ph-user"></i>
 				{m.myDelegatorAccount()}
-				<i class="fa-solid fa-arrow-up-right text-base-content/50 text-xs" aria-hidden="true"></i>
+				<i class="ph-fill ph-arrow-up-right text-base-content/50 text-xs" aria-hidden="true"></i>
 			</a>
 		</li>
 		<li>
-			<a href={resolve('/logout')}>
-				<i class="fa-duotone fa-arrow-right-from-bracket"></i>
+			<a href={resolve('logout')}>
+				<i aria-hidden="true" class="ph-duotone ph-sign-out"></i>
 				{m.launcherSignOut()}
 			</a>
 		</li>

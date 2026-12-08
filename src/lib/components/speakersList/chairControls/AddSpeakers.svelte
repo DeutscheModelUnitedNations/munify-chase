@@ -1,15 +1,16 @@
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { nanoid } from '$lib/helpers/nanoid';
-	import Combobox from '$lib/components/Combobox.svelte';
-	import Flag from '$lib/components/Flag.svelte';
-	import type { MergeWithUndefined } from '$lib/helpers/utilityTypes';
-	import { m } from '$lib/paraglide/messages';
-	import { getTranslatedCountryNameFromAlpha3Code } from '$lib/utils/nationTranslationHelper.svelte';
-	import { promiseToastStrings } from '$lib/utils/toast';
+	import { client, type SpeakerslistcategoryEnum } from '#lib/api/rumbleClient/client';
+	import { registerCommands } from '#lib/commands/registry.svelte';
+	import { nanoid } from '#lib/helpers/nanoid';
+	import Combobox from '#lib/components/Combobox.svelte';
+	import Flag from '#lib/components/Flag.svelte';
+	import type { MergeWithUndefined } from '#lib/helpers/utilityTypes';
+	import { m } from '#lib/paraglide/messages';
+	import { promiseToastStrings } from '#lib/utils/toast';
 	import Fuse, { type IFuseOptions } from 'fuse.js';
-	import hotkeys from 'hotkeys-js';
 	import toast from 'svelte-french-toast';
+	import { listCommandScope } from './listCommands';
+	import { memberName, membersNamed } from './listOptions';
 
 	type MemberLike = {
 		id: string;
@@ -18,7 +19,7 @@
 			name?: string | null;
 			alpha2Code?: string | null;
 			alpha3Code?: string | null;
-			faIcon?: string | null;
+			icon?: string | null;
 			type?: string | null;
 		} | null;
 	};
@@ -33,12 +34,13 @@
 	};
 
 	interface Props {
+		type: SpeakerslistcategoryEnum;
 		speakersList?: SpeakersListLike | null;
 		committeeMembers: MemberLike[];
 		conferenceMembers: MemberLike[];
 	}
 
-	let { speakersList, committeeMembers, conferenceMembers }: Props = $props();
+	let { type, speakersList, committeeMembers, conferenceMembers }: Props = $props();
 
 	type Member = MergeWithUndefined<
 		NonNullable<typeof committeeMembers>[number],
@@ -50,10 +52,7 @@
 	let value = $state('');
 	let focused = $state(false);
 
-	const getName = (member: Member | undefined) =>
-		member?.representation?.name
-			? member?.representation.name
-			: getTranslatedCountryNameFromAlpha3Code(member?.representation?.alpha3Code);
+	const getName = memberName;
 
 	type FuseItem = Member & { label: string | undefined };
 
@@ -94,52 +93,48 @@
 			toast.error(m.speakersListNotFound());
 			return;
 		}
-		if (!value) return;
-
-		const committeeMember = committeeMembers.find((x) => getName(x as Member) === value);
-		const conferenceMember = conferenceMembers.find((x) => getName(x as Member) === value);
-
-		if (!committeeMember && !conferenceMember) {
-			return;
-		}
+		const match = membersNamed({ committeeMembers, conferenceMembers, name: value });
+		if (!match) return;
 
 		await toast.promise(
 			client.mutate.addSpeakerOnList({
 				__args: {
 					id: nanoid(),
-					committeeMemberId: committeeMember?.id,
-					conferenceMemberId: conferenceMember?.id,
+					committeeMemberId: match.committeeMemberId,
+					conferenceMemberId: match.conferenceMemberId,
 					speakersListId: speakersList.id
 				},
 				id: true,
 				position: true,
 				speakersListId: true
 			}),
-			promiseToastStrings(getName((committeeMember ?? conferenceMember) as Member), 'add')
+			promiseToastStrings(match.label, 'add')
 		);
 
 		value = '';
 	};
 
-	$effect(() => {
-		if (!focused) {
-			hotkeys('alt+a, alt+shift+a', (event, handler) => {
-				event.preventDefault();
-				console.log('hotkey', handler.key);
-				switch (handler.key) {
-					case 'alt+a':
-						if (speakersList?.type === 'SPEAKERS_LIST') {
-							focused = true;
-						}
-						break;
-					case 'alt+shift+a':
-						if (speakersList?.type === 'COMMENT_LIST') {
-							focused = true;
-						}
-						break;
-				}
-			});
-		}
+	const focusSearch = () => {
+		focused = true;
+	};
+
+	const shortcut = $derived(type === 'COMMENT_LIST' ? 'alt+shift+a' : 'alt+a');
+
+	registerCommands(() => {
+		const { idPrefix, context, keywords } = listCommandScope(type);
+		return [
+			{
+				id: `${idPrefix}.add-speaker`,
+				title: m.commandSpeakersListAddSpeaker,
+				context,
+				keywords,
+				group: 'page',
+				icon: 'user-plus',
+				shortcut,
+				enabled: () => !!speakersList,
+				run: focusSearch
+			}
+		];
 	});
 </script>
 
@@ -151,7 +146,7 @@
 	placeholder="Search for a country"
 	getStringValue={(member) => getName(member)}
 	getKey={(member) => member.id}
-	kbd={speakersList?.type === 'COMMENT_LIST' ? 'alt+shift+A' : 'alt+A'}
+	kbd={shortcut}
 	submit={() => addSpeakerToList()}
 >
 	{#snippet ListItem(option)}
@@ -160,7 +155,7 @@
 			{getName(option)}
 		</span>
 		{#if typeof option.present === 'boolean' && !option.present}
-			<i class="fa-duotone fa-user-xmark mr-4"></i>
+			<i aria-hidden="true" class="ph-duotone ph-user-minus mr-4"></i>
 		{/if}
 	{/snippet}
 
@@ -170,7 +165,7 @@
 			aria-label="add-speaker"
 			onclick={() => addSpeakerToList()}
 		>
-			<i class="fas fa-plus"></i>
+			<i aria-hidden="true" class="ph-fill ph-plus"></i>
 		</button>
 	{/snippet}
 </Combobox>

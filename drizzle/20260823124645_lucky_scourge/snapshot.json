@@ -1,0 +1,37 @@
+{
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"default": "false",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "allow_requests",
+				"notNull": true,
+				"schema": "public",
+				"table": "committee",
+				"type": "boolean",
+				"typeSchema": null
+			}
+		}
+	],
+	"dialect": "postgres",
+	"footprints": [
+		{
+			"reads": ["n|tbl|public.committee", "n|sch|public"],
+			"statementTarget": ["column", "public", "committee", "allow_requests"],
+			"statementType": "add_column",
+			"writes": [
+				"s|col|public.committee.allow_requests",
+				"n|col|public.committee.allow_requests",
+				"e|col|public.committee.allow_requests"
+			]
+		}
+	],
+	"id": "2aaba91f-66d5-405e-8079-e905b3bf6673",
+	"prevIds": ["fae455f9-da78-4b2f-a433-278530999027"],
+	"type": "diff",
+	"version": "9"
+}

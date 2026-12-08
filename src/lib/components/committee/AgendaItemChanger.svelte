@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { nanoid } from '$lib/helpers/nanoid';
-	import { m } from '$lib/paraglide/messages';
-	import { promiseToastStrings } from '$lib/utils/toast';
+	import { client } from '#lib/api/rumbleClient/client';
+	import { nanoid } from '#lib/helpers/nanoid';
+	import { m } from '#lib/paraglide/messages';
+	import { registerCommands } from '#lib/commands/registry.svelte';
+	import { promiseToastStrings } from '#lib/utils/toast';
 	import toast from 'svelte-french-toast';
 
 	interface Props {
@@ -37,6 +38,12 @@
 		);
 	};
 
+	// Same as picking the item in the select
+	const selectAgendaItem = (id: string) => {
+		value = id;
+		update();
+	};
+
 	const addAgendaItem = async () => {
 		const title = prompt(m.agendaItemTitle());
 		if (!title) return;
@@ -66,10 +73,35 @@
 			promiseToastStrings(m.agendaItem(), 'create')
 		);
 	};
+
+	registerCommands(() => [
+		{
+			id: 'setup.add-agenda-item',
+			title: m.commandAddAgendaItem,
+			group: 'page',
+			icon: 'plus',
+			run: addAgendaItem
+		},
+		...(agendaItems ?? []).map((item) => ({
+			id: `setup.agenda-item.${item.id}`,
+			title: m.commandActivateAgendaItem,
+			context: () => item.title,
+			keywords: [item.title],
+			group: 'page' as const,
+			icon: 'list-numbers',
+			visible: () => item.id !== activeAgendaItem?.id,
+			run: () => selectAgendaItem(item.id)
+		}))
+	]);
 </script>
 
 <div class="join">
-	<select class="select select-lg join-item w-full" onchange={update} bind:value>
+	<select
+		class="select select-lg join-item w-full"
+		aria-label={m.agendaItem()}
+		onchange={update}
+		bind:value
+	>
 		<option disabled selected={!activeAgendaItem}>
 			{m.selectAgendaItem()}
 		</option>
@@ -80,6 +112,6 @@
 		{/each}
 	</select>
 	<button class="btn join-item btn-lg" onclick={addAgendaItem} aria-label={m.addAgendaItem()}>
-		<i class="fas fa-plus"></i>
+		<i aria-hidden="true" class="ph-fill ph-plus"></i>
 	</button>
 </div>

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import { m } from '$lib/paraglide/messages';
-	import type { AiPreference } from '$lib/ai/aiPreference.svelte';
-	import { LOCAL_MODEL_TIERS } from '$lib/ai/assess';
+	import Modal from '#lib/components/Modal.svelte';
+	import { m } from '#lib/paraglide/messages';
+	import type { AiPreference } from '#lib/ai/aiPreference.svelte';
+	import { LOCAL_MODEL_TIERS } from '#lib/ai/assess';
 
 	interface Props {
 		open: boolean;
@@ -52,7 +52,7 @@
 
 <Modal bind:open closeOnEsc={false}>
 	<h3 class="text-lg font-bold mb-4 flex items-center gap-2">
-		<i class="fas fa-robot opacity-60"></i>
+		<i aria-hidden="true" class="ph-fill ph-robot opacity-60"></i>
 		{m.aiOnboardingTitle()}
 	</h3>
 
@@ -80,7 +80,7 @@
 		</section>
 
 		<div class="alert alert-warning py-2 text-xs">
-			<i class="fas fa-triangle-exclamation shrink-0"></i>
+			<i aria-hidden="true" class="ph-fill ph-warning shrink-0"></i>
 			<span>{m.aiOnboardingDisclaimer()}</span>
 		</div>
 
@@ -129,7 +129,7 @@
 			</div>
 			{#if !hasWebGpu}
 				<div class="alert alert-warning py-2 text-xs mt-2">
-					<i class="fas fa-triangle-exclamation shrink-0"></i>
+					<i aria-hidden="true" class="ph-fill ph-warning shrink-0"></i>
 					<span>
 						{m.aiOnboardingWebGpuUnsupported()}
 						<a
@@ -152,7 +152,9 @@
 					<div class="flex items-center justify-between text-xs">
 						<span class="opacity-60">{m.aiOnboardingModelFastest()}</span>
 						<span class="font-medium">
-							{tierSlider === -1 ? m.aiOnboardingModelAuto() : LOCAL_MODEL_TIERS[previewTier].label}
+							{tierSlider === -1
+								? m.aiOnboardingModelAuto()
+								: LOCAL_MODEL_TIERS[previewTier].label()}
 						</span>
 						<span class="opacity-60">{m.aiOnboardingModelBest()}</span>
 					</div>
@@ -167,7 +169,7 @@
 					/>
 					<p class="text-xs opacity-50 text-center">
 						{#if tierSlider === -1}
-							{m.aiOnboardingModelAuto()} — picks the best model that fits your GPU
+							{m.aiOnboardingModelAutoHint()}
 						{:else}
 							{LOCAL_MODEL_TIERS[previewTier].id.replace(/-q\d+f\d+.*$/, '').replaceAll('-', ' ')}
 							· {m.aiOnboardingModelVram({ vram: LOCAL_MODEL_TIERS[previewTier].vramMB })}
@@ -175,7 +177,7 @@
 					</p>
 					{#if tierSlider !== -1}
 						<div class="alert alert-warning py-1.5 text-xs mt-1">
-							<i class="fas fa-triangle-exclamation shrink-0"></i>
+							<i aria-hidden="true" class="ph-fill ph-warning shrink-0"></i>
 							<span>{m.aiOnboardingModelCrashWarning()}</span>
 						</div>
 					{/if}

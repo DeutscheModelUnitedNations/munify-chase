@@ -1,9 +1,11 @@
-import { db, schema } from '$api/db/db';
-import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '$api/rumble';
-import { isParticipantInConference, isTeamInConference } from '$api/services/authHelper';
+import { db, schema } from '#api/db/db';
+import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
+import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
-import { nanoidValidation } from '$lib/helpers/nanoid';
+import { nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
+import { chairsCommittee, type ResolverContext } from './helpers/paperAccess';
+import { chairNamedMember } from './helpers/paperRules';
 
 abilityBuilder.amendmentSponsor.allow('read').when((ctx) => {
 	return {
@@ -35,6 +37,25 @@ const ref = object({ table: 'amendmentSponsor' });
 query({ table: 'amendmentSponsor' });
 const pubsub = rumblePubsub({ table: 'amendmentSponsor' });
 
+/** The caller's own seat in the paper's committee, while it takes amendment sponsors. */
+async function ownSponsoringMember({ ctx, paperId }: { ctx: ResolverContext; paperId: string }) {
+	const user = ctx.mustBeLoggedIn();
+	if (!user.email) throw new GraphQLError('User email required');
+	const member = await db.query.committeeMember.findFirst({
+		where: {
+			users: { userEmail: user.email },
+			committee: { resolutionPapers: { id: paperId } }
+		},
+		columns: { id: true },
+		with: { committee: true }
+	});
+	if (!member) throw new GraphQLError('Not a committee member');
+	if (!member.committee.amendmentSponsoringOpen) {
+		throw new GraphQLError('Amendment sponsoring is closed');
+	}
+	return member.id;
+}
+
 schemaBuilder.mutationFields((t) => ({
 	addAmendmentSponsor: t.drizzleField({
 		type: ref,
@@ -44,71 +65,39 @@ schemaBuilder.mutationFields((t) => ({
 			committeeMemberId: t.arg.id()
 		},
 		resolve: async (query, _root, args, ctx) => {
-			const user = ctx.mustBeLoggedIn();
+			ctx.mustBeLoggedIn();
 			const amendment = await db.query.amendment
 				.findFirst({
-					where: ctx.abilities.amendment.filter('read').merge({
+					where: (await ctx.abilities.amendment.filter('read')).merge({
 						where: { id: args.amendmentId }
 					}).query.single.where,
 					with: { paper: { with: { committee: true } } }
 				})
 				.then(assertFindFirstExists);
 
-			const chair = await db.query.committee.findFirst({
-				where: { id: amendment.paper.committee.id, ...isTeamInConference(ctx) },
-				columns: { id: true }
-			});
-
-			let createdId: string;
-
-			if (chair?.id) {
-				if (!args.committeeMemberId) {
-					throw new GraphQLError('Committee member ID required when chair is creating sponsor');
-				}
-				createdId = await db
-					.insert(schema.amendmentSponsor)
-					.values({
-						id: args.id,
-						amendmentId: args.amendmentId,
-						committeeMemberId: args.committeeMemberId
+			const committeeMemberId = (await chairsCommittee({
+				ctx,
+				committeeId: amendment.paper.committee.id
+			}))
+				? chairNamedMember({
+						committeeMemberId: args.committeeMemberId,
+						missing: 'Committee member ID required when chair is creating sponsor'
 					})
-					.returning({ id: schema.amendmentSponsor.id })
-					.onConflictDoNothing()
-					.then(assertFirstEntryExists)
-					.then((r) => r.id);
-				pubsub.created();
-			} else {
-				if (!user.email) throw new GraphQLError('User email required');
-				const member = await db.query.committeeMember.findFirst({
-					where: {
-						users: { userEmail: user.email },
-						committee: { resolutionPapers: { id: amendment.paperId } }
-					},
-					columns: { id: true },
-					with: { committee: true }
-				});
-				if (!member) throw new GraphQLError('Not a committee member');
-				if (!member.committee.amendmentSponsoringOpen) {
-					throw new GraphQLError('Amendment sponsoring is closed');
-				}
-				createdId = await db
-					.insert(schema.amendmentSponsor)
-					.values({
-						id: args.id,
-						amendmentId: args.amendmentId,
-						committeeMemberId: member.id
-					})
-					.returning({ id: schema.amendmentSponsor.id })
-					.onConflictDoNothing()
-					.then(assertFirstEntryExists)
-					.then((r) => r.id);
-				pubsub.created();
-			}
+				: await ownSponsoringMember({ ctx, paperId: amendment.paperId });
+
+			const createdId = await db
+				.insert(schema.amendmentSponsor)
+				.values({ id: args.id, amendmentId: args.amendmentId, committeeMemberId })
+				.returning({ id: schema.amendmentSponsor.id })
+				.onConflictDoNothing()
+				.then(assertFirstEntryExists)
+				.then((r) => r.id);
+			pubsub.created();
 
 			return db.query.amendmentSponsor
 				.findFirst(
 					query(
-						ctx.abilities.amendmentSponsor.filter('read').merge({
+						(await ctx.abilities.amendmentSponsor.filter('read')).merge({
 							where: { id: createdId }
 						}).query.single
 					)
@@ -124,8 +113,8 @@ schemaBuilder.mutationFields((t) => ({
 			await db
 				.delete(schema.amendmentSponsor)
 				.where(
-					ctx.abilities.amendmentSponsor.filter('delete').merge({ where: { id: args.id } }).sql
-						.where
+					(await ctx.abilities.amendmentSponsor.filter('delete')).merge({ where: { id: args.id } })
+						.sql.where
 				);
 			pubsub.removed();
 			return true;

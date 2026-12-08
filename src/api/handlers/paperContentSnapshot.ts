@@ -1,12 +1,13 @@
-import { db, schema } from '$api/db/db';
-import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '$api/rumble';
-import { isTeamInConference } from '$api/services/authHelper';
+import { db, schema } from '#api/db/db';
+import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
+import { isTeamInConference, linkedDelegator, SYNCED_CONFERENCE } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { nanoid, nanoidValidation } from '$lib/helpers/nanoid';
+import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
-import { applyServerMutation, readPaperJson } from '$api/yjs/server';
+import { applyServerMutation, readPaperJson } from '#api/yjs/server';
 import { replaceResolution } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
+import { paperWithAbility } from './helpers/paperAccess';
 
 // Snapshots are immutable: read-only at the ability level. The create/
 // restore mutations gate authorization on `resolutionPaper.update` (chair).
@@ -17,6 +18,17 @@ abilityBuilder.paperContentSnapshot.allow('read').when((ctx) => {
 		}
 	};
 });
+
+// The linked DELEGATOR reads the text a vote adopted (`docs/plans/delegator-link.md`).
+abilityBuilder.paperContentSnapshot.allow('read').when(
+	linkedDelegator({
+		where: {
+			trigger: 'VOTE_CONCLUDED' as const,
+			paper: { status: 'FINAL' as const, committee: { conference: SYNCED_CONFERENCE } }
+		},
+		columns: { id: true, paperId: true, content: true, trigger: true, createdAt: true }
+	})
+);
 
 const ref = object({ table: 'paperContentSnapshot' });
 query({ table: 'paperContentSnapshot' });
@@ -30,12 +42,7 @@ schemaBuilder.mutationFields((t) => ({
 			paperId: t.arg.id({ required: true })
 		},
 		resolve: async (query, _root, args, ctx) => {
-			await db.query.resolutionPaper
-				.findFirst(
-					ctx.abilities.resolutionPaper.filter('update').merge({ where: { id: args.paperId } })
-						.query.single
-				)
-				.then(assertFindFirstExists);
+			await paperWithAbility({ ctx, paperId: args.paperId, action: 'update' });
 
 			const content = await readPaperJson(args.paperId);
 			await db.insert(schema.paperContentSnapshot).values({
@@ -50,8 +57,9 @@ schemaBuilder.mutationFields((t) => ({
 			return db.query.paperContentSnapshot
 				.findFirst(
 					query(
-						ctx.abilities.paperContentSnapshot.filter('read').merge({ where: { id: args.id } })
-							.query.single
+						(await ctx.abilities.paperContentSnapshot.filter('read')).merge({
+							where: { id: args.id }
+						}).query.single
 					)
 				)
 				.then(assertFindFirstExists);
@@ -66,19 +74,13 @@ schemaBuilder.mutationFields((t) => ({
 		resolve: async (query, _root, args, ctx) => {
 			const snapshot = await db.query.paperContentSnapshot
 				.findFirst(
-					ctx.abilities.paperContentSnapshot.filter('read').merge({
+					(await ctx.abilities.paperContentSnapshot.filter('read')).merge({
 						where: { id: args.snapshotId }
 					}).query.single
 				)
 				.then(assertFindFirstExists);
 
-			await db.query.resolutionPaper
-				.findFirst(
-					ctx.abilities.resolutionPaper.filter('update').merge({
-						where: { id: snapshot.paperId }
-					}).query.single
-				)
-				.then(assertFindFirstExists);
+			await paperWithAbility({ ctx, paperId: snapshot.paperId, action: 'update' });
 
 			const currentContent = await readPaperJson(snapshot.paperId);
 			await db.insert(schema.paperContentSnapshot).values({
@@ -103,7 +105,7 @@ schemaBuilder.mutationFields((t) => ({
 			return db.query.paperContentSnapshot
 				.findFirst(
 					query(
-						ctx.abilities.paperContentSnapshot.filter('read').merge({
+						(await ctx.abilities.paperContentSnapshot.filter('read')).merge({
 							where: { id: args.snapshotId }
 						}).query.single
 					)

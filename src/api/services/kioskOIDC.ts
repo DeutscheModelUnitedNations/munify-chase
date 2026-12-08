@@ -1,9 +1,10 @@
-import { building } from '$app/environment';
-import { configPrivate } from '$config/private';
-import { configPublic } from '$config/public';
-import type { Handle } from '@sveltejs/kit';
+import { building } from '$app/env';
+import { OIDC_KIOSK_TRUSTED_AUDIENCES } from '$app/env/private';
+import { PUBLIC_OIDC_AUTHORITY } from '$app/env/public';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
-import { normalizeOIDCClaims, upsertUserFromClaims } from './OIDC';
+import { upsertUserFromClaims } from './OIDC';
+import { normalizeOIDCClaims } from './oidcClaims';
 
 /**
  * Independently re-verifies every request's tokens against
@@ -46,7 +47,7 @@ import { normalizeOIDCClaims, upsertUserFromClaims } from './OIDC';
  */
 const COOKIE_PREFIX = 'auth_oidc_';
 
-const trustedAudiences = configPrivate.OIDC_KIOSK_TRUSTED_AUDIENCES.split(',')
+const trustedAudiences = OIDC_KIOSK_TRUSTED_AUDIENCES.split(',')
 	.map((a) => a.trim())
 	.filter(Boolean);
 
@@ -58,7 +59,7 @@ let jwksAndIssuer: Promise<{
 function getJwksAndIssuer() {
 	if (!jwksAndIssuer) {
 		jwksAndIssuer = (async () => {
-			const res = await fetch(configPublic.PUBLIC_OIDC_AUTHORITY, {
+			const res = await fetch(PUBLIC_OIDC_AUTHORITY, {
 				signal: AbortSignal.timeout(5000)
 			});
 			const meta = (await res.json()) as { jwks_uri: string; issuer: string };
@@ -117,13 +118,12 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 			const normalized = normalizeOIDCClaims({ ...accessPayload, ...idPayload });
 			event.locals.oidc = {
 				user: normalized,
-				accessToken: accessPayload,
-				idToken: idPayload,
+				accessTokenClaims: accessPayload,
+				idTokenClaims: idPayload,
+				actors: [],
 				// The kiosk bridge (/api/kiosk/session) never sets a refresh-token
-				// cookie — the Pi helper stays the sole owner of it — so there's
-				// nothing to surface here.
-				refreshToken: undefined,
-				raw: { accessToken, idToken }
+				// cookie — the Pi helper stays the sole owner of it.
+				tokens: { accessToken, idToken }
 			};
 			event.locals.isKioskSession = true;
 
@@ -135,7 +135,7 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 			// this identity's own conference memberships aren't resolvable
 			// until the next successful refresh.
 			try {
-				await upsertUserFromClaims(normalized);
+				await upsertUserFromClaims({ ...accessPayload, ...idPayload });
 			} catch (e) {
 				console.error('kioskOIDC: failed to upsert user for device-flow identity', e);
 			}

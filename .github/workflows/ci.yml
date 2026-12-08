@@ -18,14 +18,14 @@ jobs:
   format:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bun
       - run: bun run format:check
 
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bun run lint
@@ -33,7 +33,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bun run test
@@ -41,7 +41,7 @@ jobs:
   i18n:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bun
       - run: bun run i18n:check
       - run: bun run i18n:validate
@@ -49,9 +49,9 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bun
-      - uses: aquasecurity/trivy-action@0.35.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -66,12 +66,173 @@ jobs:
   typecheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bunx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
       # - run: bunx houdini generate # TODO
       - run: bun run check
+
+  # Accessibility (e2e/accessibility.spec.ts): axe-core and the keyboard paths in a real browser,
+  # over the public pages and the offline demo conference. They need no seeded rows and no sign
+  # in, so an empty, migrated database does. The OIDC provider is the oidc-mock the dev server
+  # starts itself.
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      NODE_ENV: development
+      PUBLIC_OIDC_AUTHORITY: http://127.0.0.1:8090/oidc/.well-known/openid-configuration
+      PUBLIC_OIDC_CLIENT_ID: chase
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-bun
+      - run: bunx svelte-kit sync
+      - run: bun run db:migrate
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: test-results/
+          retention-days: 7
+
+  # A release's migrations must apply to the data the release before left behind, not only to an
+  # empty database: scripts/migrationUpgrade.sh migrates and seeds (dev.yaml) a database with the
+  # previous release tag, then migrates it with this commit. Runs on release tags, which
+  # docker-build waits for, and on PRs that change migrations, as an early warning. Elsewhere the
+  # steps skip, so the job still passes for docker-build's `needs`.
+  migration-upgrade:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The previous release tag and its tree
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: dorny/paths-filter@v4
+        id: changes
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            migrations:
+              - 'drizzle/**'
+      - id: decide
+        run: echo "run=${{ github.ref_type == 'tag' || steps.changes.outputs.migrations == 'true' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.decide.outputs.run == 'true'
+        uses: ./.github/actions/setup-bun
+      - if: steps.decide.outputs.run == 'true'
+        run: docker compose -f dev.docker-compose.yml up -d --wait postgres
+      - if: steps.decide.outputs.run == 'true'
+        run: bash scripts/migrationUpgrade.sh
+
+  # Codebase intelligence (dead code, duplication, complexity) — https://fallow.tools
+  #
+  # Advisory only: findings never fail this job and it is deliberately left out of
+  # the `needs` list below, so it can neither block a merge nor hold up a deploy.
+  # It posts a sticky PR comment with the project health score and the worst
+  # offenders behind it, and writes the same report to the job summary.
+  #
+  # This drives the CLI rather than fallow-rs/fallow because the action renders its
+  # comment from saved JSON, and that path drops the score table — the number the
+  # comment exists for. `bunx fallow` also pins the analysis to the version in
+  # package.json, so CI and a local run agree.
+  fallow:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Complexity hotspots are derived from git history, which a shallow
+          # clone truncates.
+          fetch-depth: 0
+      # fallow resolves imports through node_modules and recognises tooling that is
+      # only referenced from package.json scripts, so it needs a real install and the
+      # generated i18n output to reach the same conclusions as a local run. Without
+      # these it reports packages such as @fontsource/* or @inlang/cli as unused.
+      - uses: ./.github/actions/setup-bun
+      - run: bunx svelte-kit sync
+      - run: bunx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
+
+      # Rendered twice on purpose: re-rendering a saved JSON report loses the score.
+      # Each pass is a couple of seconds.
+      - name: Analyse
+        run: |
+          set -o pipefail
+          render() {
+            local status=0
+            bunx fallow --score --format "$1" > "$2" || status=$?
+            # 0 = clean, 1 = findings; both are successful runs. Anything higher is a
+            # real error and should surface rather than post a broken comment.
+            if [ "$status" -gt 1 ]; then
+              echo "::error::fallow exited with $status"
+              cat "$2"
+              exit 1
+            fi
+          }
+          render pr-comment-github fallow-comment.md
+          render github-summary fallow-summary.md
+          cat fallow-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Pull requests from a fork get a read-only token whatever this job asks
+      # for, so posting 403s there. The report is on the job summary either way,
+      # and an advisory job must not go red over a comment it could not write.
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const body = require('fs').readFileSync('fallow-comment.md', 'utf8');
+            // The marker fallow itself emits on the first line of the report.
+            const marker = '<!-- fallow-id: fallow-results -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            try {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number
+              });
+              const existing = comments.find(
+                (c) => c.user?.type === 'Bot' && c.body?.includes(marker)
+              );
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existing.id,
+                  body
+                });
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number, body });
+              }
+            } catch (error) {
+              if (error.status === 403) {
+                core.warning(
+                  'No write access to comment on this pull request (expected on forks). ' +
+                    'The fallow report is on the job summary.'
+                );
+              } else {
+                throw error;
+              }
+            }
 
   build:
     if: github.event_name == 'pull_request'
@@ -79,7 +240,7 @@ jobs:
     env:
       NODE_OPTIONS: '--max-old-space-size=8192'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bunx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
@@ -89,23 +250,26 @@ jobs:
   # ============================================
   # LAYER 2: DOCKER BUILD (push only)
   # ============================================
+  # Built alongside the checks, not after them: the image goes to ghcr only as `ci-<sha>` and is
+  # scanned there; `publish` gives it its real tags once every check passed (seconds, no rebuild),
+  # so an image that fails a check or the scan is never published, and `abort-on-failure` cancels
+  # the run as soon as a quick check fails.
+  #
+  # No layer cache: exporting it (mode=max) took ~3 min of a ~5 min build, to save ~20 s of
+  # installing dependencies and the apt layer; the app build runs every time anyway.
 
   docker-build:
     if: github.event_name == 'push'
-    needs: [format, lint, test, i18n, security, typecheck]
     runs-on: ubuntu-latest
     env:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       SENTRY_URL: ${{ secrets.SENTRY_URL }}
+      # the image as built, before the checks passed; `publish` gives it its real tags
+      STAGED: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - uses: docker/login-action@v4
         with:
@@ -113,42 +277,27 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # labels only (source, revision, version); the tags come with `publish`
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          flavor: |
-            latest=false
-          images: |
-            ghcr.io/${{ github.repository }}
-            deutschemodelunitednations/chase
-          tags: |
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+          images: ghcr.io/${{ github.repository }}
 
       - id: build
         uses: docker/build-push-action@v7
         with:
           context: .
-          # TODO we should consider not pushing when any vulnerabilities are found in the next step
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ env.STAGED }}
           labels: ${{ steps.meta.outputs.labels }}
           file: ./Dockerfile
-          cache-from: type=gha,scope=docker
-          cache-to: type=gha,mode=max,scope=docker
           build-args: |
             VERSION=${{ github.ref_name }}
             SHA=${{ github.sha }}
 
-      - id: split-tags
-        run: echo "fragment=$(echo "${DOCKER_METADATA_OUTPUT_TAGS}" | head -n 1)" >> "$GITHUB_OUTPUT"
-
-      - uses: aquasecurity/trivy-action@0.35.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ steps.split-tags.outputs.fragment }}
+          image-ref: ${{ env.STAGED }}
           format: 'table'
           exit-code: '1'
           ignore-unfixed: true
@@ -163,7 +312,7 @@ jobs:
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT || 'chase' }}
         run: |
           echo "::group::Extracting build artifacts from Docker image"
-          CONTAINER_ID=$(docker create "${{ steps.split-tags.outputs.fragment }}")
+          CONTAINER_ID=$(docker create "$STAGED")
           mkdir -p ./build-artifacts
           docker cp "$CONTAINER_ID:/app/release/build" ./build-artifacts/
           docker rm "$CONTAINER_ID"
@@ -195,17 +344,76 @@ jobs:
           echo "  - SENTRY_AUTH_TOKEN: Your Bugsink authentication token"
           echo "  - SENTRY_URL: Your Bugsink instance URL (e.g., https://bugsink.example.com/)"
 
+  # The staged image under its real tags (main, x.y.z, x.y, x, latest; ghcr + DockerHub), once
+  # every check, the build and its scan passed. Copies the manifest, never rebuilds.
+  publish:
+    if: github.event_name == 'push'
+    needs: [format, lint, test, i18n, security, typecheck, e2e, migration-upgrade, docker-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          flavor: |
+            latest=false
+          images: |
+            ghcr.io/${{ github.repository }}
+            deutschemodelunitednations/chase
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+
+      - name: Tag the image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          STAGED: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
+        run: |
+          args=()
+          while read -r tag; do [ -n "$tag" ] && args+=(-t "$tag"); done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" "$STAGED"
+
+  # A quick check failed: the run is cancelled, so the image build and the long checks stop instead
+  # of finishing for a commit that will not be published; the failed check keeps its red mark. Only
+  # the quick ones: a job waits for all it needs, and by the time e2e ends the image is built
+  # already, so for it the gate is `publish`.
+  abort-on-failure:
+    needs: [format, lint, i18n, security, typecheck]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   # ============================================
   # LAYER 3: DEPLOY (push to main / tag only)
   # ============================================
   # Triggers a Dokploy redeploy of the application once the new image has
-  # been built, pushed, and passed the Trivy scan above. Dokploy's per-app
+  # been built, scanned and published under its tags. Dokploy's per-app
   # deploy webhook just needs a POST to its URL — the application to
   # redeploy is encoded in the URL itself, so no body/auth header is needed.
 
   deploy:
     if: github.event_name == 'push'
-    needs: [docker-build]
+    needs: [publish]
     runs-on: ubuntu-latest
     env:
       DOKPLOY_DEPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK_URL }}
@@ -227,21 +435,21 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: [docker-build]
+    needs: [publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
       body: ${{ steps.notes.outputs.body }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - id: notes
         uses: ./.github/actions/release-notes
         with:
           version: ${{ github.ref_name }}
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           body: ${{ steps.notes.outputs.body }}
@@ -282,7 +490,7 @@ jobs:
             args: '--target universal-apple-darwin'
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: native-client
           fetch-depth: 0

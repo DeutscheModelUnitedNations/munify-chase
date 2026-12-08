@@ -1,14 +1,14 @@
 <script lang="ts">
 	import QRCode from 'qrcode';
-	import CommitteeGrid, { type ConferenceData } from '$lib/components/CommitteeGrid.svelte';
-	import CommitteePresentation from '$lib/components/presentation/CommitteePresentation.svelte';
-	import AdoptionConfetti from '$lib/components/AdoptionConfetti.svelte';
-	import CurrentTime from '$lib/components/CurrentTime.svelte';
-	import { m } from '$lib/paraglide/messages';
-	import { client } from '$lib/api/rumbleClient/client';
+	import CommitteeGrid, { type ConferenceData } from '#lib/components/CommitteeGrid.svelte';
+	import CommitteePresentation from '../app/[conferenceId]/[committeeId]/(presentation)/CommitteePresentation.svelte';
+	import AdoptionConfetti from '#lib/components/AdoptionConfetti.svelte';
+	import CurrentTime from '#lib/components/CurrentTime.svelte';
+	import { m } from '#lib/paraglide/messages';
+	import { client } from '#lib/api/rumbleClient/client';
 	import { page } from '$app/state';
-	import { browser } from '$app/environment';
-	import { getLocale, setLocale, locales } from '$lib/paraglide/runtime';
+	import { browser } from '$app/env';
+	import { getLocale, setLocale, locales } from '#lib/paraglide/runtime';
 
 	// The Pi helper navigates Chromium to /kiosk?deviceId=<id>. There is no
 	// human input on the appliance; the id is never typed.
@@ -153,7 +153,7 @@
 
 {#if !deviceId}
 	<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-4 p-8">
-		<i class="fa-duotone fa-display-slash text-base-content/40 text-7xl"></i>
+		<i aria-hidden="true" class="ph-duotone ph-monitor text-base-content/40 text-7xl"></i>
 		<h1 class="m-0 text-3xl font-bold">{m.displayKioskNotConfigured()}</h1>
 	</div>
 {:else if presentationCommitteeId}
@@ -188,7 +188,7 @@
 {:else}
 	<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-6 p-8">
 		{#if device?.revoked}
-			<i class="fa-duotone fa-ban text-error text-7xl"></i>
+			<i aria-hidden="true" class="ph-duotone ph-prohibit text-error text-7xl"></i>
 			<h1 class="m-0 text-3xl font-bold">{m.displayRevokedHeadline()}</h1>
 			<p class="text-base-content/70 m-0 max-w-md text-center">{m.displayRevokedBody()}</p>
 		{:else}

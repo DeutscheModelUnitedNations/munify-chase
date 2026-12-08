@@ -1,4 +1,4 @@
-// import type { applyAuth } from '$api/services/OIDC';
+// import type { applyAuth } from '#api/services/OIDC';
 
 // See https://svelte.dev/docs/kit/types#app.d.ts
 // for information about these interfaces
@@ -6,6 +6,11 @@ declare global {
 	namespace App {
 		// interface Error {}
 		interface Locals {
+			/**
+			 * Whether the linked DELEGATOR is calling: set by `linkHandle` (`hooks.server.ts`) and the
+			 * WebSocket's connect (`websocket.ts`) when its link token grants the `delegator` role.
+			 */
+			linkCaller?: boolean;
 			// Set by kioskOIDC.ts once it verifies a token against
 			// OIDC_KIOSK_TRUSTED_AUDIENCES — i.e. the request authenticated
 			// through the kiosk's own OIDC application (the OAuth 2.0 Device

@@ -1,11 +1,18 @@
-import { db, schema } from '$api/db/db';
-import { enum_, schemaBuilder } from '$api/rumble';
-import { importDataSchema } from '$lib/utils/import';
+import { db, schema } from '#api/db/db';
+import { enum_, schemaBuilder } from '#api/rumble';
+import { importDataSchema } from '#lib/utils/import';
 import { ConferenceRef } from './conference';
 import { GraphQLError } from 'graphql';
-import { isGlobalAdmin } from '$api/services/authHelper';
+import { isGlobalAdmin } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { attendanceCode as generateAttendanceCode } from '$lib/helpers/attendanceCode';
+import { linkConfig } from '#api/services/link/linkAuth';
+import type { PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
+import type { Transaction } from './helpers/scopedLookups';
+import { importRows, speakersListsOf } from './helpers/importRows';
+
+async function insertRows<T extends PgTable>(tx: Transaction, table: T, rows: PgInsertValue<T>[]) {
+	if (rows.length > 0) await tx.insert(table).values(rows);
+}
 
 const Input = schemaBuilder.inputType('ImportData', {
 	description: 'Import data. You can find the JSON schema here: /api/schema/import',
@@ -39,7 +46,7 @@ const Input = schemaBuilder.inputType('ImportData', {
 							type: enum_({ tsName: 'representationType' }),
 							required: true
 						}),
-						faIcon: t.string(),
+						icon: t.string(),
 						regionalGroup: t.field({
 							type: enum_({ tsName: 'regionalGroup' })
 						})
@@ -100,6 +107,20 @@ const Input = schemaBuilder.inputType('ImportData', {
 				})
 			],
 			required: true
+		}),
+		requestTypes: t.field({
+			type: [
+				schemaBuilder.inputType('ImportDataRequestType', {
+					fields: (t) => ({
+						id: t.id(),
+						name: t.string({ required: true }),
+						icon: t.string(),
+						enabled: t.boolean(),
+						delegatesOnly: t.boolean()
+					})
+				})
+			],
+			required: false
 		})
 	})
 });
@@ -118,132 +139,46 @@ schemaBuilder.mutationFields((t) => ({
 				throw new GraphQLError('You must be a global admin to create conferences!');
 			}
 
+			// a linked DELEGATOR brings its conferences itself (`docs/plans/delegator-link.md`)
+			if (linkConfig()) {
+				throw new GraphQLError(
+					'This instance is linked to MUNify DELEGATOR: create the conference there.'
+				);
+			}
+
 			// we want to ensure consistency between frontend and backend
 			// therfore the explicit extra parsing
 			const data = importDataSchema.parse(args.data);
 
+			const rows = importRows({ data, creatorEmail: ctx.oidc!.user.email! });
+
 			//TODO maybe use upserts instead?
 			await db.transaction(async (tx) => {
-				await tx.insert(schema.conference).values({
-					id: data.id,
-					title: data.title,
-					location: data.location,
-					startDate: data.startDate,
-					endDate: data.endDate
-				});
+				await tx.insert(schema.conference).values(rows.conference);
+				await insertRows(tx, schema.committee, rows.committees);
+				await insertRows(tx, schema.representation, rows.representations);
+				await insertRows(tx, schema.conferenceMember, rows.conferenceMembers);
+				await insertRows(tx, schema.committeeMember, rows.committeeMembers);
+				await insertRows(tx, schema.conferenceUser, rows.conferenceUsers);
+				await insertRows(tx, schema.conferenceUser, rows.creatorAdmin);
 
-				if (data.committees.length > 0) {
-					await tx.insert(schema.committee).values(
-						data.committees.map((committee) => ({
-							id: committee.id,
-							name: committee.name,
-							abbreviation: committee.abbreviation,
-							conferenceId: data.id
-						}))
-					);
-				}
-
-				if (data.representations.length > 0) {
-					await tx.insert(schema.representation).values(
-						data.representations.map((representation) => ({
-							id: representation.id,
-							name: representation.name,
-							alpha2Code: representation.alpha2Code,
-							alpha3Code: representation.alpha3Code,
-							type: representation.representationType,
-							faIcon: representation.faIcon,
-							regionalGroup: representation.regionalGroup,
-							conferenceId: data.id
-						}))
-					);
-				}
-
-				if (data.conferenceMembers.length > 0) {
-					await tx.insert(schema.conferenceMember).values(
-						data.conferenceMembers!.map((member) => ({
-							id: member.id,
-							conferenceId: data.id,
-							representationId: member.representationId
-						}))
-					);
-				}
-
-				if (data.committeeMembers.length > 0) {
-					await tx.insert(schema.committeeMember).values(
-						data.committeeMembers!.map((member) => ({
-							id: member.id,
-							committeeId: member.committeeId,
-							representationId: member.representationId
-						}))
-					);
-				}
-
-				if ((data.conferenceUsers?.length ?? 0) > 0) {
-					const usedCodes = new Set<string>();
-					await tx.insert(schema.conferenceUser).values(
-						data.conferenceUsers!.map((user) => {
-							let code: string | null = null;
-							if (user.conferenceUserType === 'NON_STATE_ACTOR') {
-								do {
-									code = generateAttendanceCode();
-								} while (usedCodes.has(code));
-								usedCodes.add(code);
-							}
-							return {
-								id: user.id ?? undefined,
-								conferenceUserType: user.conferenceUserType,
-								userEmail: user.userEmail,
-								name: user.name?.trim() || null,
-								conferenceMemberId: user.conferenceMemberId,
-								committeeMemberId: user.committeeMemberId,
-								conferenceId: data.id,
-								attendanceCode: code
-							};
-						})
-					);
-				}
-
-				// if the creating user is not found in the dataset, we want to make them an admin anyway!
-				if (!data.conferenceUsers?.find((u) => u.userEmail === ctx.oidc!.user.email)) {
-					await tx.insert(schema.conferenceUser).values({
-						conferenceId: data.id,
-						conferenceUserType: 'ADMIN',
-						userEmail: ctx.oidc!.user.email!
-					});
-				}
-
-				if (data.agendaItems && data.agendaItems.length > 0) {
+				if (rows.agendaItems.length > 0) {
 					const agendaItems = await tx
 						.insert(schema.agendaItem)
-						.values(
-							data.agendaItems.map((item) => ({
-								id: item.id ?? undefined,
-								committeeId: item.committeeId,
-								title: item.title,
-								conferenceId: data.id
-							}))
-						)
+						.values(rows.agendaItems)
 						.returning();
-
-					for (const agendaItem of agendaItems) {
-						await tx.insert(schema.speakersList).values({
-							agendaItemId: agendaItem.id,
-							speakingTime: 180,
-							type: 'SPEAKERS_LIST'
-						});
-						await tx.insert(schema.speakersList).values({
-							agendaItemId: agendaItem.id,
-							speakingTime: 30,
-							type: 'COMMENT_LIST'
-						});
-					}
+					await tx
+						.insert(schema.speakersList)
+						.values(agendaItems.flatMap((agendaItem) => speakersListsOf(agendaItem.id)));
 				}
+
+				await insertRows(tx, schema.requestType, rows.requestTypes);
 			});
 
 			return db.query.conference
 				.findFirst(
 					query(
-						ctx.abilities.conference.filter('read').merge({
+						(await ctx.abilities.conference.filter('read')).merge({
 							where: {
 								id: data.id
 							}

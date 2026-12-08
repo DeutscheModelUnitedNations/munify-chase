@@ -1,20 +1,13 @@
 import type { IncomingMessage } from 'node:http';
 import type { WebSocket } from 'ws';
-import type { Context } from '$api/context';
-import { hocuspocus } from './server';
+import type { Context } from '#api/context';
+import { hocuspocus, yjsLogger } from './server';
+import { toHeaders } from '#api/services/nodeHeaders';
 
 /** Build the WHATWG Request Hocuspocus reads the URL and headers from. */
 function buildRequest(req: IncomingMessage): Request {
 	const url = new URL(req.url ?? '/', 'http://localhost');
-	const headers = new Headers();
-	for (const [key, value] of Object.entries(req.headers)) {
-		if (typeof value === 'string') {
-			headers.set(key, value);
-		} else if (Array.isArray(value)) {
-			headers.set(key, value.join(', '));
-		}
-	}
-	return new Request(url, { headers });
+	return new Request(url, { headers: toHeaders(req.headers) });
 }
 
 export function openYjsRoom(
@@ -40,7 +33,7 @@ export function openYjsRoom(
 		try {
 			ctx = await ctxPromise;
 		} catch (err) {
-			console.error('[yjs] context creation failed', err);
+			yjsLogger.error('Creating the context failed', err);
 		}
 		// Do NOT close here when ctx is undefined: native/Tauri clients that
 		// cannot send session cookies will authenticate in-band via the

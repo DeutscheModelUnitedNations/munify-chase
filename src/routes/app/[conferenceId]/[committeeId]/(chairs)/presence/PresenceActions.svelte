@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { m } from '$lib/paraglide/messages';
-	import { promiseToastStrings } from '$lib/utils/toast';
+	import { client } from '#lib/api/rumbleClient/client';
+	import { m } from '#lib/paraglide/messages';
+	import { registerCommands } from '#lib/commands/registry.svelte';
+	import { promiseToastStrings } from '#lib/utils/toast';
 	import toast from 'svelte-french-toast';
 
 	interface Props {
@@ -20,13 +21,30 @@
 			promiseToastStrings(m.presence(), 'update')
 		);
 	};
+
+	registerCommands(() => [
+		{
+			id: 'presence.all-present',
+			title: m.setAllPresent,
+			group: 'page',
+			icon: 'door',
+			run: () => setAllPresence(true)
+		},
+		{
+			id: 'presence.all-absent',
+			title: m.setAllAbsent,
+			group: 'page',
+			icon: 'door-open',
+			run: () => setAllPresence(false)
+		}
+	]);
 </script>
 
 <button class="btn btn-success btn-soft" onclick={() => setAllPresence(true)}>
-	<i class="fas fa-person-to-portal mr-2"></i>
+	<i aria-hidden="true" class="ph-fill ph-door mr-2"></i>
 	{m.setAllPresent()}
 </button>
 <button class="btn btn-error btn-soft" onclick={() => setAllPresence(false)}>
-	<i class="fas fa-person-from-portal mr-2"></i>
+	<i aria-hidden="true" class="ph-fill ph-door-open mr-2"></i>
 	{m.setAllAbsent()}
 </button>

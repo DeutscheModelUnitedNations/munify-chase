@@ -1,12 +1,13 @@
 <script lang="ts">
-	import type { SpeakerslistcategoryEnum } from '$lib/api/rumbleClient/client';
-	import { client } from '$lib/api/rumbleClient/client';
-	import Kbd from '$lib/components/Kbd.svelte';
-	import { m } from '$lib/paraglide/messages';
-	import { getServerTime } from '$lib/state/serverTime.svelte';
-	import hotkeys from 'hotkeys-js';
-	import { onMount } from 'svelte';
+	import type { SpeakerslistcategoryEnum } from '#lib/api/rumbleClient/client';
+	import { client } from '#lib/api/rumbleClient/client';
+	import Kbd from '#lib/components/Kbd.svelte';
+	import { m } from '#lib/paraglide/messages';
+	import { getServerTime } from '#lib/state/serverTime.svelte';
+	import { registerCommands } from '#lib/commands/registry.svelte';
 	import toast from 'svelte-french-toast';
+	import { listCommandScope } from './listCommands';
+	import { hasEmptyResult, otherListTimeLeft, phaseFor } from './timerArgs';
 
 	type List = {
 		id: string;
@@ -52,7 +53,7 @@
 					id: speakersList.id,
 					startTimestamp: getServerTime().toDate(),
 					// Starting the main speakers list timer always (re)enters the speech phase
-					...(type === 'SPEAKERS_LIST' ? { phase: 'SPEECH' } : {})
+					...phaseFor({ type, when: 'SPEAKERS_LIST', phase: 'SPEECH' })
 				},
 				id: true,
 				speakingTime: true,
@@ -66,13 +67,10 @@
 				client.mutate.updateSpeakersList({
 					__args: {
 						id: otherList.id,
-						timeLeft:
-							otherList.type === 'SPEAKERS_LIST'
-								? speakersList.speakingTime
-								: otherList.speakingTime,
+						timeLeft: otherListTimeLeft({ otherList, speakingTime: speakersList.speakingTime }),
 						stopTimer: true,
 						// When starting the comment list timer, mark the speakers list as entering question phase
-						...(type === 'COMMENT_LIST' ? { phase: 'QUESTION' } : {})
+						...phaseFor({ type, when: 'COMMENT_LIST', phase: 'QUESTION' })
 					},
 					id: true,
 					speakingTime: true,
@@ -84,8 +82,7 @@
 		}
 
 		const results = await Promise.allSettled(ops);
-		if (results.some((r) => r.status === 'fulfilled' && !r.value))
-			toast.error(m.errorUpdatingTimer());
+		if (hasEmptyResult(results)) toast.error(m.errorUpdatingTimer());
 	});
 
 	const stopTimer = withTimerLock(async () => {
@@ -98,7 +95,7 @@
 						id: speakersList.id,
 						stopTimer: true,
 						// Stopping the main speakers list timer marks the speech as done
-						...(type === 'SPEAKERS_LIST' ? { phase: 'SPEECH_DONE' } : {})
+						...phaseFor({ type, when: 'SPEAKERS_LIST', phase: 'SPEECH_DONE' })
 					},
 					id: true,
 					timeLeft: true,
@@ -171,90 +168,110 @@
 			.catch(() => {});
 	};
 
-	onMount(() => {
-		hotkeys('space, shift+space, alt+r, alt+shift+r', (event, handler) => {
-			event.preventDefault();
-			if (!speakersList?.speakers?.length) return;
-			switch (handler.key) {
-				case 'space':
-					if (type === 'SPEAKERS_LIST') {
-						if (timerRunning) {
-							stopTimer();
-						} else {
-							startTimer();
-						}
-					}
-					break;
-				case 'shift+space':
-					if (type === 'COMMENT_LIST') {
-						if (timerRunning) {
-							stopTimer();
-						} else {
-							startTimer();
-						}
-					}
-					break;
-				case 'alt+r':
-					if (type === 'SPEAKERS_LIST') {
-						resetTimer();
-					}
-					break;
-				case 'alt+shift+r':
-					if (type === 'COMMENT_LIST') {
-						resetTimer();
-					}
-					break;
+	const toggleTimer = () => (timerRunning ? stopTimer() : startTimer());
+	const removeTime = () => changeTimer(-10);
+	const addTime = () => changeTimer(10);
+
+	const isCommentList = $derived(type === 'COMMENT_LIST');
+	const timerShortcut = $derived(isCommentList ? 'shift+space' : 'space');
+	const resetShortcut = $derived(isCommentList ? 'alt+shift+r' : 'alt+r');
+	const hasSpeakers = () => !!speakersList?.speakers?.length;
+
+	registerCommands(() => {
+		const { idPrefix, context, keywords } = listCommandScope(type);
+		return [
+			{
+				id: `${idPrefix}.timer`,
+				title: timerRunning ? m.commandSpeakersListPauseTimer : m.commandSpeakersListStartTimer,
+				context,
+				keywords,
+				group: 'page',
+				icon: timerRunning ? 'pause' : 'play',
+				shortcut: timerShortcut,
+				enabled: hasSpeakers,
+				run: toggleTimer
+			},
+			{
+				id: `${idPrefix}.add-time`,
+				title: m.commandSpeakersListAddTime,
+				context,
+				keywords,
+				group: 'page',
+				icon: 'plus',
+				enabled: hasSpeakers,
+				run: addTime
+			},
+			{
+				id: `${idPrefix}.remove-time`,
+				title: m.commandSpeakersListRemoveTime,
+				context,
+				keywords,
+				group: 'page',
+				icon: 'minus',
+				enabled: hasSpeakers,
+				run: removeTime
+			},
+			{
+				id: `${idPrefix}.reset-timer`,
+				title: m.commandSpeakersListResetTimer,
+				context,
+				keywords,
+				group: 'page',
+				icon: 'arrow-counter-clockwise',
+				shortcut: resetShortcut,
+				enabled: hasSpeakers,
+				run: resetTimer
 			}
-		});
+		];
 	});
+
+	const noSpeakers = $derived(!speakersList?.speakers?.length);
 </script>
 
 <div class="flex gap-2">
 	<button
 		class="btn btn-lg join-item flex flex-1 gap-2
-			{!speakersList?.speakers?.length ? 'btn-disabled' : timerRunning ? 'bg-error' : 'bg-success'}"
-		onclick={timerRunning ? stopTimer : startTimer}
+			{noSpeakers ? 'btn-disabled' : timerRunning ? 'bg-error' : 'bg-success'}"
+		disabled={noSpeakers}
+		onclick={toggleTimer}
 	>
 		{#if timerRunning}
-			<i class="fas fa-pause"></i>
+			<i aria-hidden="true" class="ph-fill ph-pause"></i>
 		{:else}
-			<i class="fas fa-play"></i>
+			<i aria-hidden="true" class="ph-fill ph-play"></i>
 		{/if}
 		{m.timer()}
-		{#if type === 'COMMENT_LIST'}
-			<Kbd hotkey="shift+space" class="text-base-content" />
-		{:else if type === 'SPEAKERS_LIST'}
-			<Kbd hotkey="space" class="text-base-content" />
-		{/if}
+		<Kbd hotkey={timerShortcut} class="text-base-content" />
 	</button>
 	<div class="join">
 		<button
 			class="btn btn-lg join-item flex gap-2
-				{!speakersList?.speakers?.length ? 'btn-disabled' : 'btn-square'}"
-			aria-label="remove time"
-			onclick={() => changeTimer(-10)}
+				{noSpeakers ? 'btn-disabled' : 'btn-square'}"
+			aria-label={m.commandSpeakersListRemoveTime()}
+			disabled={noSpeakers}
+			onclick={removeTime}
 		>
-			<i class="fas fa-minus"></i>
+			<i aria-hidden="true" class="ph-fill ph-minus"></i>
 		</button>
 		<button
 			class="btn btn-lg join-item flex gap-2
-				{!speakersList?.speakers?.length ? 'btn-disabled' : ''}"
+				{noSpeakers ? 'btn-disabled' : ''}"
+			disabled={noSpeakers}
 			onclick={resetTimer}
 		>
-			<i class="fas fa-rotate-left"></i>
-			{#if type === 'COMMENT_LIST'}
-				<Kbd hotkey="alt+shift+R" class="text-base-content" />
-			{:else if type === 'SPEAKERS_LIST'}
-				<Kbd hotkey="alt+R" class="text-base-content" />
-			{/if}
+			<i aria-hidden="true" class="ph-fill ph-arrow-counter-clockwise"></i>
+			<!-- Named in words a voice user can say along with the shortcut shown -->
+			<span class="sr-only">{m.commandSpeakersListResetTimer()}</span>
+			<Kbd hotkey={resetShortcut} class="text-base-content" />
 		</button>
 		<button
 			class="btn btn-lg join-item flex gap-2
-				{!speakersList?.speakers?.length ? 'btn-disabled' : 'btn-square'}"
-			aria-label="add time"
-			onclick={() => changeTimer(10)}
+				{noSpeakers ? 'btn-disabled' : 'btn-square'}"
+			aria-label={m.commandSpeakersListAddTime()}
+			disabled={noSpeakers}
+			onclick={addTime}
 		>
-			<i class="fas fa-plus"></i>
+			<i aria-hidden="true" class="ph-fill ph-plus"></i>
 		</button>
 	</div>
 </div>

@@ -1,8 +1,8 @@
-import { createYoga } from '$api/rumble';
-import { dev } from '$app/environment';
-import { kioskWriteGuardPlugin } from '$api/services/kioskWriteGuard';
+import { createYoga } from '#api/rumble';
+import { dev } from '$app/env';
+import { kioskWriteGuardPlugin } from '#api/services/kioskWriteGuard';
 
-import '$api/handlers/register';
+import '#api/handlers/register';
 
 const yogaInstance = createYoga({
 	graphqlEndpoint: '/api/graphql',
@@ -26,7 +26,6 @@ const yogaInstance = createYoga({
 		Blob,
 		// File doesn't seem to exist
 		// File,
-		crypto,
 		btoa,
 		TextEncoder,
 		TextDecoder,

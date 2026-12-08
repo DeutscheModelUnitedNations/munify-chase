@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { nanoid } from '$lib/helpers/nanoid';
+	import DialogBackdrop from '../DialogBackdrop.svelte';
+	import { modalFocus } from '#lib/helpers/modalFocus';
+	import { m } from '#lib/paraglide/messages';
+	import { client } from '#lib/api/rumbleClient/client';
+	import { nanoid } from '#lib/helpers/nanoid';
 	import toast from 'svelte-french-toast';
 
 	interface Props {
@@ -66,43 +68,31 @@
 
 	type Trigger = 'SUBMITTED' | 'AMENDMENT_APPLIED' | 'VOTE_CONCLUDED' | 'MANUAL';
 
+	const TRIGGERS: Record<Trigger, { label: () => string; icon: string; badge: string }> = {
+		SUBMITTED: { label: m.snapshotTriggerSubmitted, icon: 'paper-plane-tilt', badge: 'badge-info' },
+		AMENDMENT_APPLIED: {
+			label: m.snapshotTriggerAmendmentApplied,
+			icon: 'pencil-simple',
+			badge: 'badge-warning'
+		},
+		VOTE_CONCLUDED: {
+			label: m.snapshotTriggerVoteConcluded,
+			icon: 'check-circle',
+			badge: 'badge-success'
+		},
+		MANUAL: { label: m.snapshotTriggerManual, icon: 'bookmark-simple', badge: 'badge-ghost' }
+	};
+
 	function triggerLabel(t: Trigger): string {
-		switch (t) {
-			case 'SUBMITTED':
-				return m.snapshotTriggerSubmitted();
-			case 'AMENDMENT_APPLIED':
-				return m.snapshotTriggerAmendmentApplied();
-			case 'VOTE_CONCLUDED':
-				return m.snapshotTriggerVoteConcluded();
-			case 'MANUAL':
-				return m.snapshotTriggerManual();
-		}
+		return TRIGGERS[t].label();
 	}
 
 	function triggerIcon(t: Trigger): string {
-		switch (t) {
-			case 'SUBMITTED':
-				return 'fa-paper-plane';
-			case 'AMENDMENT_APPLIED':
-				return 'fa-edit';
-			case 'VOTE_CONCLUDED':
-				return 'fa-circle-check';
-			case 'MANUAL':
-				return 'fa-bookmark';
-		}
+		return TRIGGERS[t].icon;
 	}
 
 	function triggerBadgeClass(t: Trigger): string {
-		switch (t) {
-			case 'SUBMITTED':
-				return 'badge-info';
-			case 'AMENDMENT_APPLIED':
-				return 'badge-warning';
-			case 'VOTE_CONCLUDED':
-				return 'badge-success';
-			case 'MANUAL':
-				return 'badge-ghost';
-		}
+		return TRIGGERS[t].badge;
 	}
 
 	function formatTimestamp(d: Date): string {
@@ -123,13 +113,15 @@
 		const day = Math.round(hr / 24);
 		return `${day}d ago`;
 	}
+
+	const focusWhileOpen = $derived(open ? modalFocus(close) : undefined);
 </script>
 
-<dialog class="modal" {open}>
+<dialog class="modal" {open} aria-modal="true" {@attach focusWhileOpen}>
 	<div class="modal-box bg-base-200 max-h-[85vh] w-full max-w-2xl">
 		<div class="mb-4 flex items-center justify-between">
 			<h3 class="text-lg font-bold">
-				<i class="fas fa-clock-rotate-left mr-2"></i>
+				<i aria-hidden="true" class="ph-fill ph-clock-counter-clockwise mr-2"></i>
 				{m.documentHistory()}
 			</h3>
 			<button
@@ -139,9 +131,9 @@
 				title={m.saveCurrentState()}
 			>
 				{#if saving}
-					<i class="fas fa-spinner fa-spin"></i>
+					<i aria-hidden="true" class="ph-fill ph-spinner-gap animate-spin"></i>
 				{:else}
-					<i class="fas fa-bookmark"></i>
+					<i aria-hidden="true" class="ph-fill ph-bookmark-simple"></i>
 				{/if}
 				{m.saveCurrentState()}
 			</button>
@@ -150,7 +142,7 @@
 		<div class="bg-base-100 max-h-[55vh] overflow-y-auto rounded-lg p-2">
 			{#if !snapshots || snapshots.length === 0}
 				<div class="flex flex-col items-center gap-2 py-12 text-center opacity-60">
-					<i class="fas fa-folder-open text-4xl"></i>
+					<i aria-hidden="true" class="ph-fill ph-folder-open text-4xl"></i>
 					<p class="max-w-sm">{m.noSnapshotsYet()}</p>
 				</div>
 			{:else}
@@ -159,7 +151,7 @@
 						{@const t = snap.trigger as Trigger}
 						<li class="hover:bg-base-200 flex items-center gap-3 rounded p-2 transition">
 							<div class="badge badge-md gap-1 {triggerBadgeClass(t)}" title={triggerLabel(t)}>
-								<i class="fas {triggerIcon(t)}"></i>
+								<i aria-hidden="true" class="ph-fill ph-{triggerIcon(t)}"></i>
 								{triggerLabel(t)}
 							</div>
 							<div class="flex-1">
@@ -174,9 +166,9 @@
 								disabled={restoringId !== null}
 							>
 								{#if restoringId === snap.id}
-									<i class="fas fa-spinner fa-spin"></i>
+									<i aria-hidden="true" class="ph-fill ph-spinner-gap animate-spin"></i>
 								{:else}
-									<i class="fas fa-rotate-left"></i>
+									<i aria-hidden="true" class="ph-fill ph-arrow-counter-clockwise"></i>
 								{/if}
 								{m.restoreSnapshot()}
 							</button>
@@ -188,14 +180,12 @@
 
 		<div class="modal-action">
 			<button class="btn btn-ghost" onclick={() => close()}>
-				<i class="fas fa-xmark"></i>
+				<i aria-hidden="true" class="ph-fill ph-x"></i>
 				{m.close()}
 			</button>
 		</div>
 	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button onclick={() => close()}>close</button>
-	</form>
+	<DialogBackdrop onclose={close} />
 </dialog>
 
 {#if confirmSnap}
@@ -207,15 +197,19 @@
 				<button class="btn btn-ghost" onclick={() => (confirmSnap = null)}>{m.cancel()}</button>
 				<button class="btn btn-warning" disabled={restoringId !== null} onclick={doRestore}>
 					{#if restoringId !== null}
-						<i class="fas fa-spinner fa-spin"></i>
+						<i aria-hidden="true" class="ph-fill ph-spinner-gap animate-spin"></i>
 					{:else}
-						<i class="fas fa-rotate-left"></i>
+						<i aria-hidden="true" class="ph-fill ph-arrow-counter-clockwise"></i>
 					{/if}
 					{m.restoreSnapshot()}
 				</button>
 			</div>
 		</div>
-		<button class="modal-backdrop" aria-label={m.cancel()} onclick={() => (confirmSnap = null)}
+		<button
+			class="modal-backdrop"
+			tabindex="-1"
+			aria-label={m.cancel()}
+			onclick={() => (confirmSnap = null)}
 		></button>
 	</div>
 {/if}

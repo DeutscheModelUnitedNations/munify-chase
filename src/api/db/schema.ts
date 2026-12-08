@@ -1,15 +1,20 @@
 import { nanoid } from '../../lib/helpers/nanoid';
+import { sql } from 'drizzle-orm';
 import {
 	snakeCase,
 	text,
 	timestamp,
 	date,
 	unique,
+	uniqueIndex,
+	check,
 	pgEnum,
 	boolean,
 	smallint,
 	integer,
+	jsonb,
 	bytea,
+	doublePrecision,
 	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 
@@ -26,6 +31,12 @@ const defaultIdAndTimestamps = {
 		.notNull(),
 	...defaultTimestamps
 };
+
+/**
+ * Rows a linked MUNify DELEGATOR owns (`docs/plans/delegator-link.md`): the sync writes them and
+ * CHASE shows them read-only. Rows without it are CHASE's own, which the sync never touches.
+ */
+const managedByDelegator = () => boolean().notNull().default(false);
 
 export const user = snakeCase.table('user', {
 	id: text().primaryKey().unique().notNull(),
@@ -47,7 +58,8 @@ export const conference = snakeCase.table('conference', {
 	startDate: date({ mode: 'date' }),
 	endDate: date({ mode: 'date' }),
 	hasModeratedCaucus: boolean().notNull().default(false),
-	logoSvg: text()
+	logoSvg: text(),
+	managedByDelegator: managedByDelegator()
 });
 
 export const committeeStatus = pgEnum('committee_status', [
@@ -64,6 +76,7 @@ export const committee = snakeCase.table(
 		...defaultIdAndTimestamps,
 		name: text().notNull(),
 		abbreviation: text().notNull(),
+		managedByDelegator: managedByDelegator(),
 		conferenceId: text()
 			.notNull()
 			.references(() => conference.id, { onDelete: 'cascade' }),
@@ -74,6 +87,7 @@ export const committee = snakeCase.table(
 		statusUntil: timestamp({ mode: 'date' }).defaultNow().notNull(),
 		stateOfDebate: text(),
 		allowDelegationsToAddThemselvesToSpeakersList: boolean().notNull().default(false),
+		allowRequests: boolean().notNull().default(false),
 		activeAgendaItemId: text().references(() => agendaItem.id),
 		activeRollCallSessionId: text().references((): AnyPgColumn => rollCallSession.id, {
 			onDelete: 'set null'
@@ -99,6 +113,7 @@ export const committee = snakeCase.table(
 		presentationRootFontSize: smallint().notNull().default(16),
 		presentationResolutionFontSize: smallint().notNull().default(16),
 		displayRegionalGroups: boolean().notNull().default(false),
+		presentationShowRequests: boolean().notNull().default(true),
 		lastResolutionAdoptionDate: timestamp({ mode: 'date' })
 	},
 	(t) => [unique().on(t.conferenceId, t.name), unique().on(t.conferenceId, t.abbreviation)]
@@ -153,8 +168,9 @@ export const representation = snakeCase.table(
 		alpha2Code: text(),
 		alpha3Code: text(),
 		type: representationType().notNull(),
-		faIcon: text(),
+		icon: text(),
 		regionalGroup: regionalGroup(),
+		managedByDelegator: managedByDelegator(),
 		conferenceId: text()
 			.notNull()
 			.references(() => conference.id, { onDelete: 'cascade' })
@@ -167,6 +183,7 @@ export const representation = snakeCase.table(
 
 export const conferenceMember = snakeCase.table('conference_member', {
 	...defaultIdAndTimestamps,
+	managedByDelegator: managedByDelegator(),
 	conferenceId: text()
 		.notNull()
 		.references(() => conference.id, { onDelete: 'cascade' }),
@@ -177,6 +194,7 @@ export const conferenceMember = snakeCase.table('conference_member', {
 
 export const committeeMember = snakeCase.table('committee_member', {
 	...defaultIdAndTimestamps,
+	managedByDelegator: managedByDelegator(),
 	present: boolean().notNull().default(false),
 	committeeId: text()
 		.notNull()
@@ -196,18 +214,19 @@ export const conferenceUser = snakeCase.table(
 		// login, so we keep names on the conferenceUser instead. UI falls back to
 		// userEmail when null.
 		name: text(),
+		managedByDelegator: managedByDelegator(),
 		conferenceId: text()
 			.notNull()
 			.references(() => conference.id, { onDelete: 'cascade' }),
 		conferenceMemberId: text().references(() => conferenceMember.id, { onDelete: 'cascade' }),
 		committeeMemberId: text().references(() => committeeMember.id, { onDelete: 'cascade' }),
-		// short alphanumeric fallback code printed on NSA badges for manual check-in/out
-		// when the QR scanner can't be used. Only set for NON_STATE_ACTOR users.
-		attendanceCode: text()
+		/**
+		 * The number of an NSA's current printed card: DELEGATOR's while linked, raised here by a
+		 * reprint otherwise. The scanner refuses a card with another number.
+		 */
+		cardNumber: integer().notNull().default(1)
 	},
-	// Postgres default NULLS DISTINCT keeps the constraint compatible with the many
-	// non-NSA users that have attendanceCode = NULL.
-	(t) => [unique().on(t.conferenceId, t.attendanceCode), unique().on(t.conferenceId, t.userEmail)]
+	(t) => [unique().on(t.conferenceId, t.userEmail)]
 );
 
 export const agendaItem = snakeCase.table('agenda_item', {
@@ -215,7 +234,8 @@ export const agendaItem = snakeCase.table('agenda_item', {
 	committeeId: text()
 		.references((): AnyPgColumn => committee.id, { onDelete: 'cascade' })
 		.notNull(),
-	title: text().notNull()
+	title: text().notNull(),
+	managedByDelegator: managedByDelegator()
 });
 
 export const speakersListCategory = pgEnum('speakers_list_category', [
@@ -248,17 +268,22 @@ export const speakersList = snakeCase.table(
 	(t) => [unique().on(t.agendaItemId, t.type)]
 );
 
+/** Who spoke on which list: a committee member or a conference member (non-state actor) */
+const speakerOnListColumns = () => ({
+	committeeMemberId: text().references(() => committeeMember.id, { onDelete: 'cascade' }),
+	conferenceMemberId: text().references(() => conferenceMember.id, {
+		onDelete: 'cascade'
+	}),
+	speakersListId: text()
+		.references(() => speakersList.id, { onDelete: 'cascade' })
+		.notNull()
+});
+
 export const speakerOnList = snakeCase.table(
 	'speaker_on_list',
 	{
 		...defaultIdAndTimestamps,
-		committeeMemberId: text().references(() => committeeMember.id, { onDelete: 'cascade' }),
-		conferenceMemberId: text().references(() => conferenceMember.id, {
-			onDelete: 'cascade'
-		}),
-		speakersListId: text()
-			.references(() => speakersList.id, { onDelete: 'cascade' })
-			.notNull(),
+		...speakerOnListColumns(),
 		position: smallint().notNull(),
 		overwriteName: text()
 	},
@@ -271,13 +296,7 @@ export const speakerOnList = snakeCase.table(
 
 export const spokenTimePeriod = snakeCase.table('spoken_time_period', {
 	...defaultIdAndTimestamps,
-	committeeMemberId: text().references(() => committeeMember.id, { onDelete: 'cascade' }),
-	conferenceMemberId: text().references(() => conferenceMember.id, {
-		onDelete: 'cascade'
-	}),
-	speakersListId: text()
-		.references(() => speakersList.id, { onDelete: 'cascade' })
-		.notNull(),
+	...speakerOnListColumns(),
 	startTimestamp: timestamp().notNull(),
 	endTimestamp: timestamp().notNull(),
 	queuedAt: timestamp().notNull(),
@@ -291,14 +310,19 @@ export const committeeTopicChangedTimestamp = snakeCase.table('committee_topic_c
 	timestamp: timestamp().notNull()
 });
 
-export const rollCallSession = snakeCase.table('roll_call_session', {
-	...defaultIdAndTimestamps,
+/** The committee a roll call or voting session runs in, and who started it */
+const sessionColumns = () => ({
 	committeeId: text()
 		.notNull()
 		.references(() => committee.id, { onDelete: 'cascade' }),
 	startedByConferenceUserId: text().references(() => conferenceUser.id, {
 		onDelete: 'set null'
-	}),
+	})
+});
+
+export const rollCallSession = snakeCase.table('roll_call_session', {
+	...defaultIdAndTimestamps,
+	...sessionColumns(),
 	currentMemberIndex: integer().notNull().default(0),
 	completedAt: timestamp()
 });
@@ -347,12 +371,7 @@ export const voteChoice = pgEnum('vote_choice', ['PRO', 'CON', 'ABSTAIN']);
 
 export const votingSession = snakeCase.table('voting_session', {
 	...defaultIdAndTimestamps,
-	committeeId: text()
-		.notNull()
-		.references(() => committee.id, { onDelete: 'cascade' }),
-	startedByConferenceUserId: text().references(() => conferenceUser.id, {
-		onDelete: 'set null'
-	}),
+	...sessionColumns(),
 	mode: votingMode().notNull(),
 	voteName: text(),
 	majority: votingMajorityType().notNull(),
@@ -448,7 +467,13 @@ export const resolutionPaper = snakeCase.table('resolution_paper', {
 	// votingSession row.
 	voteVotingSessionId: text().references((): AnyPgColumn => votingSession.id, {
 		onDelete: 'set null'
-	})
+	}),
+	/** The DELEGATOR working paper this draft was taken over from (`docs/plans/delegator-link.md`). */
+	delegatorPaperId: text().unique(),
+	/** The DELEGATOR version the draft's text is. */
+	delegatorVersion: integer(),
+	/** When CHASE first changed the draft; from then on DELEGATOR's newer versions are ignored. */
+	detachedAt: timestamp({ mode: 'date' })
 });
 
 export const paperYjsDoc = snakeCase.table('paper_yjs_doc', {
@@ -469,6 +494,12 @@ export const paperContentSnapshot = snakeCase.table('paper_content_snapshot', {
 	trigger: snapshotTrigger().notNull()
 });
 
+/** The committee member sponsoring a paper or an amendment */
+const sponsorColumn = () =>
+	text()
+		.notNull()
+		.references(() => committeeMember.id, { onDelete: 'cascade' });
+
 export const paperSponsor = snakeCase.table(
 	'paper_sponsor',
 	{
@@ -476,9 +507,7 @@ export const paperSponsor = snakeCase.table(
 		paperId: text()
 			.notNull()
 			.references(() => resolutionPaper.id, { onDelete: 'cascade' }),
-		committeeMemberId: text()
-			.notNull()
-			.references(() => committeeMember.id, { onDelete: 'cascade' })
+		committeeMemberId: sponsorColumn()
 	},
 	(t) => [unique().on(t.paperId, t.committeeMemberId)]
 );
@@ -560,9 +589,7 @@ export const amendmentSponsor = snakeCase.table(
 		amendmentId: text()
 			.notNull()
 			.references(() => amendment.id, { onDelete: 'cascade' }),
-		committeeMemberId: text()
-			.notNull()
-			.references(() => committeeMember.id, { onDelete: 'cascade' })
+		committeeMemberId: sponsorColumn()
 	},
 	(t) => [unique().on(t.amendmentId, t.committeeMemberId)]
 );
@@ -610,3 +637,228 @@ export const amendmentReviewItem = snakeCase.table('amendment_review_item', {
 	verdictObsolete: boolean(),
 	verdictRewrite: text()
 });
+
+// ----------------------------------------------------------------------------
+// Requests feature
+// ----------------------------------------------------------------------------
+
+export const requestStatus = pgEnum('request_status', ['PENDING', 'RESOLVED', 'WITHDRAWN']);
+
+export const requestType = snakeCase.table(
+	'request_type',
+	{
+		...defaultIdAndTimestamps,
+		conferenceId: text()
+			.notNull()
+			.references(() => conference.id, { onDelete: 'cascade' }),
+		name: text().notNull(),
+		icon: text(),
+		// Determines display order in the chair's pending-requests list (natural
+		// hierarchy of request types). Lower sorts first.
+		priority: smallint().notNull(),
+		enabled: boolean().notNull().default(true),
+		delegatesOnly: boolean().notNull().default(false),
+		showOnPresentation: boolean().notNull().default(true)
+	},
+	(t) => [unique().on(t.conferenceId, t.name)]
+);
+
+export const request = snakeCase.table(
+	'request',
+	{
+		...defaultIdAndTimestamps,
+		committeeId: text()
+			.notNull()
+			.references(() => committee.id, { onDelete: 'cascade' }),
+		requestTypeId: text()
+			.notNull()
+			.references(() => requestType.id),
+		conferenceUserId: text().references(() => conferenceUser.id, { onDelete: 'cascade' }),
+		committeeMemberId: text().references(() => committeeMember.id, { onDelete: 'cascade' }),
+		conferenceMemberId: text().references(() => conferenceMember.id, { onDelete: 'cascade' }),
+		status: requestStatus().notNull().default('PENDING'),
+		resolvedByConferenceUserId: text().references(() => conferenceUser.id, {
+			onDelete: 'set null'
+		}),
+		resolvedAt: timestamp()
+	},
+	(t) => [
+		// One active (pending) request per type per person per committee - does not
+		// restrict resolved/withdrawn history, so a person can re-request the same
+		// type after it was resolved or withdrawn.
+		uniqueIndex('request_pending_unique')
+			.on(t.committeeId, t.conferenceUserId, t.requestTypeId)
+			.where(sql`${t.status} = 'PENDING'`),
+		uniqueIndex('request_pending_committee_member_unique')
+			.on(t.committeeId, t.committeeMemberId, t.requestTypeId)
+			.where(sql`${t.status} = 'PENDING'`),
+		uniqueIndex('request_pending_conference_member_unique')
+			.on(t.committeeId, t.conferenceMemberId, t.requestTypeId)
+			.where(sql`${t.status} = 'PENDING'`),
+		check(
+			'request_has_requester',
+			sql`num_nonnulls(${t.conferenceUserId}, ${t.committeeMemberId}, ${t.conferenceMemberId}) >= 1`
+		)
+	]
+);
+
+export const representationSpeakingStats = snakeCase
+	.materializedView('representation_speaking_stats', {
+		conferenceId: text().notNull(),
+		representationId: text().notNull(),
+		representationName: text(),
+		alpha2Code: text(),
+		regionalGroup: regionalGroup(),
+		representationType: representationType(),
+		totalSeconds: integer().notNull(),
+		speechCount: integer().notNull(),
+		commentCount: integer().notNull()
+	})
+	.existing();
+
+export const committeeActivityStats = snakeCase
+	.materializedView('committee_activity_stats', {
+		conferenceId: text().notNull(),
+		committeeId: text().notNull(),
+		committeeName: text().notNull(),
+		committeeAbbreviation: text().notNull(),
+		totalSpeakingSeconds: integer().notNull(),
+		speechCount: integer().notNull(),
+		voteCount: integer().notNull()
+	})
+	.existing();
+
+export const amendmentSuccessStats = snakeCase
+	.materializedView('amendment_success_stats', {
+		conferenceId: text().notNull(),
+		representationId: text().notNull(),
+		representationName: text(),
+		alpha2Code: text(),
+		total: integer().notNull(),
+		accepted: integer().notNull()
+	})
+	.existing();
+
+export const paperSponsorStats = snakeCase
+	.materializedView('paper_sponsor_stats', {
+		conferenceId: text().notNull(),
+		representationId: text().notNull(),
+		representationName: text(),
+		alpha2Code: text(),
+		sponsorships: integer().notNull()
+	})
+	.existing();
+
+export const contrarianVoteStats = snakeCase
+	.materializedView('contrarian_vote_stats', {
+		conferenceId: text().notNull(),
+		representationId: text().notNull(),
+		representationName: text(),
+		alpha2Code: text(),
+		contraryVotes: integer().notNull(),
+		totalVotes: integer().notNull()
+	})
+	.existing();
+
+export const votingAlignmentStats = snakeCase
+	.materializedView('voting_alignment_stats', {
+		conferenceId: text().notNull(),
+		representation1Id: text().notNull(),
+		representation1Name: text(),
+		representation1Alpha2Code: text(),
+		representation2Id: text().notNull(),
+		representation2Name: text(),
+		representation2Alpha2Code: text(),
+		agreementRate: doublePrecision().notNull(),
+		votesCompared: integer().notNull()
+	})
+	.existing();
+
+export const attendanceTrendStats = snakeCase
+	.materializedView('attendance_trend_stats', {
+		conferenceId: text().notNull(),
+		date: date({ mode: 'date' }).notNull(),
+		uniqueUsersPresent: integer().notNull()
+	})
+	.existing();
+
+export const speakingTimelineStats = snakeCase
+	.materializedView('speaking_timeline_stats', {
+		conferenceId: text().notNull(),
+		bucket: timestamp({ mode: 'date' }).notNull(),
+		totalSeconds: integer().notNull()
+	})
+	.existing();
+
+export const missionControlHeartbeatStats = snakeCase
+	.materializedView('mission_control_heartbeat_stats', {
+		conferenceId: text().notNull(),
+		day: date({ mode: 'date' }).notNull(),
+		speechesToday: integer().notNull(),
+		debateSecondsToday: integer().notNull(),
+		votesHeldToday: integer().notNull(),
+		resolutionsAdoptedToday: integer().notNull()
+	})
+	.existing();
+
+export const committeeRecentActivityStats = snakeCase
+	.materializedView('committee_recent_activity_stats', {
+		conferenceId: text().notNull(),
+		committeeId: text().notNull(),
+		committeeName: text().notNull(),
+		committeeAbbreviation: text().notNull(),
+		interventionCount: integer().notNull()
+	})
+	.existing();
+
+export const votingSessionResultsStats = snakeCase
+	.materializedView('voting_session_results_stats', {
+		conferenceId: text().notNull(),
+		votingSessionId: text().notNull(),
+		committeeId: text().notNull(),
+		committeeName: text().notNull(),
+		committeeAbbreviation: text().notNull(),
+		voteName: text(),
+		votesPro: integer().notNull(),
+		votesCon: integer().notNull(),
+		margin: integer().notNull(),
+		completedAt: timestamp({ mode: 'date' })
+	})
+	.existing();
+
+export const resolutionAdoptionStats = snakeCase
+	.materializedView('resolution_adoption_stats', {
+		conferenceId: text().notNull(),
+		resolutionPaperId: text().notNull(),
+		committeeId: text().notNull(),
+		committeeName: text().notNull(),
+		committeeAbbreviation: text().notNull(),
+		paperTitle: text(),
+		documentNumber: text(),
+		agendaItemTitle: text().notNull(),
+		adoptedAt: timestamp({ mode: 'date' }).notNull()
+	})
+	.existing();
+
+/**
+ * The state of the link to a MUNify DELEGATOR instance (`docs/plans/delegator-link.md`). The link
+ * itself is configuration (`LINK_REMOTE_URL` and the rest, `#api/services/link/linkAuth`): the row
+ * exists while it is configured, written at start-up, and holds where it points, how the link
+ * worker fares and DELEGATOR's public keys. At most one row.
+ */
+export const instanceLink = snakeCase.table(
+	'instance_link',
+	{
+		...defaultIdAndTimestamps,
+		/** The DELEGATOR instance's origin, `LINK_REMOTE_URL`. */
+		remoteUrl: text().notNull(),
+		/** The last notice the link worker received from DELEGATOR. */
+		lastEventAt: timestamp({ mode: 'date' }),
+		/** The last full reconcile, run on every (re)connect. */
+		lastReconcileAt: timestamp({ mode: 'date' }),
+		lastError: text(),
+		/** DELEGATOR's public keys, which its nametags and NSA cards are signed with (`signedCodeKeys`). */
+		remoteSigningKeys: jsonb().$type<{ kid: number; publicKey: string }[]>()
+	},
+	() => [uniqueIndex('instance_link_single_row').using('btree', sql`(true)`)]
+);

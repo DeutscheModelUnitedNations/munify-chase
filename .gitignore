@@ -34,3 +34,8 @@ pi-display/flake.lock
 pi-display/__pycache__
 
 src-tauri
+
+# Playwright
+/test-results
+/playwright-report
+/coverage

@@ -1,4 +1,4 @@
-import { db, schema } from '$api/db/db';
+import { db, schema } from '#api/db/db';
 import {
 	abilityBuilder,
 	enum_,
@@ -6,15 +6,39 @@ import {
 	object,
 	pubsub as rumblePubsub,
 	query
-} from '$api/rumble';
+} from '#api/rumble';
 import {
 	isAdminInConference,
-	isDisplayKiosk,
-	isParticipantInConference
-} from '$api/services/authHelper';
-import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
+	isParticipantInConference,
+	linkedDelegator,
+	SYNCED_CONFERENCE,
+	isDisplayKiosk
+} from '#api/services/authHelper';
+import {
+	assertFindFirstExists,
+	assertFirstEntryExists,
+	mapNullFieldsToUndefined
+} from '@m1212e/rumble';
 import { eq } from 'drizzle-orm';
-import { nanoidValidation } from '$lib/helpers/nanoid';
+import { nanoidValidation } from '#lib/helpers/nanoid';
+import { findUpdatableConference, type Transaction } from './helpers/scopedLookups';
+import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
+
+// The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
+abilityBuilder.representation.allow('read').when(
+	linkedDelegator({
+		where: { conference: SYNCED_CONFERENCE },
+		columns: {
+			id: true,
+			conferenceId: true,
+			type: true,
+			alpha2Code: true,
+			alpha3Code: true,
+			name: true,
+			icon: true
+		}
+	})
+);
 
 abilityBuilder.representation.allow('read').when((ctx) => {
 	if (isDisplayKiosk(ctx)) {
@@ -26,7 +50,8 @@ abilityBuilder.representation.allow('read').when((ctx) => {
 });
 
 abilityBuilder.representation.allow(['update', 'delete']).when((ctx) => {
-	return { where: isAdminInConference(ctx) };
+	// a representation synced from a linked DELEGATOR is changed there
+	return { where: { ...isAdminInConference(ctx), ...NOT_MANAGED_BY_DELEGATOR } };
 });
 
 const ref = object({ table: 'representation' });
@@ -38,6 +63,23 @@ const representationTypeEnum = enum_({
 const pubsub = rumblePubsub({ table: 'representation' });
 query({ table: 'representation' });
 
+/** A delegation gets a seat in every committee of its conference. */
+async function seatInEveryCommittee({
+	tx,
+	conferenceId,
+	representationId
+}: {
+	tx: Transaction;
+	conferenceId: string;
+	representationId: string;
+}) {
+	const committees = await tx.query.committee.findMany({ where: { conferenceId } });
+	if (committees.length === 0) return;
+	await tx
+		.insert(schema.committeeMember)
+		.values(committees.map((c) => ({ committeeId: c.id, representationId })));
+}
+
 schemaBuilder.mutationFields((t) => ({
 	createRepresentation: t.drizzleField({
 		type: ref,
@@ -48,45 +90,22 @@ schemaBuilder.mutationFields((t) => ({
 			name: t.arg.string(),
 			alpha2Code: t.arg.string(),
 			alpha3Code: t.arg.string(),
-			faIcon: t.arg.string()
+			icon: t.arg.string()
 		},
 		resolve: async (query, _root, args, ctx) => {
-			await db.query.conference
-				.findFirst(
-					ctx.abilities.conference.filter('update').merge({ where: { id: args.conferenceId } })
-						.query.single
-				)
-				.then(assertFindFirstExists);
+			await findUpdatableConference(ctx, args.conferenceId);
 
+			const { conferenceId, type, name, alpha2Code, alpha3Code, icon } =
+				mapNullFieldsToUndefined(args);
 			const result = await db.transaction(async (tx) => {
 				const rep = await tx
 					.insert(schema.representation)
-					.values({
-						id: args.id,
-						conferenceId: args.conferenceId,
-						type: args.type,
-						name: args.name ?? undefined,
-						alpha2Code: args.alpha2Code ?? undefined,
-						alpha3Code: args.alpha3Code ?? undefined,
-						faIcon: args.faIcon ?? undefined
-					})
+					.values({ id: args.id, conferenceId, type, name, alpha2Code, alpha3Code, icon })
 					.returning()
 					.then(assertFirstEntryExists);
 
-				// For DELEGATION type, auto-create committee members for all committees
 				if (args.type === 'DELEGATION') {
-					const committees = await tx.query.committee.findMany({
-						where: { conferenceId: args.conferenceId }
-					});
-
-					if (committees.length > 0) {
-						await tx.insert(schema.committeeMember).values(
-							committees.map((c) => ({
-								committeeId: c.id,
-								representationId: rep.id
-							}))
-						);
-					}
+					await seatInEveryCommittee({ tx, conferenceId, representationId: rep.id });
 				}
 
 				return rep;
@@ -97,7 +116,7 @@ schemaBuilder.mutationFields((t) => ({
 			return db.query.representation
 				.findFirst(
 					query(
-						ctx.abilities.representation.filter('read').merge({
+						(await ctx.abilities.representation.filter('read')).merge({
 							where: { id: result.id }
 						}).query.single
 					)
@@ -113,8 +132,8 @@ schemaBuilder.mutationFields((t) => ({
 		resolve: async (_root, args, ctx) => {
 			await db.query.representation
 				.findFirst(
-					ctx.abilities.representation.filter('delete').merge({ where: { id: args.id } }).query
-						.single
+					(await ctx.abilities.representation.filter('delete')).merge({ where: { id: args.id } })
+						.query.single
 				)
 				.then(assertFindFirstExists);
 

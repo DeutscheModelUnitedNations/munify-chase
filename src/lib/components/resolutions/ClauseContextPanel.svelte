@@ -1,12 +1,14 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages';
-	import { client } from '$lib/api/rumbleClient/client';
+	import { m } from '#lib/paraglide/messages';
+	import { client } from '#lib/api/rumbleClient/client';
 	import CommentThread from './CommentThread.svelte';
 	import AmendmentList from './AmendmentList.svelte';
 	import AmendmentComposer from './AmendmentComposer.svelte';
 	import ClauseVotePanel from './ClauseVotePanel.svelte';
 	import { isTeam, type ResolutionViewer } from './paperContext';
 	import type { OperativeClause } from '@deutschemodelunitednations/munify-resolution-editor';
+	import { browser } from '$app/env';
+	import { registerCommands } from '#lib/commands/registry.svelte';
 
 	interface Props {
 		paperId: string;
@@ -101,6 +103,47 @@
 	$effect(() => {
 		if (tab === 'vote' && !showVoteTab) tab = 'comments';
 	});
+
+	function showAmendments() {
+		tab = 'amendments';
+	}
+	function showComments() {
+		tab = 'comments';
+	}
+	function openComposer() {
+		composerOpen = true;
+	}
+
+	// The panel is only shown on wide screens (lg)
+	const isWideScreen = () => browser && window.matchMedia('(min-width: 1024px)').matches;
+
+	// Participant panel controls. Chairs use the same panel with their own commands.
+	registerCommands(() => [
+		{
+			id: 'paper.participant.tab-amendments',
+			title: m.commandShowAmendments,
+			group: 'page',
+			icon: 'note-pencil',
+			visible: () => !team && isWideScreen() && tab !== 'amendments',
+			run: showAmendments
+		},
+		{
+			id: 'paper.participant.tab-comments',
+			title: m.commandShowComments,
+			group: 'page',
+			icon: 'chats',
+			visible: () => !team && isWideScreen() && tab !== 'comments',
+			run: showComments
+		},
+		{
+			id: 'paper.participant.propose-amendment',
+			title: m.proposeAmendment,
+			group: 'page',
+			icon: 'plus',
+			visible: () => !team && isWideScreen() && tab === 'amendments' && canPropose,
+			run: openComposer
+		}
+	]);
 </script>
 
 <div class="bg-base-200 flex h-full w-full flex-col">
@@ -118,7 +161,7 @@
 				}}
 				title={m.jumpToActiveAmendment()}
 			>
-				<i class="fas fa-bolt"></i>
+				<i aria-hidden="true" class="ph-fill ph-lightning"></i>
 				{m.jumpToActiveAmendment()}
 			</button>
 		{/if}
@@ -128,7 +171,7 @@
 				onclick={ondeselect}
 				aria-label={m.deselect()}
 			>
-				<i class="fas fa-xmark"></i>
+				<i aria-hidden="true" class="ph-fill ph-x"></i>
 			</button>
 		{/if}
 	</div>
@@ -139,18 +182,13 @@
 				role="tab"
 				class="tab"
 				class:tab-active={tab === 'amendments'}
-				onclick={() => (tab = 'amendments')}
+				onclick={showAmendments}
 			>
 				{m.amendments()}
 				{#if amendmentCount}<span class="badge badge-xs ml-1">{amendmentCount}</span>{/if}
 				{#if hasReview}<span class="badge badge-error badge-xs ml-1">!</span>{/if}
 			</button>
-			<button
-				role="tab"
-				class="tab"
-				class:tab-active={tab === 'comments'}
-				onclick={() => (tab = 'comments')}
-			>
+			<button role="tab" class="tab" class:tab-active={tab === 'comments'} onclick={showComments}>
 				{m.comments()}
 				{#if commentCount}<span class="badge badge-xs ml-1">{commentCount}</span>{/if}
 			</button>
@@ -169,9 +207,9 @@
 			<button
 				class="btn btn-primary btn-xs mr-2 shrink-0"
 				title={m.proposeAmendment()}
-				onclick={() => (composerOpen = true)}
+				onclick={openComposer}
 			>
-				<i class="fas fa-plus"></i>
+				<i aria-hidden="true" class="ph-fill ph-plus"></i>
 				{m.proposeAmendment()}
 			</button>
 		{/if}

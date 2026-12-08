@@ -1,4 +1,4 @@
-import { db, schema } from '$api/db/db';
+import { db, schema } from '#api/db/db';
 import {
 	abilityBuilder,
 	enum_,
@@ -6,25 +6,23 @@ import {
 	query,
 	pubsub as rumblePubsub,
 	schemaBuilder
-} from '$api/rumble';
-import { isTeamInConference } from '$api/services/authHelper';
+} from '#api/rumble';
+import { isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { nanoid, nanoidValidation } from '$lib/helpers/nanoid';
+import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
 import { customAlphabet } from 'nanoid';
+import { paperTeamOrCreator } from './helpers/paperAccess';
 
 const SHARE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const shareCodeGenerator = customAlphabet(SHARE_CODE_ALPHABET, 6);
 
+// the paper's team, creator and editors
 abilityBuilder.paperShareCode.allow('read').when((ctx) => {
-	const user = ctx.mustBeLoggedIn();
+	const { user, rules } = paperTeamOrCreator(ctx);
 	return {
 		where: {
-			OR: [
-				{ paper: { committee: isTeamInConference(ctx) } },
-				{ paper: { creatorCommitteeMember: { users: { user: { id: user.sub } } } } },
-				{ paper: { editors: { conferenceUser: { user: { id: user.sub } } } } }
-			]
+			OR: [...rules, { paper: { editors: { conferenceUser: { user: { id: user.sub } } } } }]
 		}
 	};
 });
@@ -60,7 +58,7 @@ schemaBuilder.mutationFields((t) => ({
 		},
 		resolve: async (query, _root, args, ctx) => {
 			await db.query.resolutionPaper.findFirst(
-				ctx.abilities.resolutionPaper.filter('update').merge({
+				(await ctx.abilities.resolutionPaper.filter('update')).merge({
 					where: { id: args.paperId }
 				}).query.single
 			);
@@ -79,8 +77,8 @@ schemaBuilder.mutationFields((t) => ({
 			return db.query.paperShareCode
 				.findFirst(
 					query(
-						ctx.abilities.paperShareCode.filter('read').merge({ where: { id: args.id } }).query
-							.single
+						(await ctx.abilities.paperShareCode.filter('read')).merge({ where: { id: args.id } })
+							.query.single
 					)
 				)
 				.then(assertFindFirstExists);
@@ -94,7 +92,8 @@ schemaBuilder.mutationFields((t) => ({
 			await db
 				.delete(schema.paperShareCode)
 				.where(
-					ctx.abilities.paperShareCode.filter('delete').merge({ where: { id: args.id } }).sql.where
+					(await ctx.abilities.paperShareCode.filter('delete')).merge({ where: { id: args.id } })
+						.sql.where
 				);
 			pubsub.removed();
 			return true;

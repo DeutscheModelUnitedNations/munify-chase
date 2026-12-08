@@ -1,0 +1,612 @@
+{
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"entityType": "tables",
+				"isRlsEnabled": false,
+				"name": "request",
+				"schema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"entityType": "tables",
+				"isRlsEnabled": false,
+				"name": "request_type",
+				"schema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"entityType": "enums",
+				"name": "request_status",
+				"schema": "public",
+				"values": ["PENDING", "RESOLVED", "WITHDRAWN"]
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "id",
+				"notNull": true,
+				"schema": "public",
+				"table": "request",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "created_at",
+				"notNull": true,
+				"schema": "public",
+				"table": "request",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "updated_at",
+				"notNull": false,
+				"schema": "public",
+				"table": "request",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "committee_id",
+				"notNull": true,
+				"schema": "public",
+				"table": "request",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "request_type_id",
+				"notNull": true,
+				"schema": "public",
+				"table": "request",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "conference_user_id",
+				"notNull": true,
+				"schema": "public",
+				"table": "request",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "'PENDING'",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "status",
+				"notNull": true,
+				"schema": "public",
+				"table": "request",
+				"type": "request_status",
+				"typeSchema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "resolved_by_conference_user_id",
+				"notNull": false,
+				"schema": "public",
+				"table": "request",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "resolved_at",
+				"notNull": false,
+				"schema": "public",
+				"table": "request",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "id",
+				"notNull": true,
+				"schema": "public",
+				"table": "request_type",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "created_at",
+				"notNull": true,
+				"schema": "public",
+				"table": "request_type",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "updated_at",
+				"notNull": false,
+				"schema": "public",
+				"table": "request_type",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "conference_id",
+				"notNull": true,
+				"schema": "public",
+				"table": "request_type",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "name",
+				"notNull": true,
+				"schema": "public",
+				"table": "request_type",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "fa_icon",
+				"notNull": false,
+				"schema": "public",
+				"table": "request_type",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "priority",
+				"notNull": true,
+				"schema": "public",
+				"table": "request_type",
+				"type": "smallint",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "true",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "enabled",
+				"notNull": true,
+				"schema": "public",
+				"table": "request_type",
+				"type": "boolean",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": [
+					{
+						"asc": true,
+						"isExpression": false,
+						"nullsFirst": false,
+						"opclass": null,
+						"value": "committee_id"
+					},
+					{
+						"asc": true,
+						"isExpression": false,
+						"nullsFirst": false,
+						"opclass": null,
+						"value": "conference_user_id"
+					},
+					{
+						"asc": true,
+						"isExpression": false,
+						"nullsFirst": false,
+						"opclass": null,
+						"value": "request_type_id"
+					}
+				],
+				"concurrently": false,
+				"entityType": "indexes",
+				"isUnique": true,
+				"method": "btree",
+				"name": "request_pending_unique",
+				"nameExplicit": true,
+				"schema": "public",
+				"table": "request",
+				"where": "\"status\" = 'PENDING'",
+				"with": ""
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["committee_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "request_committee_id_committee_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "CASCADE",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "request",
+				"tableTo": "committee"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["request_type_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "request_request_type_id_request_type_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "NO ACTION",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "request",
+				"tableTo": "request_type"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["conference_user_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "request_conference_user_id_conference_user_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "CASCADE",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "request",
+				"tableTo": "conference_user"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["resolved_by_conference_user_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "request_resolved_by_conference_user_id_conference_user_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "SET NULL",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "request",
+				"tableTo": "conference_user"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["conference_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "request_type_conference_id_conference_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "CASCADE",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "request_type",
+				"tableTo": "conference"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["id"],
+				"entityType": "pks",
+				"name": "request_pkey",
+				"nameExplicit": false,
+				"schema": "public",
+				"table": "request"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["id"],
+				"entityType": "pks",
+				"name": "request_type_pkey",
+				"nameExplicit": false,
+				"schema": "public",
+				"table": "request_type"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["conference_id", "name"],
+				"entityType": "uniques",
+				"name": "request_type_conference_id_name_unique",
+				"nameExplicit": false,
+				"nullsNotDistinct": false,
+				"schema": "public",
+				"table": "request_type"
+			}
+		}
+	],
+	"dialect": "postgres",
+	"footprints": [
+		{
+			"reads": ["n|sch|public"],
+			"statementTarget": ["enum", "public", "request_status"],
+			"statementType": "create_enum",
+			"writes": [
+				"s|enum|public.request_status",
+				"n|enum|public.request_status",
+				"e|enum|public.request_status",
+				"n|type|public.request_status"
+			]
+		},
+		{
+			"reads": ["n|sch|public", "n|enum|public.request_status"],
+			"statementTarget": ["table", "public", "request"],
+			"statementType": "create_table",
+			"writes": [
+				"s|tbl|public.request",
+				"n|tbl|public.request",
+				"e|tbl|public.request",
+				"n|rel|public.request",
+				"n|type|public.request",
+				"n|rel|public.request_pkey"
+			]
+		},
+		{
+			"reads": ["n|sch|public"],
+			"statementTarget": ["table", "public", "request_type"],
+			"statementType": "create_table",
+			"writes": [
+				"s|tbl|public.request_type",
+				"n|tbl|public.request_type",
+				"e|tbl|public.request_type",
+				"n|rel|public.request_type",
+				"n|type|public.request_type",
+				"n|rel|public.request_type_pkey",
+				"n|rel|public.request_type_conference_id_name_unique"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.request",
+				"n|sch|public",
+				"n|col|public.request.committee_id",
+				"n|col|public.request.conference_user_id",
+				"n|col|public.request.request_type_id"
+			],
+			"statementTarget": ["index", "public", "request", "request_pending_unique"],
+			"statementType": "create_index",
+			"writes": [
+				"s|idx|public.request_pending_unique",
+				"n|idx|public.request_pending_unique",
+				"e|idx|public.request_pending_unique",
+				"n|rel|public.request_pending_unique"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.request",
+				"n|sch|public",
+				"n|tbl|public.committee",
+				"n|sch|public",
+				"n|col|public.request.committee_id",
+				"n|col|public.committee.id",
+				"e|uniqueness|public.committee.id"
+			],
+			"statementTarget": ["table", "public", "request"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.request.request_committee_id_committee_id_fkey",
+				"n|fk|public.request.request_committee_id_committee_id_fkey",
+				"e|fk|public.request.request_committee_id_committee_id_fkey",
+				"n|con|public.request.request_committee_id_committee_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.request",
+				"n|sch|public",
+				"n|tbl|public.request_type",
+				"n|sch|public",
+				"n|col|public.request.request_type_id",
+				"n|col|public.request_type.id",
+				"e|uniqueness|public.request_type.id"
+			],
+			"statementTarget": ["table", "public", "request"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.request.request_request_type_id_request_type_id_fkey",
+				"n|fk|public.request.request_request_type_id_request_type_id_fkey",
+				"e|fk|public.request.request_request_type_id_request_type_id_fkey",
+				"n|con|public.request.request_request_type_id_request_type_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.request",
+				"n|sch|public",
+				"n|tbl|public.conference_user",
+				"n|sch|public",
+				"n|col|public.request.conference_user_id",
+				"n|col|public.conference_user.id",
+				"e|uniqueness|public.conference_user.id"
+			],
+			"statementTarget": ["table", "public", "request"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.request.request_conference_user_id_conference_user_id_fkey",
+				"n|fk|public.request.request_conference_user_id_conference_user_id_fkey",
+				"e|fk|public.request.request_conference_user_id_conference_user_id_fkey",
+				"n|con|public.request.request_conference_user_id_conference_user_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.request",
+				"n|sch|public",
+				"n|tbl|public.conference_user",
+				"n|sch|public",
+				"n|col|public.request.resolved_by_conference_user_id",
+				"n|col|public.conference_user.id",
+				"e|uniqueness|public.conference_user.id"
+			],
+			"statementTarget": ["table", "public", "request"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.request.request_resolved_by_conference_user_id_conference_user_id_fkey",
+				"n|fk|public.request.request_resolved_by_conference_user_id_conference_user_id_fkey",
+				"e|fk|public.request.request_resolved_by_conference_user_id_conference_user_id_fkey",
+				"n|con|public.request.request_resolved_by_conference_user_id_conference_user_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.request_type",
+				"n|sch|public",
+				"n|tbl|public.conference",
+				"n|sch|public",
+				"n|col|public.request_type.conference_id",
+				"n|col|public.conference.id",
+				"e|uniqueness|public.conference.id"
+			],
+			"statementTarget": ["table", "public", "request_type"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.request_type.request_type_conference_id_conference_id_fkey",
+				"n|fk|public.request_type.request_type_conference_id_conference_id_fkey",
+				"e|fk|public.request_type.request_type_conference_id_conference_id_fkey",
+				"n|con|public.request_type.request_type_conference_id_conference_id_fkey"
+			]
+		}
+	],
+	"id": "fae455f9-da78-4b2f-a433-278530999027",
+	"prevIds": ["7da77fb2-111d-4f5d-aaa2-00e3aa4b98f1"],
+	"type": "diff",
+	"version": "9"
+}

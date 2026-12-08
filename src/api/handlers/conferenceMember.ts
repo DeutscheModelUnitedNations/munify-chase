@@ -1,4 +1,4 @@
-import { db, schema } from '$api/db/db';
+import { db, schema } from '#api/db/db';
 import {
 	abilityBuilder,
 	schemaBuilder,
@@ -6,14 +6,26 @@ import {
 	pubsub as rumblePubsub,
 	query,
 	whereArg
-} from '$api/rumble';
+} from '#api/rumble';
 import {
 	isAdminInConference,
-	isDisplayKiosk,
-	isParticipantInConference
-} from '$api/services/authHelper';
+	isParticipantInConference,
+	linkedDelegator,
+	SYNCED_CONFERENCE,
+	isDisplayKiosk
+} from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
-import { nanoidValidation } from '$lib/helpers/nanoid';
+import { nanoidValidation } from '#lib/helpers/nanoid';
+import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
+import { findUpdatableConference } from './helpers/scopedLookups';
+
+// The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
+abilityBuilder.conferenceMember.allow('read').when(
+	linkedDelegator({
+		where: { conference: SYNCED_CONFERENCE },
+		columns: { id: true, conferenceId: true, representationId: true }
+	})
+);
 
 abilityBuilder.conferenceMember.allow('read').when((ctx) => {
 	if (isDisplayKiosk(ctx)) {
@@ -25,7 +37,8 @@ abilityBuilder.conferenceMember.allow('read').when((ctx) => {
 });
 
 abilityBuilder.conferenceMember.allow('delete').when((ctx) => {
-	return { where: isAdminInConference(ctx) };
+	// a member synced from a linked DELEGATOR is removed there
+	return { where: { ...isAdminInConference(ctx), ...NOT_MANAGED_BY_DELEGATOR } };
 });
 
 export const ConferenceMemberRef = object({ table: 'conferenceMember' });
@@ -43,12 +56,7 @@ schemaBuilder.mutationFields((t) => ({
 			representationId: t.arg.id({ required: true })
 		},
 		resolve: async (query, root, args, ctx) => {
-			await db.query.conference
-				.findFirst(
-					ctx.abilities.conference.filter('update').merge({ where: { id: args.conferenceId } })
-						.query.single
-				)
-				.then(assertFindFirstExists);
+			await findUpdatableConference(ctx, args.conferenceId);
 
 			const result = await db
 				.insert(schema.conferenceMember)
@@ -65,7 +73,7 @@ schemaBuilder.mutationFields((t) => ({
 			return db.query.conferenceMember
 				.findFirst(
 					query(
-						ctx.abilities.conferenceMember.filter('read').merge({
+						(await ctx.abilities.conferenceMember.filter('read')).merge({
 							where: { id: result.id }
 						}).query.single
 					)
@@ -82,8 +90,8 @@ schemaBuilder.mutationFields((t) => ({
 			await db
 				.delete(schema.conferenceMember)
 				.where(
-					ctx.abilities.conferenceMember.filter('delete').merge({ where: { id: args.id } }).sql
-						.where
+					(await ctx.abilities.conferenceMember.filter('delete')).merge({ where: { id: args.id } })
+						.sql.where
 				);
 
 			pubsub.removed();

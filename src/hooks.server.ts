@@ -1,18 +1,33 @@
+import { redirect } from '@sveltejs/kit';
+
 // import sockets here to ensure they are bundles with the rest of the application
-import '$api/websocket';
-import { type Handle, redirect } from '@sveltejs/kit';
-import { paraglideMiddleware } from '$lib/paraglide/server';
-import { sequence } from '@sveltejs/kit/hooks';
-import { OIDC } from '$api/services/OIDC';
-import { kioskOIDCHandle } from '$api/services/kioskOIDC';
-import { locales, baseLocale, cookieName, cookieMaxAge } from '$lib/paraglide/runtime';
-import { isLocalConferencePath } from '$lib/state/localDemo.svelte';
+import '#api/websocket';
+
+import { paraglideMiddleware } from '#lib/paraglide/server';
+import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
+import { OIDC } from '#api/services/OIDC';
+import { kioskOIDCHandle } from '#api/services/kioskOIDC';
+import { locales, baseLocale, cookieName, cookieMaxAge } from '#lib/paraglide/runtime';
+import { isLocalConferencePath } from '#lib/state/localDemo.svelte';
+import { building } from '$app/env';
+import { resumeLinkWorker } from '#api/services/link/linkWorker';
+import { LINK_TOKEN_HEADER } from '#api/services/link/linkAuth';
+import { isLinkCall } from '#api/services/link/linkCaller';
+import { localePrefix } from '#api/services/localePrefix';
+
+/** Picks the DELEGATOR link up again (`docs/plans/delegator-link.md`). */
+export const init: ServerInit = async () => {
+	if (building) return;
+	await resumeLinkWorker().catch((error) =>
+		console.error('[link] could not resume the link worker', error)
+	);
+};
 
 const TAURI_ORIGIN = 'tauri://localhost';
 const KIOSK_BOOTSTRAP_ORIGIN = 'http://127.0.0.1:8081';
 
 /**
- * `kit.csrf.trustedOrigins` (svelte.config.js) exempts KIOSK_BOOTSTRAP_ORIGIN
+ * `csrf.trustedOrigins` (vite.config.ts) exempts KIOSK_BOOTSTRAP_ORIGIN
  * from SvelteKit's CSRF check so the Pi kiosk's cross-origin form POST to
  * /api/kiosk/session can go through. That exemption is unavoidably global —
  * `trustedOrigins` is a flat origin allowlist with no path/method scoping,
@@ -74,27 +89,32 @@ const nonBaseLocales = locales.filter((l) => l !== baseLocale);
 
 /** Redirect locale-prefixed URLs to bare paths, setting the cookie instead. */
 const localeRedirect: Handle = ({ event, resolve }) => {
-	const { pathname } = event.url;
-	for (const locale of nonBaseLocales) {
-		if (pathname === `/${locale}` || pathname.startsWith(`/${locale}/`)) {
-			const bare = pathname.slice(`/${locale}`.length) || '/';
-			const domain = event.url.hostname;
-			event.cookies.set(cookieName, locale, {
-				path: '/',
-				maxAge: cookieMaxAge,
-				domain,
-				httpOnly: false,
-				sameSite: 'lax'
-			});
-			redirect(302, bare + event.url.search);
-		}
+	const prefixed = localePrefix({ pathname: event.url.pathname, locales: nonBaseLocales });
+	if (prefixed) {
+		event.cookies.set(cookieName, prefixed.locale, {
+			path: '/',
+			maxAge: cookieMaxAge,
+			domain: event.url.hostname,
+			httpOnly: false,
+			sameSite: 'lax'
+		});
+		redirect(302, prefixed.bare + event.url.search);
 	}
+	return resolve(event);
+};
+
+// The linked DELEGATOR calls with a token of its own instead of a session; whether it grants the
+// `delegator` role is checked once here, and the context hands it on as that role.
+const linkHandle: Handle = async ({ event, resolve }) => {
+	const token = event.request.headers.get(LINK_TOKEN_HEADER);
+	if (token) event.locals.linkCaller = await isLinkCall(token);
 	return resolve(event);
 };
 
 export const handle: Handle = sequence(
 	kioskOriginScope,
 	tauriCors,
+	linkHandle,
 	oidcOrLocalDemoBypass,
 	// Runs unconditionally after oidcOrLocalDemoBypass, not only as a fallback — see
 	// the doc comment on kioskOIDCHandle in kioskOIDC.ts for why it can't be
@@ -102,9 +122,9 @@ export const handle: Handle = sequence(
 	kioskOIDCHandle,
 	localeRedirect,
 	({ event, resolve }) =>
-		paraglideMiddleware(event.request, ({ request: localizedRequest, locale }) => {
-			event.request = localizedRequest;
-
+		// Without a url locale strategy the middleware's request equals event.request, so
+		// the event is passed on unchanged (its request is read-only since SvelteKit 3)
+		paraglideMiddleware(event.request, ({ locale }) => {
 			return resolve(event, {
 				transformPageChunk: ({ html }) => {
 					return html.replace('%lang%', locale);

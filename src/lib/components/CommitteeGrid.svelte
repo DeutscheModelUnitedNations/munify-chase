@@ -1,5 +1,5 @@
 <script module lang="ts">
-	import type { CommitteestatusEnum } from '$lib/api/rumbleClient/client';
+	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
 
 	export interface ConferenceData {
 		id: string;
@@ -18,7 +18,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import IconInfoBox from './IconInfoBox.svelte';
-	import { getCommitteeStatusIcon, getCommitteeStatusText } from '$lib/utils/committeeStatus';
+	import { getCommitteeStatusIcon, getCommitteeStatusText } from '#lib/utils/committeeStatus';
 
 	interface Props {
 		conference: ConferenceData;
@@ -39,7 +39,7 @@
 				committeeId
 			});
 		} else {
-			return resolve('/app/[conferenceId]/[committeeId]', {
+			return resolve('/app/[conferenceId]/[committeeId]/(presentation)', {
 				conferenceId: conference.id,
 				committeeId
 			});
@@ -55,20 +55,23 @@
 		>
 			<div class="card-body">
 				<div class="mb-4 flex w-full items-end gap-4">
-					<h2 class="card-title text-5xl">
+					<h2
+						class="card-title text-5xl"
+						style="view-transition-name: committee-abbr-{committee.id};"
+					>
 						{committee.abbreviation}
 					</h2>
 					<div>
 						{committee.name}
 					</div>
 				</div>
-				<IconInfoBox text={committee.activeAgendaItem?.title ?? '—'} faIcon="podium" />
+				<IconInfoBox text={committee.activeAgendaItem?.title ?? '—'} icon="lectern" />
 				{#if environment === 'TEAM'}
-					<IconInfoBox text={committee.stateOfDebate ?? '—'} faIcon="diagram-next" />
+					<IconInfoBox text={committee.stateOfDebate ?? '—'} icon="steps" />
 				{/if}
 				<IconInfoBox
 					text={getCommitteeStatusText(committee.status)}
-					faIcon={getCommitteeStatusIcon(committee.status)}
+					icon={getCommitteeStatusIcon(committee.status)}
 					committeeStatus={committee.status}
 					until={new Date(committee.statusUntil)}
 				/>

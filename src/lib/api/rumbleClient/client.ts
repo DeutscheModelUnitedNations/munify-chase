@@ -11,6 +11,22 @@ import { nativeDateExchange } from '@m1212e/rumble/client';
 import { schema } from './schema';
 import { makeLiveQuery, makeMutation, makeSubscription, makeQuery } from '@m1212e/rumble/client';
 
+export type Address = {
+  countryCode: String | null,
+  locality: String | null,
+  postalCode: String | null,
+  region: String | null,
+  streetAddress: String | null    
+};
+		
+export type AddressInput = {
+  countryCode: String,
+  locality?: String | null | undefined,
+  postalCode?: String | null | undefined,
+  region?: String | null | undefined,
+  streetAddress: String    
+};
+		
 export type Agendaitem = {
   committee: (p?: {
     orderBy?: CommitteeOrderInputArgument | null | undefined,
@@ -20,6 +36,7 @@ export type Agendaitem = {
   createdAt: DateTime,
   id: ID,
   isActive: Boolean,
+  managedByDelegator: Boolean,
   resolutionPapers: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -40,6 +57,7 @@ export type AgendaitemOrderInputArgument = {
   committeeId?: SortingParameter | null | undefined,
   createdAt?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
+  managedByDelegator?: SortingParameter | null | undefined,
   title?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined    
 };
@@ -52,6 +70,7 @@ export type AgendaitemWhereInputArgument = {
   committeeId?: IDWhereInputArgument | null | undefined,
   createdAt?: DateTimeWhereInputArgument | null | undefined,
   id?: IDWhereInputArgument | null | undefined,
+  managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   resolutionPapers?: ResolutionpaperWhereInputArgument | null | undefined,
   speakersList?: SpeakerslistWhereInputArgument | null | undefined,
   title?: StringWhereInputArgument | null | undefined,
@@ -103,6 +122,11 @@ export type Amendment = {
   targetPosition: Int | null,
   type: AmendmenttypeEnum,
   updatedAt: DateTime | null    
+};
+		
+export type AmendmentActivityEntry = {
+  count: Int,
+  status: String    
 };
 		
 export type AmendmentCountStats = {
@@ -305,7 +329,24 @@ export type BooleanWhereInputArgument = {
   notIn?: Boolean[] | undefined    
 };
 		
+export type BusiestCommittee = {
+  committeeAbbreviation: String,
+  committeeId: ID,
+  committeeName: String,
+  interventionCount: Int    
+};
+		
 export type Bytes = unknown;
+		
+export type ClosestVote = {
+  committeeAbbreviation: String,
+  committeeId: ID,
+  committeeName: String,
+  margin: Int,
+  voteName: String | null,
+  votesCon: Int,
+  votesPro: Int    
+};
 		
 export type CommentvisibilityEnum = "PUBLIC" | "TEAM_ONLY";
 		
@@ -343,6 +384,7 @@ export type Committee = {
     where?: AgendaitemWhereInputArgument | null | undefined
   }) => Agendaitem[],
   allowDelegationsToAddThemselvesToSpeakersList: Boolean,
+  allowRequests: Boolean,
   amendmentSponsoringOpen: Boolean,
   amendmentSubmissionOpen: Boolean,
   conference: (p?: {
@@ -363,6 +405,7 @@ export type Committee = {
   displayRegionalGroups: Boolean,
   id: ID,
   lastResolutionAdoptionDate: DateTime | null,
+  managedByDelegator: Boolean,
   members: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -380,6 +423,13 @@ export type Committee = {
   presentationLayout: String,
   presentationResolutionFontSize: Int,
   presentationRootFontSize: Int,
+  presentationShowRequests: Boolean,
+  requests: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RequestOrderInputArgument | null | undefined,
+    where?: RequestWhereInputArgument | null | undefined
+  }) => Request[],
   resolutionPapers: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -428,6 +478,7 @@ export type CommitteeOrderInputArgument = {
   activeRollCallSessionId?: SortingParameter | null | undefined,
   activeVotingSessionId?: SortingParameter | null | undefined,
   allowDelegationsToAddThemselvesToSpeakersList?: SortingParameter | null | undefined,
+  allowRequests?: SortingParameter | null | undefined,
   amendmentSponsoringOpen?: SortingParameter | null | undefined,
   amendmentSubmissionOpen?: SortingParameter | null | undefined,
   conferenceId?: SortingParameter | null | undefined,
@@ -438,11 +489,13 @@ export type CommitteeOrderInputArgument = {
   displayRegionalGroups?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   lastResolutionAdoptionDate?: SortingParameter | null | undefined,
+  managedByDelegator?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
   paperSupportThreshold?: SortingParameter | null | undefined,
   presentationLayout?: SortingParameter | null | undefined,
   presentationResolutionFontSize?: SortingParameter | null | undefined,
   presentationRootFontSize?: SortingParameter | null | undefined,
+  presentationShowRequests?: SortingParameter | null | undefined,
   showWhiteboard?: SortingParameter | null | undefined,
   stateOfDebate?: SortingParameter | null | undefined,
   status?: SortingParameter | null | undefined,
@@ -451,6 +504,13 @@ export type CommitteeOrderInputArgument = {
   supportReevaluationOpen?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined,
   whiteboardContent?: SortingParameter | null | undefined    
+};
+		
+export type CommitteePaperCountEntry = {
+  committeeAbbreviation: String,
+  committeeId: ID,
+  committeeName: String,
+  paperCount: Int    
 };
 		
 export type CommitteeWhereInputArgument = {
@@ -470,6 +530,7 @@ export type CommitteeWhereInputArgument = {
   activeVotingSessionId?: IDWhereInputArgument | null | undefined,
   agendaItems?: AgendaitemWhereInputArgument | null | undefined,
   allowDelegationsToAddThemselvesToSpeakersList?: BooleanWhereInputArgument | null | undefined,
+  allowRequests?: BooleanWhereInputArgument | null | undefined,
   amendmentSponsoringOpen?: BooleanWhereInputArgument | null | undefined,
   amendmentSubmissionOpen?: BooleanWhereInputArgument | null | undefined,
   conference?: ConferenceWhereInputArgument | null | undefined,
@@ -482,6 +543,7 @@ export type CommitteeWhereInputArgument = {
   displayRegionalGroups?: BooleanWhereInputArgument | null | undefined,
   id?: IDWhereInputArgument | null | undefined,
   lastResolutionAdoptionDate?: DateTimeWhereInputArgument | null | undefined,
+  managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   members?: CommitteememberWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
   paperSupportThreshold?: IntWhereInputArgument | null | undefined,
@@ -489,6 +551,8 @@ export type CommitteeWhereInputArgument = {
   presentationLayout?: StringWhereInputArgument | null | undefined,
   presentationResolutionFontSize?: IntWhereInputArgument | null | undefined,
   presentationRootFontSize?: IntWhereInputArgument | null | undefined,
+  presentationShowRequests?: BooleanWhereInputArgument | null | undefined,
+  requests?: RequestWhereInputArgument | null | undefined,
   resolutionPapers?: ResolutionpaperWhereInputArgument | null | undefined,
   rollCallSessions?: RollcallsessionWhereInputArgument | null | undefined,
   showWhiteboard?: BooleanWhereInputArgument | null | undefined,
@@ -522,6 +586,7 @@ export type Committeemember = {
     where?: ResolutionpaperWhereInputArgument | null | undefined
   }) => Resolutionpaper[],
   id: ID,
+  managedByDelegator: Boolean,
   paperSponsorships: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -559,6 +624,7 @@ export type CommitteememberOrderInputArgument = {
   committeeId?: SortingParameter | null | undefined,
   createdAt?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
+  managedByDelegator?: SortingParameter | null | undefined,
   present?: SortingParameter | null | undefined,
   representationId?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined    
@@ -574,6 +640,7 @@ export type CommitteememberWhereInputArgument = {
   createdAt?: DateTimeWhereInputArgument | null | undefined,
   createdPapers?: ResolutionpaperWhereInputArgument | null | undefined,
   id?: IDWhereInputArgument | null | undefined,
+  managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   paperSponsorships?: PapersponsorWhereInputArgument | null | undefined,
   present?: BooleanWhereInputArgument | null | undefined,
   proposedAmendments?: AmendmentWhereInputArgument | null | undefined,
@@ -605,6 +672,7 @@ export type Conference = {
   id: ID,
   location: String | null,
   logoSvg: String | null,
+  managedByDelegator: Boolean,
   members: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -618,6 +686,12 @@ export type Conference = {
     orderBy?: RepresentationOrderInputArgument | null | undefined,
     where?: RepresentationWhereInputArgument | null | undefined
   }) => Representation[],
+  requestTypes: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RequesttypeOrderInputArgument | null | undefined,
+    where?: RequesttypeWhereInputArgument | null | undefined
+  }) => Requesttype[],
   startDate: Date | null,
   title: String,
   uniqueConferenceMembers: (p?: {
@@ -639,10 +713,18 @@ export type ConferenceOrderInputArgument = {
   id?: SortingParameter | null | undefined,
   location?: SortingParameter | null | undefined,
   logoSvg?: SortingParameter | null | undefined,
+  managedByDelegator?: SortingParameter | null | undefined,
   pressWebsite?: SortingParameter | null | undefined,
   startDate?: SortingParameter | null | undefined,
   title?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined    
+};
+		
+export type ConferenceOverview = {
+  totalCommittees: Int,
+  totalDelegates: Int,
+  totalResolutionsAdoptedAllTime: Int,
+  totalSpeechesAllTime: Int    
 };
 		
 export type ConferenceStats = {
@@ -672,9 +754,11 @@ export type ConferenceWhereInputArgument = {
   id?: IDWhereInputArgument | null | undefined,
   location?: StringWhereInputArgument | null | undefined,
   logoSvg?: StringWhereInputArgument | null | undefined,
+  managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   members?: ConferencememberWhereInputArgument | null | undefined,
   pressWebsite?: StringWhereInputArgument | null | undefined,
   representations?: RepresentationWhereInputArgument | null | undefined,
+  requestTypes?: RequesttypeWhereInputArgument | null | undefined,
   startDate?: DateWhereInputArgument | null | undefined,
   title?: StringWhereInputArgument | null | undefined,
   updatedAt?: DateTimeWhereInputArgument | null | undefined,
@@ -689,6 +773,7 @@ export type Conferencemember = {
   conferenceId: ID,
   createdAt: DateTime,
   id: ID,
+  managedByDelegator: Boolean,
   representation: (p?: {
     orderBy?: RepresentationOrderInputArgument | null | undefined,
     where?: RepresentationWhereInputArgument | null | undefined
@@ -713,6 +798,7 @@ export type ConferencememberOrderInputArgument = {
   conferenceId?: SortingParameter | null | undefined,
   createdAt?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
+  managedByDelegator?: SortingParameter | null | undefined,
   representationId?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined    
 };
@@ -725,6 +811,7 @@ export type ConferencememberWhereInputArgument = {
   conferenceId?: IDWhereInputArgument | null | undefined,
   createdAt?: DateTimeWhereInputArgument | null | undefined,
   id?: IDWhereInputArgument | null | undefined,
+  managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   representation?: RepresentationWhereInputArgument | null | undefined,
   representationId?: IDWhereInputArgument | null | undefined,
   speakerOnList?: SpeakeronlistWhereInputArgument | null | undefined,
@@ -733,13 +820,13 @@ export type ConferencememberWhereInputArgument = {
 };
 		
 export type Conferenceuser = {
-  attendanceCode: String | null,
   authoredComments: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
     orderBy?: ResolutioncommentOrderInputArgument | null | undefined,
     where?: ResolutioncommentWhereInputArgument | null | undefined
   }) => Resolutioncomment[],
+  cardNumber: Int,
   committeeMember: (p?: {
     orderBy?: CommitteememberOrderInputArgument | null | undefined,
     where?: CommitteememberWhereInputArgument | null | undefined
@@ -761,6 +848,7 @@ export type Conferenceuser = {
   currentCommitteeId: String | null,
   id: ID,
   isCheckedIn: Boolean,
+  managedByDelegator: Boolean,
   name: String | null,
   paperEditorships: (p?: {
     limit?: Int | null | undefined,
@@ -774,6 +862,18 @@ export type Conferenceuser = {
     orderBy?: PresenceeventOrderInputArgument | null | undefined,
     where?: PresenceeventWhereInputArgument | null | undefined
   }) => Presenceevent[],
+  requests: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RequestOrderInputArgument | null | undefined,
+    where?: RequestWhereInputArgument | null | undefined
+  }) => Request[],
+  resolvedRequests: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RequestOrderInputArgument | null | undefined,
+    where?: RequestWhereInputArgument | null | undefined
+  }) => Request[],
   triggeredPresenceEvents: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -786,13 +886,14 @@ export type Conferenceuser = {
 };
 		
 export type ConferenceuserOrderInputArgument = {
-  attendanceCode?: SortingParameter | null | undefined,
+  cardNumber?: SortingParameter | null | undefined,
   committeeMemberId?: SortingParameter | null | undefined,
   conferenceId?: SortingParameter | null | undefined,
   conferenceMemberId?: SortingParameter | null | undefined,
   conferenceUserType?: SortingParameter | null | undefined,
   createdAt?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
+  managedByDelegator?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined,
   userEmail?: SortingParameter | null | undefined    
@@ -802,8 +903,8 @@ export type ConferenceuserWhereInputArgument = {
   AND?: ConferenceuserWhereInputArgument[] | undefined,
   NOT?: ConferenceuserWhereInputArgument | null | undefined,
   OR?: ConferenceuserWhereInputArgument[] | undefined,
-  attendanceCode?: StringWhereInputArgument | null | undefined,
   authoredComments?: ResolutioncommentWhereInputArgument | null | undefined,
+  cardNumber?: IntWhereInputArgument | null | undefined,
   committeeMember?: CommitteememberWhereInputArgument | null | undefined,
   committeeMemberId?: IDWhereInputArgument | null | undefined,
   conference?: ConferenceWhereInputArgument | null | undefined,
@@ -813,9 +914,12 @@ export type ConferenceuserWhereInputArgument = {
   conferenceUserType?: ConferenceusertypeEnum | null | undefined,
   createdAt?: DateTimeWhereInputArgument | null | undefined,
   id?: IDWhereInputArgument | null | undefined,
+  managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
   paperEditorships?: PapereditorWhereInputArgument | null | undefined,
   presenceEvents?: PresenceeventWhereInputArgument | null | undefined,
+  requests?: RequestWhereInputArgument | null | undefined,
+  resolvedRequests?: RequestWhereInputArgument | null | undefined,
   triggeredPresenceEvents?: PresenceeventWhereInputArgument | null | undefined,
   updatedAt?: DateTimeWhereInputArgument | null | undefined,
   user?: UserWhereInputArgument | null | undefined,
@@ -949,6 +1053,8 @@ export type DisplaydeviceWhereInputArgument = {
 		
 export type DisplaydevicelocaleEnum = "de" | "en" | "pt";
 		
+export type EmailAddress = string;
+		
 export type Float = number;
 		
 export type FloatWhereInputArgument = {
@@ -972,6 +1078,13 @@ export type FloatWhereInputArgument = {
   notIlike?: String | null | undefined,
   notIn?: Float[] | undefined,
   notLike?: String | null | undefined    
+};
+		
+export type HeartbeatStats = {
+  debateSecondsToday: Int,
+  resolutionsAdoptedToday: Int,
+  speechesToday: Int,
+  votesHeldToday: Int    
 };
 		
 export type ID = string;
@@ -999,6 +1112,11 @@ export type IDWhereInputArgument = {
   notLike?: String | null | undefined    
 };
 		
+export type IdentityKeys = {
+  delegator: () => SigningKey[],
+  own: () => SigningKey[]    
+};
+		
 export type ImportData = {
   agendaItems?: ImportDataAgendaItem[] | undefined,
   committeeMembers?: ImportDataCommitteeMember[] | undefined,
@@ -1009,6 +1127,7 @@ export type ImportData = {
   id: ID,
   location?: String | null | undefined,
   representations?: ImportDataRepresentation[] | undefined,
+  requestTypes?: ImportDataRequestType[] | undefined,
   startDate?: Date | null | undefined,
   title: String    
 };
@@ -1048,11 +1167,55 @@ export type ImportDataConferenceUser = {
 export type ImportDataRepresentation = {
   alpha2Code?: String | null | undefined,
   alpha3Code?: String | null | undefined,
-  faIcon?: String | null | undefined,
+  icon?: String | null | undefined,
   id: ID,
   name?: String | null | undefined,
   regionalGroup?: RegionalgroupEnum | null | undefined,
   representationType: RepresentationtypeEnum    
+};
+		
+export type ImportDataRequestType = {
+  delegatesOnly?: Boolean | null | undefined,
+  enabled?: Boolean | null | undefined,
+  icon?: String | null | undefined,
+  id?: ID | null | undefined,
+  name: String    
+};
+		
+export type Instancelink = {
+  createdAt: DateTime,
+  id: ID,
+  lastError: String | null,
+  lastEventAt: DateTime | null,
+  lastReconcileAt: DateTime | null,
+  remoteSigningKeys: JSON | null,
+  remoteUrl: String,
+  updatedAt: DateTime | null    
+};
+		
+export type InstancelinkOrderInputArgument = {
+  createdAt?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  lastError?: SortingParameter | null | undefined,
+  lastEventAt?: SortingParameter | null | undefined,
+  lastReconcileAt?: SortingParameter | null | undefined,
+  remoteSigningKeys?: SortingParameter | null | undefined,
+  remoteUrl?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined    
+};
+		
+export type InstancelinkWhereInputArgument = {
+  AND?: InstancelinkWhereInputArgument[] | undefined,
+  NOT?: InstancelinkWhereInputArgument | null | undefined,
+  OR?: InstancelinkWhereInputArgument[] | undefined,
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  id?: IDWhereInputArgument | null | undefined,
+  lastError?: StringWhereInputArgument | null | undefined,
+  lastEventAt?: DateTimeWhereInputArgument | null | undefined,
+  lastReconcileAt?: DateTimeWhereInputArgument | null | undefined,
+  remoteSigningKeys?: JSONWhereInputArgument | null | undefined,
+  remoteUrl?: StringWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined    
 };
 		
 export type Int = number;
@@ -1095,6 +1258,48 @@ export type JSONWhereInputArgument = {
   isNull?: Boolean | null | undefined,
   ne?: JSON | null | undefined,
   notIn?: JSON[] | undefined    
+};
+		
+export type Locale = string;
+		
+export type LongestSpeechToday = {
+  committeeAbbreviation: String,
+  committeeId: ID,
+  committeeName: String,
+  durationSeconds: Int    
+};
+		
+export type MissionControlCommitteeActivityEntry = {
+  committeeAbbreviation: String,
+  committeeId: ID,
+  committeeName: String,
+  speechCount: Int,
+  totalSpeakingSeconds: Int,
+  voteCount: Int    
+};
+		
+export type MissionControlPulse = {
+  amendmentActivity: () => AmendmentActivityEntry[],
+  busiestCommittee: () => BusiestCommittee | null,
+  closestVote: () => ClosestVote | null,
+  committeeActivityLeaderboard: () => MissionControlCommitteeActivityEntry[],
+  conferenceOverview: () => ConferenceOverview,
+  heartbeat: () => HeartbeatStats,
+  longestSpeechToday: () => LongestSpeechToday | null,
+  papersAwaitingVote: Int,
+  papersPerCommittee: () => CommitteePaperCountEntry[],
+  recentAdoptions: () => RecentAdoption[],
+  resolutionFunnel: () => ResolutionFunnelEntry[],
+  speakingByRegion: () => MissionControlRegionSpeakingEntry[],
+  speakingByRepresentationType: () => RepresentationTypeSpeakingEntry[],
+  voteOutcomesToday: () => VoteOutcomeEntry[]    
+};
+		
+export type MissionControlRegionSpeakingEntry = {
+  delegationCount: Int,
+  group: String,
+  speechCount: Int,
+  totalSeconds: Int    
 };
 		
 export type Mutation = {
@@ -1193,6 +1398,13 @@ export type Mutation = {
     name?: String | null | undefined,
     userEmail: String
   }) => Conferenceuser,
+  createManualRequest: (p: {
+    committeeId: ID,
+    committeeMemberId?: ID | null | undefined,
+    conferenceMemberId?: ID | null | undefined,
+    id?: ID | null | undefined,
+    requestTypeId: ID
+  }) => Request,
   createManualSnapshot: (p: {
     id?: ID | null | undefined,
     paperId: ID
@@ -1206,11 +1418,24 @@ export type Mutation = {
     alpha2Code?: String | null | undefined,
     alpha3Code?: String | null | undefined,
     conferenceId: ID,
-    faIcon?: String | null | undefined,
+    icon?: String | null | undefined,
     id?: ID | null | undefined,
     name?: String | null | undefined,
     type: RepresentationtypeEnum
   }) => Representation,
+  createRequest: (p: {
+    committeeId: ID,
+    id?: ID | null | undefined,
+    requestTypeId: ID
+  }) => Request,
+  createRequestType: (p: {
+    conferenceId: ID,
+    delegatesOnly?: Boolean | null | undefined,
+    icon?: String | null | undefined,
+    id?: ID | null | undefined,
+    name: String,
+    showOnPresentation?: Boolean | null | undefined
+  }) => Requesttype,
   createResolutionComment: (p: {
     clauseId?: String | null | undefined,
     content: String,
@@ -1257,6 +1482,9 @@ export type Mutation = {
   deleteRepresentation: (p: {
     id: ID
   }) => Boolean,
+  deleteRequestType: (p: {
+    id: ID
+  }) => Boolean,
   deleteResolutionComment: (p: {
     id: ID
   }) => Boolean,
@@ -1275,6 +1503,10 @@ export type Mutation = {
     present: Boolean,
     timestamp?: DateTime | null | undefined
   }) => Presenceevent,
+  issueNsaCards: (p: {
+    conferenceId: ID,
+    conferenceUserIds?: ID[] | null | undefined
+  }) => NsaCard[],
   linkOperativeClauseVote: (p: {
     clauseId: String,
     id?: ID | null | undefined,
@@ -1286,21 +1518,20 @@ export type Mutation = {
     position: Int
   }) => Speakeronlist,
   recordNsaCheckIn: (p: {
-    code: String,
+    code?: String | null | undefined,
     committeeId: ID,
+    conferenceUserId?: ID | null | undefined,
     id?: ID | null | undefined
   }) => Presenceevent,
   recordNsaCheckOut: (p: {
-    code: String,
+    code?: String | null | undefined,
     committeeId: ID,
+    conferenceUserId?: ID | null | undefined,
     id?: ID | null | undefined
   }) => Presenceevent,
   redeemPaperShareCode: (p: {
     code: String
   }) => Boolean,
-  regenerateNsaAttendanceCode: (p: {
-    conferenceUserId: ID
-  }) => Conferenceuser,
   registerDisplayDevice: (p: {
     id: ID
   }) => Displaydevice,
@@ -1319,6 +1550,15 @@ export type Mutation = {
   removeSpeakerOnList: (p: {
     speakerOnListId: ID
   }) => Speakerslist,
+  reprintNsaCard: (p: {
+    conferenceId: ID,
+    conferenceUserId: ID
+  }) => NsaCard,
+  requestLinkSync: Boolean,
+  requestRemoteLinkSync: Boolean,
+  resolveRequest: (p: {
+    id: ID
+  }) => Request,
   restorePaperFromSnapshot: (p: {
     snapshotId: ID
   }) => Papercontentsnapshot,
@@ -1399,12 +1639,14 @@ export type Mutation = {
     abbreviation?: String | null | undefined,
     activeAgendaItemId?: ID | null | undefined,
     allowDelegationsToAddThemselvesToSpeakersList?: Boolean | null | undefined,
+    allowRequests?: Boolean | null | undefined,
     displayRegionalGroups?: Boolean | null | undefined,
     id: ID,
     name?: String | null | undefined,
     presentationLayout?: String | null | undefined,
     presentationResolutionFontSize?: Int | null | undefined,
     presentationRootFontSize?: Int | null | undefined,
+    presentationShowRequests?: Boolean | null | undefined,
     showWhiteboard?: Boolean | null | undefined,
     stateOfDebate?: String | null | undefined,
     status?: CommitteestatusEnum | null | undefined,
@@ -1436,6 +1678,15 @@ export type Mutation = {
     present?: Boolean | null | undefined,
     timestamp?: DateTime | null | undefined
   }) => Presenceevent,
+  updateRequestType: (p: {
+    delegatesOnly?: Boolean | null | undefined,
+    enabled?: Boolean | null | undefined,
+    icon?: String | null | undefined,
+    id: ID,
+    name?: String | null | undefined,
+    priority?: Int | null | undefined,
+    showOnPresentation?: Boolean | null | undefined
+  }) => Requesttype,
   updateResolutionComment: (p: {
     content: String,
     id: ID
@@ -1467,7 +1718,19 @@ export type Mutation = {
     votesAbstain?: Int | null | undefined,
     votesCon?: Int | null | undefined,
     votesPro?: Int | null | undefined
-  }) => Votingsession    
+  }) => Votingsession,
+  withdrawRequest: (p: {
+    id: ID
+  }) => Request    
+};
+		
+export type NsaCard = {
+  cardNumber: Int,
+  code: String,
+  conferenceUserId: ID,
+  name: String,
+  nsaIcon: String | null,
+  nsaName: String | null    
 };
 		
 export type Operativeclausevote = {
@@ -1663,6 +1926,8 @@ export type PapersponsorWhereInputArgument = {
 		
 export type PaperstatusEnum = "AMENDMENT_PHASE" | "DRAFT_RESOLUTION" | "FINAL" | "SUBMITTED" | "VOTING_PHASE" | "WORKING_PAPER";
 		
+export type PersonName = string;
+		
 export type PersonalActivityStats = {
   amendmentsAccepted: Int,
   amendmentsProposed: Int,
@@ -1698,6 +1963,8 @@ export type PersonalVotingStats = {
   pro: Int,
   total: Int    
 };
+		
+export type PhoneNumber = string;
 		
 export type Presenceevent = {
   committee: (p?: {
@@ -1863,8 +2130,21 @@ export type Query = {
     where?: DisplaydeviceWhereInputArgument | null | undefined
   }) => Displaydevice[],
   hasAiProviders: Boolean,
+  identityKeys: () => IdentityKeys,
+  instanceLink: (p: {
+    id: ID
+  }) => Instancelink,
+  instanceLinks: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: InstancelinkOrderInputArgument | null | undefined,
+    where?: InstancelinkWhereInputArgument | null | undefined
+  }) => Instancelink[],
   isDisplayKiosk: Boolean,
   isGlobalAdmin: Boolean,
+  missionControlPulse: (p: {
+    conferenceId: ID
+  }) => MissionControlPulse | null,
   myStats: (p: {
     conferenceId: ID
   }) => PersonalStats | null,
@@ -1931,6 +2211,24 @@ export type Query = {
     orderBy?: RepresentationOrderInputArgument | null | undefined,
     where?: RepresentationWhereInputArgument | null | undefined
   }) => Representation[],
+  request: (p: {
+    id: ID
+  }) => Request,
+  requestType: (p: {
+    id: ID
+  }) => Requesttype,
+  requestTypes: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RequesttypeOrderInputArgument | null | undefined,
+    where?: RequesttypeWhereInputArgument | null | undefined
+  }) => Requesttype[],
+  requests: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RequestOrderInputArgument | null | undefined,
+    where?: RequestWhereInputArgument | null | undefined
+  }) => Request[],
   resolutionComment: (p: {
     id: ID
   }) => Resolutioncomment,
@@ -2006,6 +2304,16 @@ export type Query = {
   }) => Votingvote[]    
 };
 		
+export type RecentAdoption = {
+  adoptedAt: DateTime,
+  agendaItemTitle: String,
+  committeeAbbreviation: String,
+  committeeId: ID,
+  committeeName: String,
+  documentNumber: String | null,
+  paperTitle: String | null    
+};
+		
 export type RegionalStats = {
   delegationCount: Int,
   group: String,
@@ -2036,8 +2344,9 @@ export type Representation = {
     where?: ConferencememberWhereInputArgument | null | undefined
   }) => Conferencemember[],
   createdAt: DateTime,
-  faIcon: String | null,
+  icon: String | null,
   id: ID,
+  managedByDelegator: Boolean,
   name: String | null,
   regionalGroup: RegionalgroupEnum | null,
   type: RepresentationtypeEnum,
@@ -2049,12 +2358,19 @@ export type RepresentationOrderInputArgument = {
   alpha3Code?: SortingParameter | null | undefined,
   conferenceId?: SortingParameter | null | undefined,
   createdAt?: SortingParameter | null | undefined,
-  faIcon?: SortingParameter | null | undefined,
+  icon?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
+  managedByDelegator?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
   regionalGroup?: SortingParameter | null | undefined,
   type?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined    
+};
+		
+export type RepresentationTypeSpeakingEntry = {
+  delegationCount: Int,
+  representationType: String,
+  totalSeconds: Int    
 };
 		
 export type RepresentationWhereInputArgument = {
@@ -2068,8 +2384,9 @@ export type RepresentationWhereInputArgument = {
   conferenceId?: IDWhereInputArgument | null | undefined,
   conferenceMembers?: ConferencememberWhereInputArgument | null | undefined,
   createdAt?: DateTimeWhereInputArgument | null | undefined,
-  faIcon?: StringWhereInputArgument | null | undefined,
+  icon?: StringWhereInputArgument | null | undefined,
   id?: IDWhereInputArgument | null | undefined,
+  managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
   regionalGroup?: RegionalgroupEnum | null | undefined,
   type?: RepresentationtypeEnum | null | undefined,
@@ -2077,6 +2394,142 @@ export type RepresentationWhereInputArgument = {
 };
 		
 export type RepresentationtypeEnum = "DELEGATION" | "NSA" | "UN";
+		
+export type Request = {
+  committee: (p?: {
+    orderBy?: CommitteeOrderInputArgument | null | undefined,
+    where?: CommitteeWhereInputArgument | null | undefined
+  }) => Committee,
+  committeeId: ID,
+  committeeMember: (p?: {
+    orderBy?: CommitteememberOrderInputArgument | null | undefined,
+    where?: CommitteememberWhereInputArgument | null | undefined
+  }) => Committeemember | null,
+  committeeMemberId: ID | null,
+  conferenceMember: (p?: {
+    orderBy?: ConferencememberOrderInputArgument | null | undefined,
+    where?: ConferencememberWhereInputArgument | null | undefined
+  }) => Conferencemember | null,
+  conferenceMemberId: ID | null,
+  conferenceUser: (p?: {
+    orderBy?: ConferenceuserOrderInputArgument | null | undefined,
+    where?: ConferenceuserWhereInputArgument | null | undefined
+  }) => Conferenceuser | null,
+  conferenceUserId: ID | null,
+  createdAt: DateTime,
+  id: ID,
+  requestType: (p?: {
+    orderBy?: RequesttypeOrderInputArgument | null | undefined,
+    where?: RequesttypeWhereInputArgument | null | undefined
+  }) => Requesttype,
+  requestTypeId: ID,
+  resolvedAt: DateTime | null,
+  resolvedBy: (p?: {
+    orderBy?: ConferenceuserOrderInputArgument | null | undefined,
+    where?: ConferenceuserWhereInputArgument | null | undefined
+  }) => Conferenceuser | null,
+  resolvedByConferenceUserId: ID | null,
+  status: RequeststatusEnum,
+  updatedAt: DateTime | null    
+};
+		
+export type RequestOrderInputArgument = {
+  committeeId?: SortingParameter | null | undefined,
+  committeeMemberId?: SortingParameter | null | undefined,
+  conferenceMemberId?: SortingParameter | null | undefined,
+  conferenceUserId?: SortingParameter | null | undefined,
+  createdAt?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  requestTypeId?: SortingParameter | null | undefined,
+  resolvedAt?: SortingParameter | null | undefined,
+  resolvedByConferenceUserId?: SortingParameter | null | undefined,
+  status?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined    
+};
+		
+export type RequestWhereInputArgument = {
+  AND?: RequestWhereInputArgument[] | undefined,
+  NOT?: RequestWhereInputArgument | null | undefined,
+  OR?: RequestWhereInputArgument[] | undefined,
+  committee?: CommitteeWhereInputArgument | null | undefined,
+  committeeId?: IDWhereInputArgument | null | undefined,
+  committeeMember?: CommitteememberWhereInputArgument | null | undefined,
+  committeeMemberId?: IDWhereInputArgument | null | undefined,
+  conferenceMember?: ConferencememberWhereInputArgument | null | undefined,
+  conferenceMemberId?: IDWhereInputArgument | null | undefined,
+  conferenceUser?: ConferenceuserWhereInputArgument | null | undefined,
+  conferenceUserId?: IDWhereInputArgument | null | undefined,
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  id?: IDWhereInputArgument | null | undefined,
+  requestType?: RequesttypeWhereInputArgument | null | undefined,
+  requestTypeId?: IDWhereInputArgument | null | undefined,
+  resolvedAt?: DateTimeWhereInputArgument | null | undefined,
+  resolvedBy?: ConferenceuserWhereInputArgument | null | undefined,
+  resolvedByConferenceUserId?: IDWhereInputArgument | null | undefined,
+  status?: RequeststatusEnum | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined    
+};
+		
+export type RequeststatusEnum = "PENDING" | "RESOLVED" | "WITHDRAWN";
+		
+export type Requesttype = {
+  conference: (p?: {
+    orderBy?: ConferenceOrderInputArgument | null | undefined,
+    where?: ConferenceWhereInputArgument | null | undefined
+  }) => Conference,
+  conferenceId: ID,
+  createdAt: DateTime,
+  delegatesOnly: Boolean,
+  enabled: Boolean,
+  icon: String | null,
+  id: ID,
+  name: String,
+  priority: Int,
+  requests: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RequestOrderInputArgument | null | undefined,
+    where?: RequestWhereInputArgument | null | undefined
+  }) => Request[],
+  showOnPresentation: Boolean,
+  updatedAt: DateTime | null    
+};
+		
+export type RequesttypeOrderInputArgument = {
+  conferenceId?: SortingParameter | null | undefined,
+  createdAt?: SortingParameter | null | undefined,
+  delegatesOnly?: SortingParameter | null | undefined,
+  enabled?: SortingParameter | null | undefined,
+  icon?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined,
+  priority?: SortingParameter | null | undefined,
+  showOnPresentation?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined    
+};
+		
+export type RequesttypeWhereInputArgument = {
+  AND?: RequesttypeWhereInputArgument[] | undefined,
+  NOT?: RequesttypeWhereInputArgument | null | undefined,
+  OR?: RequesttypeWhereInputArgument[] | undefined,
+  conference?: ConferenceWhereInputArgument | null | undefined,
+  conferenceId?: IDWhereInputArgument | null | undefined,
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  delegatesOnly?: BooleanWhereInputArgument | null | undefined,
+  enabled?: BooleanWhereInputArgument | null | undefined,
+  icon?: StringWhereInputArgument | null | undefined,
+  id?: IDWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined,
+  priority?: IntWhereInputArgument | null | undefined,
+  requests?: RequestWhereInputArgument | null | undefined,
+  showOnPresentation?: BooleanWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined    
+};
+		
+export type ResolutionFunnelEntry = {
+  count: Int,
+  status: String    
+};
 		
 export type Resolutioncomment = {
   author: (p?: {
@@ -2168,6 +2621,9 @@ export type Resolutionpaper = {
     where?: CommitteememberWhereInputArgument | null | undefined
   }) => Committeemember,
   creatorCommitteeMemberId: ID,
+  delegatorPaperId: ID | null,
+  delegatorVersion: Int | null,
+  detachedAt: DateTime | null,
   documentNumber: String | null,
   editors: (p?: {
     limit?: Int | null | undefined,
@@ -2215,6 +2671,9 @@ export type ResolutionpaperOrderInputArgument = {
   committeeId?: SortingParameter | null | undefined,
   createdAt?: SortingParameter | null | undefined,
   creatorCommitteeMemberId?: SortingParameter | null | undefined,
+  delegatorPaperId?: SortingParameter | null | undefined,
+  delegatorVersion?: SortingParameter | null | undefined,
+  detachedAt?: SortingParameter | null | undefined,
   documentNumber?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   status?: SortingParameter | null | undefined,
@@ -2236,6 +2695,9 @@ export type ResolutionpaperWhereInputArgument = {
   createdAt?: DateTimeWhereInputArgument | null | undefined,
   creatorCommitteeMember?: CommitteememberWhereInputArgument | null | undefined,
   creatorCommitteeMemberId?: IDWhereInputArgument | null | undefined,
+  delegatorPaperId?: IDWhereInputArgument | null | undefined,
+  delegatorVersion?: IntWhereInputArgument | null | undefined,
+  detachedAt?: DateTimeWhereInputArgument | null | undefined,
   documentNumber?: StringWhereInputArgument | null | undefined,
   editors?: PapereditorWhereInputArgument | null | undefined,
   id?: IDWhereInputArgument | null | undefined,
@@ -2301,6 +2763,11 @@ export type RollcallsessionWhereInputArgument = {
 };
 		
 export type SharecodepermissionEnum = "EDIT" | "SPONSOR";
+		
+export type SigningKey = {
+  kid: Int,
+  publicKey: String    
+};
 		
 export type SnapshottriggerEnum = "AMENDMENT_APPLIED" | "MANUAL" | "SUBMITTED" | "VOTE_CONCLUDED";
 		
@@ -2541,6 +3008,15 @@ export type Subscription = {
     orderBy?: DisplaydeviceOrderInputArgument | null | undefined,
     where?: DisplaydeviceWhereInputArgument | null | undefined
   }) => Displaydevice[],
+  instanceLink: (p: {
+    id: ID
+  }) => Instancelink,
+  instanceLinks: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: InstancelinkOrderInputArgument | null | undefined,
+    where?: InstancelinkWhereInputArgument | null | undefined
+  }) => Instancelink[],
   operativeClauseVote: (p: {
     id: ID
   }) => Operativeclausevote,
@@ -2604,6 +3080,24 @@ export type Subscription = {
     orderBy?: RepresentationOrderInputArgument | null | undefined,
     where?: RepresentationWhereInputArgument | null | undefined
   }) => Representation[],
+  request: (p: {
+    id: ID
+  }) => Request,
+  requestType: (p: {
+    id: ID
+  }) => Requesttype,
+  requestTypes: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RequesttypeOrderInputArgument | null | undefined,
+    where?: RequesttypeWhereInputArgument | null | undefined
+  }) => Requesttype[],
+  requests: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RequestOrderInputArgument | null | undefined,
+    where?: RequestWhereInputArgument | null | undefined
+  }) => Request[],
   resolutionComment: (p: {
     id: ID
   }) => Resolutioncomment,
@@ -2735,6 +3229,11 @@ export type UserWhereInputArgument = {
   preferredUsername?: StringWhereInputArgument | null | undefined,
   provisionedDisplayDevices?: DisplaydeviceWhereInputArgument | null | undefined,
   updatedAt?: DateTimeWhereInputArgument | null | undefined    
+};
+		
+export type VoteOutcomeEntry = {
+  count: Int,
+  outcome: String    
 };
 		
 export type VotechoiceEnum = "ABSTAIN" | "CON" | "PRO";
@@ -2903,9 +3402,9 @@ export const client = {
    *
    * Internally, this does some magic to make the data reactive with Svelte's reactivity system. But it can be used with other frameworks as well.
    */
-  liveQuery: makeLiveQuery<Query>({
+  liveQuery: makeLiveQuery<Query, false>({
 	  urqlClient,
-	  availableSubscriptions: new Set(["agendaItem", "agendaItems", "amendment", "amendmentReviewItem", "amendmentReviewItems", "amendmentSponsor", "amendmentSponsors", "amendments", "committee", "committeeMember", "committeeMembers", "committees", "conference", "conferenceMember", "conferenceMembers", "conferenceUser", "conferenceUsers", "conferences", "displayDevice", "displayDevices", "operativeClauseVote", "operativeClauseVotes", "paperContentSnapshot", "paperContentSnapshots", "paperEditor", "paperEditors", "paperShareCode", "paperShareCodes", "paperSponsor", "paperSponsors", "presenceEvent", "presenceEvents", "representation", "representations", "resolutionComment", "resolutionComments", "resolutionPaper", "resolutionPapers", "rollCallSession", "rollCallSessions", "speakerOnList", "speakerOnLists", "speakersList", "speakersLists", "user", "users", "votingSession", "votingSessions", "votingVote", "votingVotes"]),
+	  availableSubscriptions: new Set(["agendaItem", "agendaItems", "amendment", "amendmentReviewItem", "amendmentReviewItems", "amendmentSponsor", "amendmentSponsors", "amendments", "committee", "committeeMember", "committeeMembers", "committees", "conference", "conferenceMember", "conferenceMembers", "conferenceUser", "conferenceUsers", "conferences", "displayDevice", "displayDevices", "instanceLink", "instanceLinks", "operativeClauseVote", "operativeClauseVotes", "paperContentSnapshot", "paperContentSnapshots", "paperEditor", "paperEditors", "paperShareCode", "paperShareCodes", "paperSponsor", "paperSponsors", "presenceEvent", "presenceEvents", "representation", "representations", "request", "requestType", "requestTypes", "requests", "resolutionComment", "resolutionComments", "resolutionPaper", "resolutionPapers", "rollCallSession", "rollCallSessions", "speakerOnList", "speakerOnLists", "speakersList", "speakersLists", "user", "users", "votingSession", "votingSessions", "votingVote", "votingVotes"]),
 		schema,
   }),
   /**
@@ -2925,7 +3424,7 @@ export const client = {
   /**
    * A one-time fetch of data.
    */
-  query: makeQuery<Query>({
+  query: makeQuery<Query, false>({
 	  urqlClient,
 		schema,
   }),

@@ -1,16 +1,25 @@
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import Popover from '$lib/components/Popover.svelte';
-	import { m } from '$lib/paraglide/messages';
-	import Tabs from '$lib/components/Tabs.svelte';
+	import { client, type SpeakerslistcategoryEnum } from '#lib/api/rumbleClient/client';
+	import { registerCommands } from '#lib/commands/registry.svelte';
+	import Popover from '#lib/components/Popover.svelte';
+	import { m } from '#lib/paraglide/messages';
+	import Tabs from '#lib/components/Tabs.svelte';
 	import toast from 'svelte-french-toast';
-	import { promiseToastStrings } from '$lib/utils/toast';
-	import { alertDialog } from '$lib/components/Alert/alert';
-	import Modal from '$lib/components/Modal.svelte';
+	import { promiseToastStrings } from '#lib/utils/toast';
+	import { alertDialog } from '#lib/components/Alert/alert';
+	import Modal from '#lib/components/Modal.svelte';
 	import dayjs from 'dayjs';
-	import { compareSpeakers } from '$lib/helpers/speakerSort';
+	import { listCommandScope } from './listCommands';
+	import {
+		firstSpeaker,
+		hasSpeakers,
+		listLabel,
+		renameTarget,
+		toggleClosedCommand
+	} from './listOptions';
 
 	interface Props {
+		type: SpeakerslistcategoryEnum;
 		speakersList?: {
 			id: string;
 			type: string;
@@ -22,7 +31,7 @@
 		} | null;
 	}
 
-	let { speakersList }: Props = $props();
+	let { type, speakersList }: Props = $props();
 
 	let isOpen = $state(false);
 
@@ -37,11 +46,11 @@
 	const closeListTabs = [
 		{
 			id: false,
-			faIcon: 'lock-open'
+			icon: 'lock-open'
 		},
 		{
 			id: true,
-			faIcon: 'lock'
+			icon: 'lock'
 		}
 	];
 
@@ -53,10 +62,7 @@
 				id: true,
 				isClosed: true
 			}),
-			promiseToastStrings(
-				speakersList.type === 'COMMENT_LIST' ? m.commentList() : m.speakersList(),
-				'update'
-			)
+			promiseToastStrings(listLabel(speakersList.type), 'update')
 		);
 	};
 
@@ -78,33 +84,25 @@
 					id: true,
 					speakers: { id: true }
 				}),
-				promiseToastStrings(
-					speakersList.type === 'COMMENT_LIST' ? m.commentList() : m.speakersList(),
-					'delete'
-				)
+				promiseToastStrings(listLabel(speakersList.type), 'delete')
 			);
 		}
 	};
 
 	const changeSpeakersName = async () => {
-		if (!speakersList?.id || !changeSpeakersNameValue) return;
-
-		const existingSpeakerId = speakersList.speakers.toSorted(compareSpeakers).at(0)?.id;
-
-		if (!existingSpeakerId) {
+		const target = renameTarget({ list: speakersList, name: changeSpeakersNameValue });
+		if (target === 'skip') return;
+		if (target === 'noSpeaker') {
 			toast.error(m.noCurrentSpeaker());
 			return;
 		}
 		await toast.promise(
 			client.mutate.updateSpeakerOnList({
-				__args: { id: existingSpeakerId, overwriteName: changeSpeakersNameValue },
+				__args: { id: target.speakerId, overwriteName: changeSpeakersNameValue },
 				id: true,
 				overwriteName: true
 			}),
-			promiseToastStrings(
-				speakersList.type === 'COMMENT_LIST' ? m.commentList() : m.speakersList(),
-				'update'
-			)
+			promiseToastStrings(listLabel(target.listType), 'update')
 		);
 		changeSpeakersNameModalOpen = false;
 	};
@@ -123,13 +121,67 @@
 				speakingTime: true,
 				timeLeft: true
 			}),
-			promiseToastStrings(
-				speakersList.type === 'COMMENT_LIST' ? m.commentList() : m.speakersList(),
-				'update'
-			)
+			promiseToastStrings(listLabel(speakersList.type), 'update')
 		);
 		changeSpeakingTimeModalOpen = false;
 	};
+
+	const openChangeSpeakersNameModal = () => {
+		if (!hasSpeakers(speakersList)) return;
+		changeSpeakersNameModalOpen = true;
+		isOpen = false;
+	};
+
+	const openChangeSpeakingTimeModal = () => {
+		changeSpeakingTimeModalOpen = true;
+		isOpen = false;
+	};
+
+	const toggleListClosed = () => openOrCloseList(!speakersList?.isClosed);
+
+	registerCommands(() => {
+		const { idPrefix, context, keywords } = listCommandScope(type);
+		const toggleClosed = toggleClosedCommand(!!speakersList?.isClosed);
+		return [
+			{
+				id: `${idPrefix}.toggle-closed`,
+				title: toggleClosed.title,
+				context,
+				keywords,
+				group: 'page',
+				icon: toggleClosed.icon,
+				run: toggleListClosed
+			},
+			{
+				id: `${idPrefix}.change-speaker-name`,
+				title: m.changeSpeakersName,
+				context,
+				keywords,
+				group: 'page',
+				icon: 'pencil-simple',
+				enabled: () => hasSpeakers(speakersList),
+				run: openChangeSpeakersNameModal
+			},
+			{
+				id: `${idPrefix}.change-speaking-time`,
+				title: m.changeSpeakersTime,
+				context,
+				keywords,
+				group: 'page',
+				icon: 'timer',
+				run: openChangeSpeakingTimeModal
+			},
+			{
+				id: `${idPrefix}.clear-list`,
+				title: m.clearList,
+				context,
+				keywords,
+				group: 'page',
+				icon: 'trash',
+				run: clearList
+			}
+		];
+	});
 
 	$effect(() => {
 		if (speakersList?.speakingTime != null) {
@@ -138,9 +190,8 @@
 	});
 
 	$effect(() => {
-		if (speakersList && speakersList?.speakers.length > 0) {
-			const overwriteName = speakersList.speakers.toSorted(compareSpeakers).at(0)?.overwriteName;
-			changeSpeakersNameValue = overwriteName || '';
+		if (hasSpeakers(speakersList)) {
+			changeSpeakersNameValue = firstSpeaker(speakersList)?.overwriteName || '';
 		}
 	});
 </script>
@@ -148,7 +199,7 @@
 <Popover bind:open={isOpen}>
 	{#snippet Trigger({ props })}
 		<button {...props} class="btn btn-lg" aria-label="More options">
-			<i class="fas fa-gears"> </i>
+			<i aria-hidden="true" class="ph-fill ph-gear-six"> </i>
 		</button>
 	{/snippet}
 	{#snippet Content()}
@@ -160,27 +211,18 @@
 			/>
 			<button
 				class={speakersList?.speakers?.length ? 'btn' : 'btn btn-disabled'}
-				onclick={() => {
-					if (!speakersList?.speakers?.length) return;
-					changeSpeakersNameModalOpen = true;
-					isOpen = false;
-				}}
+				disabled={!speakersList?.speakers?.length}
+				onclick={openChangeSpeakersNameModal}
 			>
-				<i class="fas fa-pencil"></i>
+				<i aria-hidden="true" class="ph-fill ph-pencil-simple"></i>
 				{m.changeSpeakersName()}
 			</button>
-			<button
-				class="btn"
-				onclick={() => {
-					changeSpeakingTimeModalOpen = true;
-					isOpen = false;
-				}}
-			>
-				<i class="fas fa-timer"></i>
+			<button class="btn" onclick={openChangeSpeakingTimeModal}>
+				<i aria-hidden="true" class="ph-fill ph-timer"></i>
 				{m.changeSpeakersTime()}
 			</button>
 			<button class="btn btn-error" onclick={clearList}>
-				<i class="fas fa-trash"></i>
+				<i aria-hidden="true" class="ph-fill ph-trash"></i>
 				{m.clearList()}
 			</button>
 		</div>

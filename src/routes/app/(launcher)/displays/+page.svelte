@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { m } from '$lib/paraglide/messages';
-	import { client } from '$lib/api/rumbleClient/client';
+	import { m } from '#lib/paraglide/messages';
+	import { client } from '#lib/api/rumbleClient/client';
 	import { page } from '$app/state';
-	import { getCurrentUser } from '$lib/state/currentUser.svelte';
-	import { locales } from '$lib/paraglide/runtime';
+	import { getCurrentUser } from '#lib/state/currentUser.svelte';
+	import { locales } from '#lib/paraglide/runtime';
 	import toast from 'svelte-french-toast';
-	import { promiseToastStrings } from '$lib/utils/toast';
+	import { promiseToastStrings } from '#lib/utils/toast';
 
 	const user = await getCurrentUser();
 	// Any staff member — including a global/conference admin — can end up
@@ -39,7 +39,7 @@
 		isGlobalAdminUser || isKioskUser
 			? []
 			: await client.liveQuery.conferenceUsers({
-					__args: { where: { user: { id: user.id } } },
+					__args: { where: { user: { id: { eq: user.id } } } },
 					id: true,
 					conferenceId: true,
 					conferenceUserType: true
@@ -290,7 +290,8 @@
 
 			{#if (devices ?? []).length === 0}
 				<div class="card bg-base-100 p-10 text-center shadow-sm">
-					<i class="fa-duotone fa-display text-base-content/30 mb-3 text-5xl"></i>
+					<i aria-hidden="true" class="ph-duotone ph-monitor text-base-content/30 mb-3 text-5xl"
+					></i>
 					<p class="text-base-content/70 m-0">{m.displaysEmpty()}</p>
 				</div>
 			{:else}
@@ -419,13 +420,13 @@
 	</div>
 {:else if isKioskUser}
 	<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-4 p-8">
-		<i class="fa-duotone fa-display text-base-content/40 text-7xl"></i>
+		<i aria-hidden="true" class="ph-duotone ph-monitor text-base-content/40 text-7xl"></i>
 		<h1 class="m-0 text-3xl font-bold">{m.displaysKioskAccountHeadline()}</h1>
 		<p class="text-base-content/70 m-0 max-w-md text-center">{m.displaysKioskAccountBody()}</p>
 	</div>
 {:else}
 	<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-4 p-8">
-		<i class="fa-duotone fa-lock text-base-content/40 text-7xl"></i>
+		<i aria-hidden="true" class="ph-duotone ph-lock text-base-content/40 text-7xl"></i>
 		<h1 class="m-0 text-3xl font-bold">{m.displaysPermissionDeniedHeadline()}</h1>
 		<p class="text-base-content/70 m-0 max-w-md text-center">{m.displaysPermissionDeniedBody()}</p>
 	</div>

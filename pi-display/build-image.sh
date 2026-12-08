@@ -17,19 +17,29 @@ echo
 # to 127.0.0.1:8081 instead of the real CHASE server. That surfaces on the
 # kiosk screen as an opaque "501 Unsupported method" page with nothing to
 # suggest the actual cause, so this is validated up front instead.
+ALLOW_PLAIN_HTTP=${CHASE_ALLOW_HTTP:-0}
+
 while true; do
 	read -rp "CHASE base URL (e.g. https://chase.example.org): " BASE_URL
 	case "$BASE_URL" in
-	http://* | https://*) break ;;
-	*) echo "Must start with http:// or https:// — got \"$BASE_URL\"." ;;
+	https://*) break ;;
+	http://*)
+		if [[ $ALLOW_PLAIN_HTTP == 1 ]]; then break; fi
+		echo "Must be https:// (tokens travel over it). For local testing run with CHASE_ALLOW_HTTP=1."
+		;;
+	*) echo "Must start with https:// — got \"$BASE_URL\"." ;;
 	esac
 done
 
 while true; do
 	read -rp "OIDC discovery URL (…/.well-known/openid-configuration): " OIDC_AUTHORITY
 	case "$OIDC_AUTHORITY" in
-	http://* | https://*) break ;;
-	*) echo "Must start with http:// or https:// — got \"$OIDC_AUTHORITY\"." ;;
+	https://*) break ;;
+	http://*)
+		if [[ $ALLOW_PLAIN_HTTP == 1 ]]; then break; fi
+		echo "Must be https:// (tokens travel over it). For local testing run with CHASE_ALLOW_HTTP=1."
+		;;
+	*) echo "Must start with https:// — got \"$OIDC_AUTHORITY\"." ;;
 	esac
 done
 
@@ -141,6 +151,7 @@ cat > local.nix <<EOF
     baseUrl = "$(escape_nix_string "$BASE_URL")";
     oidcAuthority = "$(escape_nix_string "$OIDC_AUTHORITY")";
     oidcClientId = "$(escape_nix_string "$OIDC_CLIENT_ID")";
+    allowPlainHttp = $([[ $ALLOW_PLAIN_HTTP == 1 ]] && echo true || echo false);
   };
 
 $SSH_CONFIG

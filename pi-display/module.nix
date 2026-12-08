@@ -63,6 +63,15 @@ in
       description = "OIDC discovery URL (…/.well-known/openid-configuration).";
     };
 
+    allowPlainHttp = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Accept http:// for baseUrl and oidcAuthority. Development only: the
+        session bridge would send the access and ID tokens unencrypted.
+      '';
+    };
+
     oidcClientId = lib.mkOption {
       type = lib.types.str;
       description = "OIDC client id of the shared display application.";
@@ -111,6 +120,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = map (name: {
+      assertion = cfg.allowPlainHttp || lib.hasPrefix "https://" cfg.${name};
+      message = "services.chaseKiosk.${name} must be an https:// URL (set allowPlainHttp for local testing).";
+    }) [ "baseUrl" "oidcAuthority" ];
+
     # --- Network: NetworkManager owns the WiFi stack so the helper can
     # toggle between client mode and hotspot mode via `nmcli` (no D-Bus).
     # No SSID is baked into the image; provisioning happens at first boot.

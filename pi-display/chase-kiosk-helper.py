@@ -17,6 +17,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import socketserver
 import subprocess
 import threading
@@ -137,23 +138,22 @@ def discover() -> dict:
     return http_get(AUTHORITY)
 
 
-def device_deleted(device_id: str) -> bool:
-    """True only on a definitive 404 from /api/kiosk/status — the
-    displayDevice row is genuinely gone. Deliberately does NOT trigger on
+def device_status(device_id: str) -> "str | None":
+    """"present", or "absent" only on a definitive 404 from
+    /api/kiosk/status, else None. Deliberately says nothing about
     `revoked` (that endpoint only ever reports existence, not revocation —
-    see its docstring) or on any network/server error: this gates dropping
-    the refresh token, so a false positive here would force a real,
-    working session back through a full re-pairing for no reason. Fails
-    closed (False) on anything but an explicit 404.
+    see its docstring). "absent" gates dropping the refresh token, so a
+    network/server error must never read as it: a false positive would
+    force a real, working session back through a full re-pairing.
     """
     url = f"{BASE_URL}/api/kiosk/status?deviceId={urllib.parse.quote(device_id)}"
     try:
         with urllib.request.urlopen(url, timeout=10):
-            return False
+            return "present"
     except urllib.error.HTTPError as e:
-        return e.code == 404
+        return "absent" if e.code == 404 else None
     except Exception:
-        return False
+        return None
 
 
 def connectivity_ok() -> bool:
@@ -590,7 +590,7 @@ def hotspot_down(connection_name: str = HOTSPOT_CONNECTION) -> None:
     _nmcli("connection", "delete", connection_name, timeout=15)
 
 
-def connect_wifi(ssid: str, psk: str) -> tuple[bool, str]:
+def connect_wifi(ssid: str, psk: str, hidden: bool = False) -> tuple[bool, str]:
     """Try to join `ssid`. Returns (ok, message).
 
     A bad password or an out-of-range SSID both fail fast (NM gives up
@@ -600,6 +600,9 @@ def connect_wifi(ssid: str, psk: str) -> tuple[bool, str]:
     args = ["device", "wifi", "connect", ssid, "ifname", WLAN_IFACE]
     if psk:
         args += ["password", psk]
+    if hidden:
+        # A non-broadcast SSID isn't in the scan list; NM has to probe for it.
+        args += ["hidden", "yes"]
     try:
         res = _nmcli(*args, timeout=25)
     except subprocess.TimeoutExpired:
@@ -657,13 +660,15 @@ def write_page(html: str) -> None:
     os.replace(tmp, INDEX)
 
 
-def reload_kiosk() -> None:
+def reload_kiosk() -> bool:
+    """Restart the browser onto the current page. False if that failed."""
     # services.cage in NixOS exposes its compositor as `cage-tty1.service`,
     # not `chase-kiosk.service` — restarting reloads Chromium's URL.
     try:
-        subprocess.run([SYSTEMCTL, "restart", "cage-tty1.service"], check=False, timeout=30)
+        res = subprocess.run([SYSTEMCTL, "restart", "cage-tty1.service"], check=False, timeout=30)
+        return res.returncode == 0
     except Exception:
-        pass
+        return False
 
 
 def make_qr(text: str, path: str) -> None:
@@ -980,7 +985,7 @@ class PortalHandler(http.server.BaseHTTPRequestHandler):
     server_version = "CHASEKiosk/1"
 
     # Credentials submitted via /connect; the main loop pops it.
-    pending: "dict[str, str] | None" = None
+    pending: "dict | None" = None
     last_error: str = ""
     networks_cache: list = []
     networks_cache_at: float = 0.0
@@ -1048,14 +1053,15 @@ class PortalHandler(http.server.BaseHTTPRequestHandler):
         raw = self.rfile.read(length).decode("utf-8", "replace")
         form = urllib.parse.parse_qs(raw)
         ssid = (form.get("ssid", [""])[0] or "").strip()
-        if ssid == _MANUAL_SSID_VALUE:
+        hidden = ssid == _MANUAL_SSID_VALUE
+        if hidden:
             ssid = (form.get("manualSsid", [""])[0] or "").strip()
         psk = (form.get("psk", [""])[0] or "")
         if not ssid:
             PortalHandler.last_error = "Pick a network or enter its name."
             self._redirect("/")
             return
-        PortalHandler.pending = {"ssid": ssid, "psk": psk}
+        PortalHandler.pending = {"ssid": ssid, "psk": psk, "hidden": hidden}
         _provision_event.set()
         self._html(200, portal_testing_page(f"Testing {ssid}…"))
 
@@ -1066,9 +1072,17 @@ class _ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
 
+    def server_bind(self):
+        # Bound to the setup AP's address only: while the radio tests the
+        # venue network that address is gone, so the form isn't reachable
+        # from there. FREEBIND because NM may add the address a moment
+        # after hotspot_up() returns.
+        self.socket.setsockopt(socket.IPPROTO_IP, getattr(socket, "IP_FREEBIND", 15), 1)
+        super().server_bind()
+
 
 def serve_portal() -> _ReusableThreadingTCPServer:
-    server = _ReusableThreadingTCPServer(("0.0.0.0", PROVISION_HTTP_PORT), PortalHandler)
+    server = _ReusableThreadingTCPServer((HOTSPOT_GATEWAY, PROVISION_HTTP_PORT), PortalHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -1209,6 +1223,15 @@ def run_provisioning(state: dict, device_id: str) -> None:
     portal_url = f"http://{HOTSPOT_GATEWAY}/"
 
     while True:
+        # Each round, before the AP: a cable plugged in while hotspot_up
+        # keeps failing must still clear the setup screen.
+        if connectivity_ok():
+            set_provision_status("success", "Connected")
+            try:
+                hotspot_down()
+            except Exception:
+                pass
+            return
         try:
             set_provision_status("idle")
             make_qr(wifi_qr_payload(ssid, psk), QR_WIFI_PNG)
@@ -1267,7 +1290,7 @@ def run_provisioning(state: dict, device_id: str) -> None:
                     except Exception:
                         pass
 
-                    ok, msg = connect_wifi(pending["ssid"], pending["psk"])
+                    ok, msg = connect_wifi(pending["ssid"], pending["psk"], pending["hidden"])
                     if ok:
                         # Wait for DHCP
                         for _ in range(10):
@@ -1532,7 +1555,10 @@ def main() -> None:
                 save_state(state)
 
             write_page(session_page(tokens, device_id))
-            reload_kiosk()
+            # A failed restart would leave Chromium on the old page and
+            # cookies until the next refresh; retry it below with these
+            # same tokens instead of rotating the refresh token again.
+            handed_off = reload_kiosk()
             reconnect_attempts = 0
 
             # 3. Sleep until just before expiry, but keep probing so we can
@@ -1541,6 +1567,8 @@ def main() -> None:
             sleep_until = time.time() + max(30, expires_in - REFRESH_MARGIN)
             while time.time() < sleep_until:
                 time.sleep(min(PROVISION_PROBE_INTERVAL, max(1, int(sleep_until - time.time()))))
+                if not handed_off:
+                    handed_off = reload_kiosk()
                 if not connectivity_ok():
                     consecutive_failures += 1
                     if consecutive_failures >= PROVISION_FAILURE_THRESHOLD:
@@ -1553,13 +1581,21 @@ def main() -> None:
                     # A merely-revoked device keeps its token; the browser's
                     # own live query already shows the revoked screen for
                     # that case, nothing to do here.
-                    if device_deleted(device_id):
+                    # Only once this Pi's row has been seen: right after a
+                    # fresh grant, Chromium may not have registered it yet,
+                    # and a 404 then just means "not yet", not "deleted".
+                    status = device_status(device_id)
+                    if status == "present" and not state.get("registered"):
+                        state["registered"] = True
+                        save_state(state)
+                    if status == "absent" and state.get("registered"):
                         print(
                             "chase-kiosk-helper: device deleted server-side, "
                             "dropping refresh token",
                             flush=True,
                         )
                         state.pop("refresh_token", None)
+                        state.pop("registered", None)
                         save_state(state)
                         break  # outer loop will start a fresh device grant
         except Exception as e:

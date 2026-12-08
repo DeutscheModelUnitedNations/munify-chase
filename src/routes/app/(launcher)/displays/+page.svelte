@@ -138,19 +138,22 @@
 		: null;
 
 	let drafts = $state<Record<string, Draft<(typeof locales)[number]>>>({});
+	// What each draft was seeded with, so a save sends only the fields edited since.
+	const seeded: Record<string, Draft<(typeof locales)[number]>> = {};
 
 	// Seed an editable draft for every device id once it appears. Done in an
 	// effect (not during render) so we never mutate $state while deriving.
 	$effect(() => {
 		for (const d of devices ?? []) {
 			if (!drafts[d.id]) {
-				drafts[d.id] = {
+				seeded[d.id] = {
 					name: d.name ?? '',
 					conferenceId: d.conferenceId ?? '',
 					committeeId: d.committeeId ?? '',
 					locale: d.locale ?? '',
 					timezone: d.timezone ?? ''
 				};
+				drafts[d.id] = { ...seeded[d.id] };
 			}
 		}
 	});
@@ -174,11 +177,12 @@
 		try {
 			await toast.promise(
 				client.mutate.assignDisplayDevice({
-					__args: assignArgs(viewer, device, id, d),
+					__args: assignArgs(viewer, device, id, d, seeded[id] ?? d),
 					id: true
 				}),
 				promiseToastStrings(targetName, 'update')
 			);
+			seeded[id] = { ...d };
 		} finally {
 			busy = null;
 		}
@@ -212,6 +216,7 @@
 				promiseToastStrings(targetName, 'delete')
 			);
 			delete drafts[id];
+			delete seeded[id];
 		} finally {
 			busy = null;
 		}

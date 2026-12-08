@@ -57,8 +57,12 @@ describe('conferenceOptionsFor', () => {
 });
 
 describe('assignArgs', () => {
-	test('trims the name and clears empty fields', () => {
-		expect(assignArgs(team, mine, 'd1', draft)).toEqual({
+	const empty: Draft = { name: '', conferenceId: '', committeeId: '', locale: '', timezone: '' };
+
+	test('sends the edited fields, trimmed, an emptied one as null', () => {
+		expect(
+			assignArgs(team, mine, 'd1', draft, { ...empty, committeeId: 'c1', timezone: 'UTC' })
+		).toEqual({
 			id: 'd1',
 			name: 'Room 1',
 			conferenceId: 'a',
@@ -68,13 +72,35 @@ describe('assignArgs', () => {
 		});
 	});
 
+	test('leaves out fields nobody touched, so a stale form keeps newer settings', () => {
+		expect(assignArgs(admin, assigned, 'd1', { ...draft, name: 'Hall' }, draft)).toEqual({
+			id: 'd1',
+			name: 'Hall'
+		});
+	});
+
+	test('a claimer renaming without picking a conference sends no conference', () => {
+		expect(assignArgs(team, mine, 'd1', { ...empty, name: 'Hall' }, empty)).toEqual({
+			id: 'd1',
+			name: 'Hall'
+		});
+	});
+
 	test('leaves the conference out for someone who may not change it', () => {
-		expect(assignArgs(team, assigned, 'd1', draft)).not.toHaveProperty('conferenceId');
+		expect(
+			assignArgs(
+				team,
+				assigned,
+				'd1',
+				{ ...draft, conferenceId: 'a' },
+				{ ...draft, conferenceId: 'b' }
+			)
+		).not.toHaveProperty('conferenceId');
 	});
 
 	test('a global admin can unassign', () => {
-		expect(assignArgs(admin, assigned, 'd1', { ...draft, conferenceId: '' }).conferenceId).toBe(
-			null
-		);
+		expect(
+			assignArgs(admin, assigned, 'd1', { ...draft, conferenceId: '' }, draft).conferenceId
+		).toBe(null);
 	});
 });

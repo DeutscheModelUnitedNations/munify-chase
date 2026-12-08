@@ -45,25 +45,28 @@ export function conferenceOptionsFor<C extends { id: string; title: string }>(
 }
 
 /**
- * The arguments a save sends to `assignDisplayDevice`. Empty fields clear the setting. The
- * conference is only sent by someone who may change it: for everyone else it is left out, so an
- * unrelated settings save doesn't trip the server's reassignment guard.
+ * The arguments a save sends to `assignDisplayDevice`: only the fields edited since the form was
+ * seeded (`seeded`), so a stale form can't overwrite what someone else saved meanwhile. An emptied
+ * field clears the setting. The conference is only sent by someone who may change it: for
+ * everyone else it is left out, so an unrelated settings save doesn't trip the server's
+ * reassignment guard.
  */
 export function assignArgs<L extends string>(
 	viewer: Viewer,
 	device: Device,
 	id: string,
-	draft: Draft<L>
+	draft: Draft<L>,
+	seeded: Draft<L>
 ) {
 	const orNull = <T extends string>(value: T | '') => (value === '' ? null : value);
+	const edited = (key: keyof Draft<L>) => draft[key] !== seeded[key];
+	const mayMove = viewer.isGlobalAdmin || canClaim(viewer, device);
 	return {
 		id,
-		name: orNull(draft.name.trim()),
-		...(viewer.isGlobalAdmin || canClaim(viewer, device)
-			? { conferenceId: orNull(draft.conferenceId) }
-			: {}),
-		committeeId: orNull(draft.committeeId),
-		locale: orNull(draft.locale),
-		timezone: orNull(draft.timezone)
+		...(edited('name') ? { name: orNull(draft.name.trim()) } : {}),
+		...(mayMove && edited('conferenceId') ? { conferenceId: orNull(draft.conferenceId) } : {}),
+		...(edited('committeeId') ? { committeeId: orNull(draft.committeeId) } : {}),
+		...(edited('locale') ? { locale: orNull(draft.locale) } : {}),
+		...(edited('timezone') ? { timezone: orNull(draft.timezone) } : {})
 	};
 }

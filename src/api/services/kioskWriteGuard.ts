@@ -3,6 +3,7 @@ import {
 	Kind,
 	execute,
 	getOperationAST,
+	validate,
 	type DocumentNode,
 	type FragmentDefinitionNode,
 	type SelectionSetNode
@@ -105,6 +106,10 @@ export const kioskWriteGuardPlugin: Plugin<{ isKioskSession?: boolean }> = {
  * (rumble's `createWs`) and the SSR remote functions (`graphql.remote.ts`).
  */
 export const guardedExecute: typeof execute = (args) => {
+	// The remote functions hand over the client's document unvalidated; the guard reads the first
+	// of two same-named fragments while the executor runs the last, so validate before inspecting.
+	const invalid = validate(args.schema, args.document);
+	if (invalid.length > 0) return { errors: invalid };
 	const errors = kioskRefusal(args.contextValue, args.document, args.operationName);
 	return errors ? { data: null, errors } : execute(args);
 };

@@ -139,7 +139,7 @@
 
 	let drafts = $state<Record<string, Draft<(typeof locales)[number]>>>({});
 	// What each draft was seeded with, so a save sends only the fields edited since.
-	const seeded: Record<string, Draft<(typeof locales)[number]>> = {};
+	const seeded = $state<Record<string, Draft<(typeof locales)[number]>>>({});
 
 	// Seed an editable draft for every device id once it appears. Done in an
 	// effect (not during render) so we never mutate $state while deriving.
@@ -168,16 +168,34 @@
 
 	let busy = $state<string | null>(null);
 
+	function argsFor(
+		id: string,
+		d: Draft<(typeof locales)[number]>,
+		device: Parameters<typeof assignArgs>[1]
+	) {
+		return assignArgs(viewer, device, id, d, seeded[id] ?? d);
+	}
+
+	// Nothing edited means nothing to send: an update without fields would fail on the server.
+	function canSave(
+		device: Parameters<typeof assignArgs>[1] & { id: string },
+		d: Draft<(typeof locales)[number]>
+	) {
+		return busy !== device.id && Object.keys(argsFor(device.id, d, device)).length > 1;
+	}
+
 	async function save(id: string) {
-		const d = drafts[id];
 		const device = (devices ?? []).find((x) => x.id === id);
-		if (!d || !device) return;
+		if (!drafts[id] || !device) return;
+		// The inputs stay editable while the request runs: send and seed from this copy, so an edit
+		// typed meanwhile still differs from the seed and goes out with the next save.
+		const d = { ...drafts[id] };
 		busy = id;
 		const targetName = d.name.trim() || id;
 		try {
 			await toast.promise(
 				client.mutate.assignDisplayDevice({
-					__args: assignArgs(viewer, device, id, d, seeded[id] ?? d),
+					__args: argsFor(id, d, device),
 					id: true
 				}),
 				promiseToastStrings(targetName, 'update')
@@ -340,7 +358,7 @@
 												</select>
 												<button
 													class="btn btn-sm btn-primary w-28"
-													disabled={busy === d.id}
+													disabled={!canSave(d, draft)}
 													onclick={() => save(d.id)}
 												>
 													{m.displaysSave()}

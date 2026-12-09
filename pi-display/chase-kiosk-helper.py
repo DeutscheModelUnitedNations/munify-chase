@@ -39,6 +39,9 @@ PROVISION_HTTP_PORT = int(os.environ.get("PROVISION_HTTP_PORT", "80"))
 PROVISION_PROBE_URL = os.environ.get("PROVISION_PROBE_URL") or AUTHORITY
 PROVISION_FAILURE_THRESHOLD = int(os.environ.get("PROVISION_FAILURE_THRESHOLD", "6"))
 PROVISION_PROBE_INTERVAL = int(os.environ.get("PROVISION_PROBE_INTERVAL", "30"))
+# How long after handing the session to Chromium its device row must exist;
+# a 404 after that means the device was deleted, not "not registered yet".
+REGISTER_GRACE = int(os.environ.get("REGISTER_GRACE", "300"))
 # Real venue captive portals routinely involve several steps (T&Cs, an email
 # or room-number form, a second confirmation page) beyond just scanning the
 # trigger QR, so this needs real headroom — too short and the bridge AP gets
@@ -1559,6 +1562,7 @@ def main() -> None:
             # cookies until the next refresh; retry it below with these
             # same tokens instead of rotating the refresh token again.
             handed_off = reload_kiosk()
+            handed_off_at = time.time()
             reconnect_attempts = 0
 
             # 3. Sleep until just before expiry, but keep probing so we can
@@ -1569,6 +1573,7 @@ def main() -> None:
                 time.sleep(min(PROVISION_PROBE_INTERVAL, max(1, int(sleep_until - time.time()))))
                 if not handed_off:
                     handed_off = reload_kiosk()
+                    handed_off_at = time.time()
                 if not connectivity_ok():
                     consecutive_failures += 1
                     if consecutive_failures >= PROVISION_FAILURE_THRESHOLD:
@@ -1584,11 +1589,16 @@ def main() -> None:
                     # Only once this Pi's row has been seen: right after a
                     # fresh grant, Chromium may not have registered it yet,
                     # and a 404 then just means "not yet", not "deleted".
+                    # Past REGISTER_GRACE it does mean deleted, also when
+                    # the row went before the first probe ever saw it.
                     status = device_status(device_id)
                     if status == "present" and not state.get("registered"):
                         state["registered"] = True
                         save_state(state)
-                    if status == "absent" and state.get("registered"):
+                    registration_due = (
+                        handed_off and time.time() - handed_off_at > REGISTER_GRACE
+                    )
+                    if status == "absent" and (state.get("registered") or registration_due):
                         print(
                             "chase-kiosk-helper: device deleted server-side, "
                             "dropping refresh token",

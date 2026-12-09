@@ -15,18 +15,21 @@
 	const deviceId = page.url.searchParams.get('deviceId');
 
 	// Ensure the row exists. Idempotent; only a device-flow (kiosk) session is
-	// allowed to register. Errors (e.g. revoked device) are ignored — the live
-	// query below drives the on-screen state.
+	// allowed to register. The live query below drives the on-screen state.
+	// A failed attempt is retried until it lands: the Pi helper reads a row
+	// still missing REGISTER_GRACE after the hand-off as a deleted device and
+	// drops its refresh token, so one lost request must not leave it missing.
 	//
 	// Client-only: `client.mutate.*` is a SvelteKit remote-function `command`,
 	// which throws if invoked during SSR of a GET request (this page load).
-	if (browser && deviceId) {
+	async function register(id: string) {
 		try {
-			await client.mutate.registerDisplayDevice({ __args: { id: deviceId }, id: true });
+			await client.mutate.registerDisplayDevice({ __args: { id }, id: true });
 		} catch {
-			// fall through to the live query / pairing screen
+			setTimeout(() => register(id), 15_000);
 		}
 	}
+	if (browser && deviceId) await register(deviceId);
 
 	// The filtered *plural* query, not the by-id singular field: the singular
 	// field is non-nullable and throws "not found" when the row doesn't exist

@@ -1590,7 +1590,8 @@ def main() -> None:
                     # fresh grant, Chromium may not have registered it yet,
                     # and a 404 then just means "not yet", not "deleted".
                     # Past REGISTER_GRACE it does mean deleted, also when
-                    # the row went before the first probe ever saw it.
+                    # the row went before the first probe ever saw it: the
+                    # kiosk page retries a failed registration until it lands.
                     status = device_status(device_id)
                     if status == "present" and not state.get("registered"):
                         state["registered"] = True

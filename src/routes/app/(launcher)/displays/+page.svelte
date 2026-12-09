@@ -166,7 +166,8 @@
 		return optionsFor(viewer, d, conferences ?? []);
 	}
 
-	let busy = $state<string | null>(null);
+	// Devices with a request in flight: each stays locked until its own request settles.
+	const busy = $state<Record<string, boolean>>({});
 
 	function argsFor(
 		id: string,
@@ -181,7 +182,7 @@
 		device: Parameters<typeof assignArgs>[1] & { id: string },
 		d: Draft<(typeof locales)[number]>
 	) {
-		return busy !== device.id && Object.keys(argsFor(device.id, d, device)).length > 1;
+		return !busy[device.id] && Object.keys(argsFor(device.id, d, device)).length > 1;
 	}
 
 	async function save(id: string) {
@@ -190,7 +191,7 @@
 		// The inputs stay editable while the request runs: send and seed from this copy, so an edit
 		// typed meanwhile still differs from the seed and goes out with the next save.
 		const d = { ...drafts[id] };
-		busy = id;
+		busy[id] = true;
 		const targetName = d.name.trim() || id;
 		try {
 			await toast.promise(
@@ -202,12 +203,12 @@
 			);
 			seeded[id] = { ...d };
 		} finally {
-			busy = null;
+			delete busy[id];
 		}
 	}
 
 	async function setRevoked(id: string, revoked: boolean) {
-		busy = id;
+		busy[id] = true;
 		const targetName = drafts[id]?.name.trim() || id;
 		try {
 			await toast.promise(
@@ -219,14 +220,14 @@
 				promiseToastStrings(targetName, 'update')
 			);
 		} finally {
-			busy = null;
+			delete busy[id];
 		}
 	}
 
 	async function deleteDevice(id: string) {
 		if (!confirm(m.confirmDeleteDisplayDevice())) return;
 		const targetName = drafts[id]?.name.trim() || id;
-		busy = id;
+		busy[id] = true;
 		try {
 			await toast.promise(
 				// eslint-disable-next-line @typescript-eslint/no-explicit-any -- rumble generator types delete mutations as plain `Boolean` instead of callable functions
@@ -236,7 +237,7 @@
 			delete drafts[id];
 			delete seeded[id];
 		} finally {
-			busy = null;
+			delete busy[id];
 		}
 	}
 
@@ -372,7 +373,7 @@
 												<br />
 												<button
 													class="btn btn-xs btn-ghost"
-													disabled={busy === d.id}
+													disabled={busy[d.id]}
 													onclick={() => setRevoked(d.id, false)}
 												>
 													{m.displaysRestore()}
@@ -380,7 +381,7 @@
 												{#if canDelete(d)}
 													<button
 														class="btn btn-xs btn-ghost text-error"
-														disabled={busy === d.id}
+														disabled={busy[d.id]}
 														onclick={() => deleteDevice(d.id)}
 													>
 														{m.displaysDelete()}
@@ -391,7 +392,7 @@
 												<br />
 												<button
 													class="btn btn-xs btn-ghost text-error"
-													disabled={busy === d.id}
+													disabled={busy[d.id]}
 													onclick={() => setRevoked(d.id, true)}
 												>
 													{m.displaysRevoke()}

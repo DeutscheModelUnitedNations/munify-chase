@@ -35,11 +35,13 @@ const STATISTICS_VIEWS = [
 ];
 
 if (!building) {
-	setInterval(() => {
+	const refresh = () =>
 		refreshMaterializedViewsWithLock('refresh_statistics', STATISTICS_VIEWS).catch((err) =>
 			logger.error('Refreshing the statistics materialized views failed', err)
 		);
-	}, STATISTICS_REFRESH_INTERVAL_MS);
+	// once on start too, a restart would otherwise leave the views empty for five minutes
+	void refresh();
+	setInterval(refresh, STATISTICS_REFRESH_INTERVAL_MS);
 }
 
 // ─── Result interfaces ─────────────────────────────────────────────────────

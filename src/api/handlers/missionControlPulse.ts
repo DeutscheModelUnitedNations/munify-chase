@@ -39,11 +39,13 @@ const MISSION_CONTROL_VIEWS = [
 ];
 
 if (!building) {
-	setInterval(() => {
+	const refresh = () =>
 		refreshMaterializedViewsWithLock('refresh_mission_control_pulse', MISSION_CONTROL_VIEWS).catch(
 			(err) => logger.error('Refreshing the mission control materialized views failed', err)
 		);
-	}, MISSION_CONTROL_REFRESH_INTERVAL_MS);
+	// once on start too, a restart would otherwise leave the views stale for a whole interval
+	void refresh();
+	setInterval(refresh, MISSION_CONTROL_REFRESH_INTERVAL_MS);
 }
 
 // ─── Result interfaces ─────────────────────────────────────────────────────

@@ -161,19 +161,6 @@ function currentSpeakerFor(committee: InsightCommittee) {
 	return null;
 }
 
-// The open (running) speakers/comment list with at least one speaker queued —
-// "something is going on" here, worth spotlighting the whole queue rather
-// than just the current speaker.
-function openSpeakersListFor(committee: InsightCommittee) {
-	for (const list of committee.activeAgendaItem?.speakersList ?? []) {
-		if (list.isClosed || !list.startTimestamp) continue;
-		const speakers = list.speakers.toSorted(compareSpeakers);
-		if (speakers.length === 0) continue;
-		return { committee, speakers };
-	}
-	return null;
-}
-
 export type InsightTile =
 	| { kind: 'votingSessions'; key: string; committees: InsightCommittee[] }
 	| {
@@ -192,12 +179,6 @@ export type InsightTile =
 			entries: InsightPulse['committeeActivityLeaderboard'];
 	  }
 	| { kind: 'speakingByRegion'; key: string; entries: InsightPulse['speakingByRegion'] }
-	| {
-			kind: 'speakersListSpotlight';
-			key: string;
-			committee: InsightCommittee;
-			speakers: InsightSpeaker[];
-	  }
 	| { kind: 'conferenceOverview'; key: string; overview: InsightPulse['conferenceOverview'] }
 	| { kind: 'resolutionFunnel'; key: string; entries: InsightPulse['resolutionFunnel'] }
 	| {
@@ -232,18 +213,6 @@ function committeeTiles(committees: InsightCommittee[]): InsightTile[] {
 	const speakers = committees.map(currentSpeakerFor).filter((s) => s != null);
 	if (speakers.length > 0) {
 		tiles.push({ kind: 'speakingPulse', key: 'speaking', speakers });
-	}
-
-	// One spotlight tile per committee with an open, non-empty speakers list —
-	// the shuffle/rotation already handles "randomly occasionally show" for us.
-	for (const open of committees.map(openSpeakersListFor)) {
-		if (!open) continue;
-		tiles.push({
-			kind: 'speakersListSpotlight',
-			key: `speakersList-${open.committee.id}`,
-			committee: open.committee,
-			speakers: open.speakers
-		});
 	}
 
 	const { present, total } = committeeAttendance(committees);
@@ -371,7 +340,6 @@ const LIST_KINDS = [
 	'votingSessions',
 	'speakingPulse',
 	'adoptions',
-	'speakersListSpotlight',
 	'committeeActivity',
 	'papersPerCommittee'
 ] as const;

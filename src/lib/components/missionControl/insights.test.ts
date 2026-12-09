@@ -110,14 +110,8 @@ describe('buildInsightTiles', () => {
 			}
 		});
 		const tiles = buildInsightTiles([live, committee({ id: 'idle' })], null);
-		expect(kinds(tiles)).toEqual([
-			'votingSessions',
-			'speakingPulse',
-			'speakersListSpotlight',
-			'attendance'
-		]);
-		expect(tiles[3]).toMatchObject({ present: 1, total: 1, committeeCount: 2 });
-		expect(tiles[2]).toMatchObject({ key: 'speakersList-live' });
+		expect(kinds(tiles)).toEqual(['votingSessions', 'speakingPulse', 'attendance']);
+		expect(tiles[2]).toMatchObject({ present: 1, total: 1, committeeCount: 2 });
 	});
 
 	it('always shows the overview, and an empty pulse nothing else', () => {

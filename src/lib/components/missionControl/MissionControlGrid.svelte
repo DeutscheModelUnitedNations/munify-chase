@@ -20,7 +20,7 @@
 	import MissionControlListTile from './MissionControlListTile.svelte';
 	import MissionControlChartTile from './MissionControlChartTile.svelte';
 	import MissionControlStatTile from './MissionControlStatTile.svelte';
-	import { shuffled } from './missionControlFormat';
+	import { initTileSelection, isTileShown } from './tileSelection.svelte';
 	import { getCommitteeStatusIcon, getCommitteeStatusText } from '#lib/utils/committeeStatus';
 	import { getServerTime } from '#lib/state/serverTime.svelte';
 	import {
@@ -59,31 +59,19 @@
 		return remainingMs <= WARNING_THRESHOLD_MS;
 	}
 
-	// ─── Rotating insight tiles ─────────────────────────────────────────────
-	// Every tile buildInsightTiles produces already only exists because it has
-	// real data to show (see its per-tile guards) — so all of them stay on
-	// screen all the time now, nothing is hidden. The rotation just reshuffles
-	// their order every 45s for visual variety on a hallway display that's
-	// glanced at rather than read start-to-end; Masonry FLIP-animates tiles
-	// into their new spot rather than swapping visibility. Seeded by `tick`
-	// (not Math.random()) so the order only changes on rotation, not on every
-	// unrelated data refresh.
-	const pool = $derived(buildInsightTiles(conference.committees, pulse));
-	const ROTATE_MS = 45_000;
-	let tick = $state(0);
-
-	onMount(() => {
-		const id = setInterval(() => (tick += 1), ROTATE_MS);
-		return () => clearInterval(id);
-	});
-
-	const tiles = $derived.by(() => (pool.length === 0 ? [] : shuffled(pool, tick)));
+	// ─── Insight tiles ──────────────────────────────────────────────────────
+	// A tile exists only while it has data (see buildInsightTiles) and the room
+	// chose to show it. The order is fixed, so a glance from across the room
+	// finds each tile where it was last time.
+	onMount(initTileSelection);
+	const tiles = $derived(
+		buildInsightTiles(conference.committees, pulse).filter((tile) => isTileShown(tile.kind))
+	);
 
 	// ─── Masonry entries ────────────────────────────────────────────────────
 	// Committees and insight tiles are two different shapes, so they're merged
 	// into one discriminated-union list with a stable `id` per entry — Masonry
-	// keys and FLIP-animates items by `id`, tracking each committee/tile across
-	// rotations and data refreshes independently of its position in the array.
+	// keys and FLIP-animates items by `id` across data refreshes.
 	type MasonryEntry =
 		| { id: string; kind: 'committee'; committee: InsightCommittee; dueSoon: boolean }
 		| { id: string; kind: 'tile'; tile: InsightTile };
@@ -106,7 +94,7 @@
 </script>
 
 <!--
-	Everything — every committee, then the rotating conference-wide insight
+	Everything — every committee, then the conference-wide insight
 	tiles — flows into a single Masonry list (see masonryEntries above) so
 	varying tile heights pack without the empty gaps a CSS grid's shared
 	per-row track height would leave. Committees always come first (that's
@@ -165,7 +153,7 @@
 	{#if isListTile(tile)}
 		<MissionControlListTile {tile} />
 	{:else if isChartTile(tile)}
-		<MissionControlChartTile {tile} {tick} />
+		<MissionControlChartTile {tile} />
 	{:else if isStatTile(tile)}
 		<MissionControlStatTile {tile} />
 	{/if}

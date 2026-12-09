@@ -14,10 +14,9 @@
 		representationTypeLabel
 	} from './missionControlFormat';
 
-	/** `tick` reseeds the chart type on every rotation */
-	let { tile, tick }: { tile: ChartTile; tick: number } = $props();
+	let { tile }: { tile: ChartTile } = $props();
 
-	const kind = $derived(chartTypeFor({ kind: tile.kind, key: tile.key, tick }));
+	const kind = $derived(chartTypeFor(tile.kind));
 	const countSlices = (
 		entries: { status: string; count: number }[],
 		label: (s: string) => string

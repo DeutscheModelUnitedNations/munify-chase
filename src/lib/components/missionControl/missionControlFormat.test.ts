@@ -5,8 +5,7 @@ import {
 	fmtDuration,
 	paperStatusLabel,
 	percentOf,
-	representationTypeLabel,
-	shuffled
+	representationTypeLabel
 } from './missionControlFormat';
 
 describe('fmtDuration', () => {
@@ -35,26 +34,9 @@ describe('labels', () => {
 	});
 });
 
-describe('shuffled', () => {
-	it('keeps every item and depends only on the seed', () => {
-		const items = [1, 2, 3, 4, 5, 6];
-		const a = shuffled(items, 3);
-		expect(a.toSorted()).toEqual(items);
-		expect(shuffled(items, 3)).toEqual(a);
-		expect(items).toEqual([1, 2, 3, 4, 5, 6]);
-	});
-
-	it('handles a negative seed', () => {
-		expect(shuffled([1, 2], -5)).toHaveLength(2);
-	});
-});
-
 describe('chartTypeFor', () => {
-	it('picks from the pool of the tile kind and rotates with the tick', () => {
-		const first = chartTypeFor({ kind: 'resolutionFunnel', key: 'k', tick: 0 });
-		const pool = ['bar', 'doughnut', 'polarArea'];
-		expect(pool).toContain(first);
-		expect(chartTypeFor({ kind: 'resolutionFunnel', key: 'k', tick: 1 })).not.toBe(first);
-		expect(chartTypeFor({ kind: 'other', key: 'k', tick: 7 })).toBe('doughnut');
+	it('keeps one chart type per tile kind', () => {
+		expect(chartTypeFor('resolutionFunnel')).toBe('bar');
+		expect(chartTypeFor('other')).toBe('doughnut');
 	});
 });

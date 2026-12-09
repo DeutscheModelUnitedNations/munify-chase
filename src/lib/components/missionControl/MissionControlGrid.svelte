@@ -71,7 +71,10 @@
 	// ─── Masonry entries ────────────────────────────────────────────────────
 	// Committees and insight tiles are two different shapes, so they're merged
 	// into one discriminated-union list with a stable `id` per entry — Masonry
-	// keys and FLIP-animates items by `id` across data refreshes.
+	// keys and FLIP-animates items by `id` across data refreshes. It balances
+	// the columns again whenever a tile comes, goes or changes height, so
+	// choosing other tiles leaves no gaps; with the order fixed, the same tiles
+	// always land in the same place.
 	type MasonryEntry =
 		| { id: string; kind: 'committee'; committee: InsightCommittee; dueSoon: boolean }
 		| { id: string; kind: 'tile'; tile: InsightTile };
@@ -164,7 +167,7 @@
 	gap={16}
 	min_col_width={320}
 	max_col_width={420}
-	order="balanced-stable"
+	order="balanced"
 	class="p-4"
 	column_props={{ style: 'grid-template-columns: minmax(0, 1fr);' }}
 >

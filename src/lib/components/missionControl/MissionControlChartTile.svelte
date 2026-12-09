@@ -33,6 +33,7 @@
 	<MissionControlTile title={m.missionControlSpeakingByRegion()}>
 		<MissionControlChart
 			{kind}
+			formatValue={fmtDuration}
 			slices={tile.entries.slice(0, 5).map((entry) => ({
 				key: entry.group,
 				label: translateRegionalGroupEnum(entry.group as RegionalgroupEnum) || m.unknown(),
@@ -49,6 +50,7 @@
 	<MissionControlTile title={m.missionControlSpeakingByType()}>
 		<MissionControlChart
 			{kind}
+			formatValue={fmtDuration}
 			slices={tile.entries.map((entry) => ({
 				key: entry.representationType,
 				label: representationTypeLabel(entry.representationType),

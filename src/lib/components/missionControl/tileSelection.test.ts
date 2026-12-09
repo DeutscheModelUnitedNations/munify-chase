@@ -42,8 +42,8 @@ describe('tile selection', () => {
 		});
 
 		expect(
-			selection.parseChartTypes('{"speakingByRegion":"bar","amendmentActivity":"bar"}')
-		).toEqual({ amendmentActivity: 'bar' });
+			selection.parseChartTypes('{"resolutionFunnel":"pie","speakingByRegion":"bar"}')
+		).toEqual({ speakingByRegion: 'bar' });
 		expect(selection.parseChartTypes('{oops')).toEqual({});
 		expect(selection.parseChartTypes('null')).toEqual({});
 	});

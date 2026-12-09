@@ -58,8 +58,8 @@ const DEFAULT_TILES: readonly TileKind[] = [
 /** Chart types that suit each chart tile's data, the first is the default */
 export const CHART_TYPE_OPTIONS: Partial<Record<TileKind, readonly MissionControlChartKind[]>> = {
 	resolutionFunnel: ['bar', 'doughnut', 'polarArea'],
-	speakingByRegion: ['doughnut', 'pie', 'polarArea'],
-	speakingByRepresentationType: ['pie', 'doughnut', 'polarArea'],
+	speakingByRegion: ['doughnut', 'pie', 'polarArea', 'bar'],
+	speakingByRepresentationType: ['pie', 'doughnut', 'polarArea', 'bar'],
 	amendmentActivity: ['polarArea', 'bar', 'doughnut']
 };
 

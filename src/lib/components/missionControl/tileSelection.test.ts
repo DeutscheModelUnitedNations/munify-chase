@@ -52,6 +52,6 @@ describe('tile selection', () => {
 		const { TILE_GROUPS } = await import('./tileSelection.svelte');
 		const kinds = TILE_GROUPS.flatMap((group) => group.tiles.map((tile) => tile.kind));
 		expect(new Set(kinds).size).toBe(kinds.length);
-		expect(kinds).toHaveLength(17);
+		expect(kinds).toHaveLength(18);
 	});
 });

@@ -43,6 +43,7 @@ Ao lado dos comités, há mosaicos que mostram o que se passa na conferência. U
 - **Recentemente adotada**: as últimas resoluções adotadas.
 - **Atividade das comissões**: tempo de fala por comité.
 - **Tempo de fala por região** e **Tempo de fala por tipo**.
+- **Discursos e pontos de informação**: tempo de fala na lista de oradores face aos pontos de informação.
 - **Estado das resoluções** e **Atividade de emendas**.
 - **Papéis a aguardar votação** e **Papéis por comissão**.
 - **Conferência em resumo**: **Delegados**, **Comissões**, **Discursos (total)** e **Resoluções (total)**.

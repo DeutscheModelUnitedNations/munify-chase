@@ -43,6 +43,7 @@ Next to the committees, tiles show what's happening across the conference. A til
 - **Recently adopted**: the latest adopted resolutions.
 - **Committee activity**: speaking time per committee.
 - **Speaking time by region** and **Speaking time by type**.
+- **Speeches and points of information**: speaking time on the speakers list against points of information.
 - **Resolution status** and **Amendment activity**.
 - **Papers awaiting vote** and **Papers per committee**.
 - **Conference at a glance**: **Delegates**, **Committees**, **Speeches (all-time)** and **Resolutions (all-time)**.

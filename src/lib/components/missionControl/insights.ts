@@ -111,6 +111,7 @@ export interface InsightPulse {
 		committeeName: string;
 		paperCount: number;
 	}>;
+	speakingByListType: Array<{ listType: string; totalSeconds: number; speechCount: number }>;
 }
 
 // Statuses that carry a meaningful countdown worth surfacing on the caucus
@@ -190,7 +191,8 @@ export type InsightTile =
 	| { kind: 'amendmentActivity'; key: string; entries: InsightPulse['amendmentActivity'] }
 	| { kind: 'voteOutcomesToday'; key: string; entries: InsightPulse['voteOutcomesToday'] }
 	| { kind: 'papersAwaitingVote'; key: string; count: number }
-	| { kind: 'papersPerCommittee'; key: string; entries: InsightPulse['papersPerCommittee'] };
+	| { kind: 'papersPerCommittee'; key: string; entries: InsightPulse['papersPerCommittee'] }
+	| { kind: 'speakingByListType'; key: string; entries: InsightPulse['speakingByListType'] };
 
 function committeeAttendance(committees: InsightCommittee[]) {
 	let present = 0;
@@ -313,6 +315,11 @@ function pulseTiles(pulse: InsightPulse): InsightTile[] {
 			key: 'speakingByRepresentationType',
 			entries: pulse.speakingByRepresentationType
 		}),
+		...listTile({
+			kind: 'speakingByListType',
+			key: 'speakingByListType',
+			entries: pulse.speakingByListType
+		}),
 		...tileOf(longestSpeechToday, (longest) => ({
 			kind: 'longestSpeechToday',
 			key: 'longestSpeechToday',
@@ -347,6 +354,7 @@ const CHART_KINDS = [
 	'speakingByRegion',
 	'resolutionFunnel',
 	'speakingByRepresentationType',
+	'speakingByListType',
 	'amendmentActivity',
 	'voteOutcomesToday'
 ] as const;

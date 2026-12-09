@@ -43,6 +43,7 @@ Neben den Gremien zeigen Kacheln, was auf der Konferenz los ist. Eine Kachel ers
 - **Kürzlich verabschiedet**: die zuletzt verabschiedeten Resolutionen.
 - **Gremienaktivität**: Redezeit pro Gremium.
 - **Redezeit nach Region** und **Redezeit nach Typ**.
+- **Reden und FuK**: Redezeit auf der Redeliste gegenüber Fragen und Kurzbemerkungen (FuK).
 - **Resolutionsstatus** und **Änderungsanträge**.
 - **Abstimmungsbereite Papiere** und **Papiere pro Gremium**.
 - **Konferenz im Überblick**: **Delegierte**, **Gremien**, **Reden (gesamt)** und **Resolutionen (gesamt)**.

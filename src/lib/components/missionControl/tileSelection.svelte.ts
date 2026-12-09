@@ -39,6 +39,7 @@ export const TILE_GROUPS: {
 			{ kind: 'committeeActivity', label: m.missionControlCommitteeActivity },
 			{ kind: 'speakingByRegion', label: m.missionControlSpeakingByRegion },
 			{ kind: 'speakingByRepresentationType', label: m.missionControlSpeakingByType },
+			{ kind: 'speakingByListType', label: m.missionControlSpeakingByListType },
 			{ kind: 'conferenceOverview', label: m.missionControlConferenceOverview }
 		]
 	}
@@ -60,6 +61,7 @@ export const CHART_TYPE_OPTIONS: Partial<Record<TileKind, readonly MissionContro
 	resolutionFunnel: ['bar', 'doughnut', 'polarArea'],
 	speakingByRegion: ['doughnut', 'pie', 'polarArea', 'bar'],
 	speakingByRepresentationType: ['pie', 'doughnut', 'polarArea', 'bar'],
+	speakingByListType: ['doughnut', 'pie', 'bar'],
 	amendmentActivity: ['polarArea', 'bar', 'doughnut']
 };
 

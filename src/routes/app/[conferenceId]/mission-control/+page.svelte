@@ -191,6 +191,11 @@
 				committeeAbbreviation: true,
 				committeeName: true,
 				paperCount: true
+			},
+			speakingByListType: {
+				listType: true,
+				totalSeconds: true,
+				speechCount: true
 			}
 		})) as unknown as InsightPulse | null;
 	}

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	amendmentStatusLabel,
-	chartTypeFor,
 	fmtDuration,
 	paperStatusLabel,
 	percentOf,
@@ -31,12 +30,5 @@ describe('labels', () => {
 		expect(representationTypeLabel('toString')).toBe('toString');
 		expect(amendmentStatusLabel('WITHDRAWN')).not.toBe('WITHDRAWN');
 		expect(amendmentStatusLabel('ODD')).toBe('ODD');
-	});
-});
-
-describe('chartTypeFor', () => {
-	it('keeps one chart type per tile kind', () => {
-		expect(chartTypeFor('resolutionFunnel')).toBe('bar');
-		expect(chartTypeFor('other')).toBe('doughnut');
 	});
 });

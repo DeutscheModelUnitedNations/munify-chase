@@ -1,7 +1,15 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages';
 	import Modal from '../Modal.svelte';
-	import { TILE_GROUPS, isTileShown, setTileShown } from './tileSelection.svelte';
+	import {
+		CHART_TYPE_LABELS,
+		CHART_TYPE_OPTIONS,
+		TILE_GROUPS,
+		chartTypeOf,
+		isTileShown,
+		setChartType,
+		setTileShown
+	} from './tileSelection.svelte';
 
 	let open = $state(false);
 </script>
@@ -33,6 +41,19 @@
 						/>
 						{tile.label()}
 					</label>
+					{@const options = CHART_TYPE_OPTIONS[tile.kind]}
+					{#if options}
+						<select
+							class="select select-xs mb-1 ml-6 w-auto"
+							aria-label={m.missionControlChartTypeOf({ tile: tile.label() })}
+							value={chartTypeOf(tile.kind)}
+							onchange={(e) => setChartType(tile.kind, options[e.currentTarget.selectedIndex])}
+						>
+							{#each options as option (option)}
+								<option value={option}>{CHART_TYPE_LABELS[option]()}</option>
+							{/each}
+						</select>
+					{/if}
 				{/each}
 			</fieldset>
 		{/each}

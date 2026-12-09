@@ -1,5 +1,4 @@
 import { m } from '#lib/paraglide/messages';
-import type { MissionControlChartKind } from './chartConfig';
 
 export function fmtDuration(totalSeconds: number): string {
 	const h = Math.floor(totalSeconds / 3600);
@@ -44,16 +43,3 @@ export const paperStatusLabel = (status: string) => labelFrom(PAPER_STATUS_LABEL
 export const representationTypeLabel = (type: string) =>
 	labelFrom(REPRESENTATION_TYPE_LABELS, type);
 export const amendmentStatusLabel = (status: string) => labelFrom(AMENDMENT_STATUS_LABELS, status);
-
-// Each chart-shaped tile keeps one diagram type suited to its data (an
-// ordered funnel reads better as a bar than a pie, for instance).
-const CHART_TYPES: Record<string, MissionControlChartKind> = {
-	resolutionFunnel: 'bar',
-	speakingByRegion: 'doughnut',
-	speakingByRepresentationType: 'pie',
-	amendmentActivity: 'polarArea'
-};
-
-export function chartTypeFor(kind: string): MissionControlChartKind {
-	return CHART_TYPES[kind] ?? 'doughnut';
-}

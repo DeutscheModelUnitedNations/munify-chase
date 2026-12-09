@@ -30,6 +30,24 @@ describe('tile selection', () => {
 		expect(selection.parseTileSelection('[]')).toEqual([]);
 	});
 
+	it('keeps a chosen chart type only where the tile offers it', async () => {
+		const selection = await import('./tileSelection.svelte');
+		selection.initTileSelection();
+		expect(selection.chartTypeOf('resolutionFunnel')).toBe('bar');
+
+		selection.setChartType('resolutionFunnel', 'doughnut');
+		expect(selection.chartTypeOf('resolutionFunnel')).toBe('doughnut');
+		expect(selection.parseChartTypes(store.get('chase:mission-control:charts') ?? null)).toEqual({
+			resolutionFunnel: 'doughnut'
+		});
+
+		expect(
+			selection.parseChartTypes('{"speakingByRegion":"bar","amendmentActivity":"bar"}')
+		).toEqual({ amendmentActivity: 'bar' });
+		expect(selection.parseChartTypes('{oops')).toEqual({});
+		expect(selection.parseChartTypes('null')).toEqual({});
+	});
+
 	it('lists every tile once in the dialog', async () => {
 		const { TILE_GROUPS } = await import('./tileSelection.svelte');
 		const kinds = TILE_GROUPS.flatMap((group) => group.tiles.map((tile) => tile.kind));

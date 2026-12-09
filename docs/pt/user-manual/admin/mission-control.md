@@ -51,6 +51,6 @@ Os dados dos comités atualizam-se em tempo real e as estatísticas são atualiz
 
 ## Escolher mosaicos
 
-Por predefinição, o Controlo de Missão mostra os mosaicos em **Neste momento** e ainda **Até agora hoje**, **Recentemente adotada**, **Votação mais renhida de hoje** e **Discurso mais longo de hoje**. Clique no botão de controlos deslizantes ao lado do relógio e marque os mosaicos que este ecrã deve mostrar. A escolha fica guardada no navegador, por isso configure-a uma vez no computador ligado ao projetor.
+Por predefinição, o Controlo de Missão mostra os mosaicos em **Neste momento** e ainda **Até agora hoje**, **Recentemente adotada**, **Votação mais renhida de hoje** e **Discurso mais longo de hoje**. Clique no botão de controlos deslizantes ao lado do relógio e marque os mosaicos que este ecrã deve mostrar. Gráficos como **Tempo de fala por região** oferecem um tipo de gráfico por baixo da caixa. A escolha fica guardada no navegador, por isso configure-a uma vez no computador ligado ao projetor.
 
 Quando um comité adota uma resolução, o Controlo de Missão celebra com confetes e uma faixa durante 45 segundos.

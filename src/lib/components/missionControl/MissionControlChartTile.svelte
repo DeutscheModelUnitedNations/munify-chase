@@ -5,9 +5,9 @@
 	import MissionControlTile from './MissionControlTile.svelte';
 	import MissionControlChart from './MissionControlChart.svelte';
 	import type { ChartTile } from './insights';
+	import { chartTypeOf } from './tileSelection.svelte';
 	import {
 		amendmentStatusLabel,
-		chartTypeFor,
 		fmtDuration,
 		paperStatusLabel,
 		percentOf,
@@ -16,7 +16,7 @@
 
 	let { tile }: { tile: ChartTile } = $props();
 
-	const kind = $derived(chartTypeFor(tile.kind));
+	const kind = $derived(chartTypeOf(tile.kind));
 	const countSlices = (
 		entries: { status: string; count: number }[],
 		label: (s: string) => string

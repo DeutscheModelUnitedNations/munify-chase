@@ -51,6 +51,6 @@ Committee data updates live and the statistics refresh every minute. Tiles keep 
 
 ## Choosing tiles
 
-By default Mission Control shows the tiles under **Right now** plus **Today so far**, **Recently adopted**, **Closest vote today** and **Longest speech today**. Click the sliders button next to the clock and tick the tiles this screen should show. The choice is saved in the browser, so set it up once on the computer that drives the projector.
+By default Mission Control shows the tiles under **Right now** plus **Today so far**, **Recently adopted**, **Closest vote today** and **Longest speech today**. Click the sliders button next to the clock and tick the tiles this screen should show. Charts such as **Speaking time by region** offer a chart type below their checkbox. The choice is saved in the browser, so set it up once on the computer that drives the projector.
 
 When a committee adopts a resolution, Mission Control celebrates with confetti and a banner for 45 seconds.

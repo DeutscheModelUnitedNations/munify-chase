@@ -10,10 +10,12 @@ import {
 } from '#api/rumble';
 import {
 	isAdminInConference,
+	isLinkedDelegator,
 	isParticipantInConference,
 	linkedDelegator,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
+import { representationTypeForDelegator } from '#api/services/link/delegatorRepresentationType';
 import {
 	assertFindFirstExists,
 	assertFirstEntryExists,
@@ -23,7 +25,8 @@ import { eq } from 'drizzle-orm';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { findUpdatableConference, type Transaction } from './helpers/scopedLookups';
 import { observerSeatPlan } from './helpers/observerConversion';
-import { assertNotManagedByDelegator } from '#api/services/link/managedRows';
+import { observerConversionChanged } from '#api/services/link/linkSync';
+import { committeeMemberId } from '#api/services/link/mirror';
 import { GraphQLError } from 'graphql';
 import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
 
@@ -54,10 +57,20 @@ abilityBuilder.representation.allow(['update', 'delete']).when((ctx) => {
 	return { where: { ...isAdminInConference(ctx), ...NOT_MANAGED_BY_DELEGATOR } };
 });
 
-const ref = object({ table: 'representation' });
-
 const representationTypeEnum = enum_({
 	tsName: 'representationType'
+});
+
+const ref = object({
+	table: 'representation',
+	adjust: (t) => ({
+		type: t.field({
+			type: representationTypeEnum,
+			nullable: false,
+			resolve: (rep, _args, ctx) =>
+				isLinkedDelegator(ctx) ? representationTypeForDelegator(rep.type) : rep.type
+		})
+	})
 });
 
 const pubsub = rumblePubsub({ table: 'representation' });
@@ -156,7 +169,9 @@ schemaBuilder.mutationFields((t) => ({
 	/**
 	 * Turns a non-state actor into an observer state: the representation becomes the country, each
 	 * of its people gets a seat in the committee picked for them, and the NSA's conference seat goes,
-	 * with its speeches, requests and presence.
+	 * with its speeches, requests and presence. An NSA synced from DELEGATOR, which knows observer
+	 * states only as NSAs, is converted the same way and the conversion is kept
+	 * (`observerConversion`), so every later sync applies it again (`applyObserverConversions`).
 	 */
 	convertNsaToObserver: t.field({
 		type: 'Boolean',
@@ -174,7 +189,7 @@ schemaBuilder.mutationFields((t) => ({
 				})
 				.then(assertFindFirstExists);
 			await findUpdatableConference(ctx, rep.conferenceId);
-			assertNotManagedByDelegator({ managed: rep.managedByDelegator });
+			const managed = rep.managedByDelegator;
 
 			const alpha2Code = args.alpha2Code.toLowerCase();
 			const alpha3Code = args.alpha3Code.toLowerCase();
@@ -196,6 +211,20 @@ schemaBuilder.mutationFields((t) => ({
 			}
 
 			await db.transaction(async (tx) => {
+				if (managed) {
+					await tx
+						.insert(schema.observerConversion)
+						.values({ id: rep.id, conferenceId: rep.conferenceId, alpha2Code, alpha3Code });
+					if (plan.length > 0) {
+						await tx.insert(schema.observerSeat).values(
+							plan.map(({ conferenceUserId, committeeId }) => ({
+								id: conferenceUserId,
+								conversionId: rep.id,
+								committeeId
+							}))
+						);
+					}
+				}
 				await tx
 					.update(schema.representation)
 					.set({
@@ -207,23 +236,27 @@ schemaBuilder.mutationFields((t) => ({
 						icon: null
 					})
 					.where(eq(schema.representation.id, rep.id));
-				// Nobody with the NSA: the observer state is seated later, in the delegations tab
-				const seats =
-					committeeIds.length === 0
-						? []
-						: await tx
-								.insert(schema.committeeMember)
-								.values(
-									committeeIds.map((committeeId) => ({ committeeId, representationId: rep.id }))
-								)
-								.returning();
-				const seatIn = new Map(seats.map((seat) => [seat.committeeId, seat.id]));
+				// Nobody with the NSA: the observer state is seated later, in the delegations tab. The
+				// seats get the ids the sync gives them, so it finds them in place.
+				if (committeeIds.length > 0) {
+					await tx
+						.insert(schema.committeeMember)
+						.values(
+							committeeIds.map((committeeId) => ({
+								id: committeeMemberId({ roleId: rep.id, committeeId }),
+								committeeId,
+								representationId: rep.id,
+								managedByDelegator: managed
+							}))
+						)
+						.onConflictDoNothing();
+				}
 				// Move the people first: deleting the conference seat would delete them with it
 				for (const { conferenceUserId, committeeId } of plan) {
 					await tx
 						.update(schema.conferenceUser)
 						.set({
-							committeeMemberId: seatIn.get(committeeId),
+							committeeMemberId: committeeMemberId({ roleId: rep.id, committeeId }),
 							conferenceMemberId: null,
 							conferenceUserType: 'DELEGATE'
 						})
@@ -238,6 +271,7 @@ schemaBuilder.mutationFields((t) => ({
 			committeeMemberPubsub.created();
 			conferenceMemberPubsub.removed();
 			for (const { conferenceUserId } of plan) conferenceUserPubsub.updated(conferenceUserId);
+			if (managed) observerConversionChanged(rep.conferenceId);
 			return true;
 		}
 	}),

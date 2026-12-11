@@ -1,0 +1,428 @@
+{
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"entityType": "tables",
+				"isRlsEnabled": false,
+				"name": "observer_conversion",
+				"schema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"entityType": "tables",
+				"isRlsEnabled": false,
+				"name": "observer_seat",
+				"schema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "created_at",
+				"notNull": true,
+				"schema": "public",
+				"table": "observer_conversion",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "updated_at",
+				"notNull": false,
+				"schema": "public",
+				"table": "observer_conversion",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "id",
+				"notNull": true,
+				"schema": "public",
+				"table": "observer_conversion",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "conference_id",
+				"notNull": true,
+				"schema": "public",
+				"table": "observer_conversion",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "alpha2_code",
+				"notNull": true,
+				"schema": "public",
+				"table": "observer_conversion",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "alpha3_code",
+				"notNull": true,
+				"schema": "public",
+				"table": "observer_conversion",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "created_at",
+				"notNull": true,
+				"schema": "public",
+				"table": "observer_seat",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "updated_at",
+				"notNull": false,
+				"schema": "public",
+				"table": "observer_seat",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "id",
+				"notNull": true,
+				"schema": "public",
+				"table": "observer_seat",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "conversion_id",
+				"notNull": true,
+				"schema": "public",
+				"table": "observer_seat",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "committee_id",
+				"notNull": false,
+				"schema": "public",
+				"table": "observer_seat",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "observer_conversion_id_representation_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "CASCADE",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "observer_conversion",
+				"tableTo": "representation"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["conference_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "observer_conversion_conference_id_conference_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "CASCADE",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "observer_conversion",
+				"tableTo": "conference"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "observer_seat_id_conference_user_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "CASCADE",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "observer_seat",
+				"tableTo": "conference_user"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["conversion_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "observer_seat_conversion_id_observer_conversion_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "CASCADE",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "observer_seat",
+				"tableTo": "observer_conversion"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["committee_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "observer_seat_committee_id_committee_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "SET NULL",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "observer_seat",
+				"tableTo": "committee"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["id"],
+				"entityType": "pks",
+				"name": "observer_conversion_pkey",
+				"nameExplicit": false,
+				"schema": "public",
+				"table": "observer_conversion"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["id"],
+				"entityType": "pks",
+				"name": "observer_seat_pkey",
+				"nameExplicit": false,
+				"schema": "public",
+				"table": "observer_seat"
+			}
+		}
+	],
+	"dialect": "postgres",
+	"footprints": [
+		{
+			"reads": ["n|sch|public"],
+			"statementTarget": ["table", "public", "observer_conversion"],
+			"statementType": "create_table",
+			"writes": [
+				"s|tbl|public.observer_conversion",
+				"n|tbl|public.observer_conversion",
+				"e|tbl|public.observer_conversion",
+				"n|rel|public.observer_conversion",
+				"n|type|public.observer_conversion",
+				"n|rel|public.observer_conversion_pkey"
+			]
+		},
+		{
+			"reads": ["n|sch|public"],
+			"statementTarget": ["table", "public", "observer_seat"],
+			"statementType": "create_table",
+			"writes": [
+				"s|tbl|public.observer_seat",
+				"n|tbl|public.observer_seat",
+				"e|tbl|public.observer_seat",
+				"n|rel|public.observer_seat",
+				"n|type|public.observer_seat",
+				"n|rel|public.observer_seat_pkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.observer_conversion",
+				"n|sch|public",
+				"n|tbl|public.representation",
+				"n|sch|public",
+				"n|col|public.observer_conversion.id",
+				"n|col|public.representation.id",
+				"e|uniqueness|public.representation.id"
+			],
+			"statementTarget": ["table", "public", "observer_conversion"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.observer_conversion.observer_conversion_id_representation_id_fkey",
+				"n|fk|public.observer_conversion.observer_conversion_id_representation_id_fkey",
+				"e|fk|public.observer_conversion.observer_conversion_id_representation_id_fkey",
+				"n|con|public.observer_conversion.observer_conversion_id_representation_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.observer_conversion",
+				"n|sch|public",
+				"n|tbl|public.conference",
+				"n|sch|public",
+				"n|col|public.observer_conversion.conference_id",
+				"n|col|public.conference.id",
+				"e|uniqueness|public.conference.id"
+			],
+			"statementTarget": ["table", "public", "observer_conversion"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.observer_conversion.observer_conversion_conference_id_conference_id_fkey",
+				"n|fk|public.observer_conversion.observer_conversion_conference_id_conference_id_fkey",
+				"e|fk|public.observer_conversion.observer_conversion_conference_id_conference_id_fkey",
+				"n|con|public.observer_conversion.observer_conversion_conference_id_conference_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.observer_seat",
+				"n|sch|public",
+				"n|tbl|public.conference_user",
+				"n|sch|public",
+				"n|col|public.observer_seat.id",
+				"n|col|public.conference_user.id",
+				"e|uniqueness|public.conference_user.id"
+			],
+			"statementTarget": ["table", "public", "observer_seat"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.observer_seat.observer_seat_id_conference_user_id_fkey",
+				"n|fk|public.observer_seat.observer_seat_id_conference_user_id_fkey",
+				"e|fk|public.observer_seat.observer_seat_id_conference_user_id_fkey",
+				"n|con|public.observer_seat.observer_seat_id_conference_user_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.observer_seat",
+				"n|sch|public",
+				"n|tbl|public.observer_conversion",
+				"n|sch|public",
+				"n|col|public.observer_seat.conversion_id",
+				"n|col|public.observer_conversion.id",
+				"e|uniqueness|public.observer_conversion.id"
+			],
+			"statementTarget": ["table", "public", "observer_seat"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.observer_seat.observer_seat_conversion_id_observer_conversion_id_fkey",
+				"n|fk|public.observer_seat.observer_seat_conversion_id_observer_conversion_id_fkey",
+				"e|fk|public.observer_seat.observer_seat_conversion_id_observer_conversion_id_fkey",
+				"n|con|public.observer_seat.observer_seat_conversion_id_observer_conversion_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.observer_seat",
+				"n|sch|public",
+				"n|tbl|public.committee",
+				"n|sch|public",
+				"n|col|public.observer_seat.committee_id",
+				"n|col|public.committee.id",
+				"e|uniqueness|public.committee.id"
+			],
+			"statementTarget": ["table", "public", "observer_seat"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.observer_seat.observer_seat_committee_id_committee_id_fkey",
+				"n|fk|public.observer_seat.observer_seat_committee_id_committee_id_fkey",
+				"e|fk|public.observer_seat.observer_seat_committee_id_committee_id_fkey",
+				"n|con|public.observer_seat.observer_seat_committee_id_committee_id_fkey"
+			]
+		}
+	],
+	"id": "90619b34-6457-4ac5-bd79-904d8c40259e",
+	"prevIds": ["db6537bc-bb66-4a7d-9996-d34ececb088b"],
+	"type": "diff",
+	"version": "9"
+}

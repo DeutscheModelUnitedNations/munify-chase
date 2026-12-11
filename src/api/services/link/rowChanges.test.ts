@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displacedExtras, rowChanges } from './rowChanges';
+import { displacedExtras, rowChanges, seatKindChanges } from './rowChanges';
 
 const managed = { managedByDelegator: true };
 const none: { id: string; name: string }[] = [];
@@ -83,6 +83,44 @@ describe('displacedExtras', () => {
 					{ id: 'y', userEmail: 'b@example.org', managedByDelegator: false }
 				],
 				mirrored
+			})
+		).toEqual([]);
+	});
+});
+
+describe('seatKindChanges', () => {
+	const conferenceSeat = (id: string) => ({
+		id,
+		conferenceMemberId: 'nsa',
+		committeeMemberId: null
+	});
+	const committeeSeat = (id: string, seat = 'ga') => ({
+		id,
+		conferenceMemberId: null,
+		committeeMemberId: seat
+	});
+	const noSeat = (id: string) => ({ id, conferenceMemberId: null, committeeMemberId: null });
+
+	it('finds people moving from an NSA seat to a committee seat, and back', () => {
+		expect(
+			seatKindChanges({
+				current: [conferenceSeat('a'), committeeSeat('b')],
+				wanted: [committeeSeat('a'), conferenceSeat('b')]
+			})
+		).toEqual(['a', 'b']);
+	});
+
+	it('finds people losing their seat', () => {
+		expect(seatKindChanges({ current: [committeeSeat('a')], wanted: [noSeat('a')] })).toEqual([
+			'a'
+		]);
+	});
+
+	it('leaves delegates moving between committees, people without a seat, and people who go', () => {
+		expect(
+			seatKindChanges({
+				current: [committeeSeat('a', 'ga'), noSeat('b'), conferenceSeat('c')],
+				wanted: [committeeSeat('a', 'sc'), committeeSeat('b')]
 			})
 		).toEqual([]);
 	});

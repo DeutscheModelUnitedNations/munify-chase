@@ -1,8 +1,9 @@
 import { db, schema } from '#api/db/db';
 import { pubsub } from '#api/rumble';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { Mirror } from './mirror';
-import { displacedExtras, rowChanges } from './rowChanges';
+import { applyObserverConversions } from './observerConversions';
+import { displacedExtras, rowChanges, seatKindChanges } from './rowChanges';
 
 /**
  * Writes one DELEGATOR conference into CHASE (`docs/plans/delegator-link.md`): compares the mirror
@@ -19,7 +20,8 @@ const pubsubs = {
 	representation: pubsub({ table: 'representation' }),
 	committeeMember: pubsub({ table: 'committeeMember' }),
 	conferenceMember: pubsub({ table: 'conferenceMember' }),
-	conferenceUser: pubsub({ table: 'conferenceUser' })
+	conferenceUser: pubsub({ table: 'conferenceUser' }),
+	observerSeat: pubsub({ table: 'observerSeat' })
 };
 
 /** Rows written per statement, well below Postgres' limit of parameters. */
@@ -45,12 +47,23 @@ function excluded(column: { name: string }) {
 
 const MANAGED = { managedByDelegator: true } as const;
 
-export async function reconcileConference(mirror: Mirror) {
-	const conferenceId = mirror.conference.id;
+export async function reconcileConference(delegatorMirror: Mirror) {
+	const conferenceId = delegatorMirror.conference.id;
 	const ofConference = { conferenceId };
 	const ofCommittees = { committee: { conferenceId } };
 
-	const changes = await db.transaction(async (tx) => {
+	const { changes, skippedConversions, seats } = await db.transaction(async (tx) => {
+		// the NSAs CHASE turned into observer states, read with the rows they are applied to
+		const conversions = await tx.query.observerConversion.findMany({
+			where: ofConference,
+			columns: { id: true, alpha2Code: true, alpha3Code: true },
+			with: { seats: { columns: { id: true, committeeId: true } } }
+		});
+		const { mirror, people, skipped } = applyObserverConversions({
+			mirror: delegatorMirror,
+			conversions
+		});
+
 		const [
 			conference,
 			committees,
@@ -163,6 +176,17 @@ export async function reconcileConference(mirror: Mirror) {
 			...c.users.remove,
 			...displacedExtras({ current: users, mirrored: mirror.conferenceUsers })
 		];
+
+		// People who move between a conference seat and a committee seat (an NSA turned observer state,
+		// or back) are let go of their old seat before it goes: its removal would take them along,
+		// with their presence, speeches and requests. The writes below seat them anew.
+		const reseated = seatKindChanges({ current: users, wanted: mirror.conferenceUsers });
+		await inChunks(reseated, (chunk) =>
+			tx
+				.update(schema.conferenceUser)
+				.set({ conferenceMemberId: null, committeeMemberId: null })
+				.where(inArray(schema.conferenceUser.id, chunk))
+		);
 
 		// --- removals first, children before parents, so renames and moves do not collide
 		const remove = (table: RemovableTable, ids: readonly string[]) =>
@@ -277,7 +301,35 @@ export async function reconcileConference(mirror: Mirror) {
 				});
 		});
 
-		return { ...c, users: { ...c.users, remove: removedUsers } };
+		// the people of each observer state: a seat for every one of them (none picked for someone
+		// new), none for anybody who left it
+		const seats = { created: false, removed: false };
+		for (const [conversionId, ids] of people) {
+			const t = schema.observerSeat;
+			const removed = await tx
+				.delete(t)
+				.where(
+					ids.length > 0
+						? and(eq(t.conversionId, conversionId), notInArray(t.id, ids))
+						: eq(t.conversionId, conversionId)
+				)
+				.returning({ id: t.id });
+			if (removed.length > 0) seats.removed = true;
+			await inChunks(ids, async (chunk) => {
+				const created = await tx
+					.insert(t)
+					.values(chunk.map((id) => ({ id, conversionId, committeeId: null })))
+					.onConflictDoNothing()
+					.returning({ id: t.id });
+				if (created.length > 0) seats.created = true;
+			});
+		}
+
+		return {
+			changes: { ...c, users: { ...c.users, remove: removedUsers } },
+			skippedConversions: skipped,
+			seats
+		};
 	});
 
 	if (changes.conference.write.length) pubsubs.conference.updated(conferenceId);
@@ -287,11 +339,15 @@ export async function reconcileConference(mirror: Mirror) {
 	announce({ pubsub: pubsubs.committeeMember, changes: changes.committeeMembers });
 	announce({ pubsub: pubsubs.conferenceMember, changes: changes.conferenceMembers });
 	announce({ pubsub: pubsubs.conferenceUser, changes: changes.users });
+	if (seats.created) pubsubs.observerSeat.created();
+	if (seats.removed) pubsubs.observerSeat.removed();
 	return {
 		/** Something was written or removed; a sync that found everything as it was is false. */
 		changed: Object.values(changes).some(
 			(table) => table.write.length > 0 || table.remove.length > 0
-		)
+		),
+		/** Observer states that could not be applied: their NSA stays as DELEGATOR has it. */
+		skippedConversions
 	};
 }
 

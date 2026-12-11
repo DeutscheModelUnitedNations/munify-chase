@@ -30,4 +30,6 @@ Numa conferência vinda de um MUNify DELEGATOR ligado, é o DELEGATOR que imprim
 
 ## Converter em Estado observador {#convert-to-observer-state}
 
-Se um ANE for afinal um Estado observador, clique no ícone do olho na sua linha. Introduza o código do país, escolha um comité para cada pessoa do ANE e confirme. O ANE passa a ser o país, com um lugar em cada comité escolhido, e as suas pessoas passam a ser Delegados aí. Os seus discursos, pedidos e presenças são eliminados. Os ANE de um DELEGATOR ligado são alterados no DELEGATOR.
+Se um ANE for afinal um Estado observador, clique no ícone do olho na sua linha. Introduza o código do país, escolha um comité para cada pessoa do ANE e confirme. O ANE passa a ser o país, com um lugar em cada comité escolhido, e as suas pessoas passam a ser Delegados aí. Os seus discursos, pedidos e presenças são eliminados.
+
+O DELEGATOR só conhece Estados observadores como ANE, por isso um ANE de um DELEGATOR ligado é convertido aqui da mesma forma. O CHASE guarda a conversão e os comités escolhidos e aplica-os em cada sincronização. Um Estado observador assim está marcado com **NSA no DELEGATOR** no [separador de delegações](./committees-delegations). Aí, o ícone da cadeira escolhe o comité de cada pessoa: quem o DELEGATOR adicionar mais tarde ao ANE aparece sem comité e entra como espectador até escolher um. O ícone da seta volta a transformar o Estado observador no ANE do DELEGATOR, com a próxima sincronização. As presenças chegam ao DELEGATOR como as de uma delegação.

@@ -106,6 +106,10 @@ jobs:
       - run: bun run db:migrate
       # The signed-in tests (observer state, import wizard) use the dev seed's users
       - run: bun run db:seed:dev
+      # The link's reconcile against the database (skipped in `bun run test`, which has none)
+      - run: bunx vitest run src/api/services/link/reconcile.db.test.ts
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:e2e
       - if: failure()

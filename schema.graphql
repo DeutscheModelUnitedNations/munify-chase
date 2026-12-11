@@ -771,6 +771,9 @@ type Conferenceuser {
   managedByDelegator: Boolean!
   name: String
 
+  """Get the observerSeats related to this conferenceUser"""
+  observerSeat(orderBy: ObserverseatOrderInputArgument, where: ObserverseatWhereInputArgument): Observerseat
+
   """Get the paperEditors related to this conferenceUser"""
   paperEditorships(limit: Int, offset: Int, orderBy: PapereditorOrderInputArgument, where: PapereditorWhereInputArgument): [Papereditor!]!
 
@@ -821,6 +824,7 @@ input ConferenceuserWhereInputArgument {
   id: IDWhereInputArgument
   managedByDelegator: BooleanWhereInputArgument
   name: StringWhereInputArgument
+  observerSeat: ObserverseatWhereInputArgument
   paperEditorships: PapereditorWhereInputArgument
   presenceEvents: PresenceeventWhereInputArgument
   requests: RequestWhereInputArgument
@@ -1256,11 +1260,13 @@ type Mutation {
   requestRemoteLinkSync: Boolean!
   resolveRequest(id: ID!): Request!
   restorePaperFromSnapshot(snapshotId: ID!): Papercontentsnapshot!
+  revertObserverConversion(representationId: ID!): Boolean!
   selfAddToSpeakersList(id: ID, speakersListId: ID!): Speakeronlist!
   selfRemoveFromSpeakersList(speakersListId: ID!): Speakerslist!
   setActiveAmendment(amendmentId: ID, committeeId: ID!): Committee!
   setActiveDraftResolution(committeeId: ID!, paperId: ID): Committee!
   setCommitteeResolutionToggles(amendmentSponsoringOpen: Boolean, amendmentSubmissionOpen: Boolean, committeeId: ID!, currentOperativeIndex: Int, supportReevaluationOpen: Boolean): Committee!
+  setObserverSeat(committeeId: ID, conferenceUserId: ID!): Boolean!
   setPresenceForCommitteeMembers(ids: [ID!]!, present: Boolean!, rollCallSessionId: ID): [Committeemember!]!
   setRollCallSessionIndex(currentMemberIndex: Int!, id: ID!): Rollcallsession!
   setVoteForMember(committeeMemberId: ID!, id: ID, sessionId: ID!, vote: VotechoiceEnum!): Votingvote!
@@ -1296,6 +1302,86 @@ type NsaCard {
 input ObserverSeatInput {
   committeeId: ID!
   conferenceUserId: ID!
+}
+
+type Observerconversion {
+  alpha2Code: String!
+  alpha3Code: String!
+
+  """Get the conferences related to this observerConversion"""
+  conference(orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): Conference!
+  conferenceId: ID!
+  createdAt: DateTime!
+  id: ID!
+
+  """Get the representations related to this observerConversion"""
+  representation(orderBy: RepresentationOrderInputArgument, where: RepresentationWhereInputArgument): Representation!
+
+  """Get the observerSeats related to this observerConversion"""
+  seats(limit: Int, offset: Int, orderBy: ObserverseatOrderInputArgument, where: ObserverseatWhereInputArgument): [Observerseat!]!
+  updatedAt: DateTime
+}
+
+input ObserverconversionOrderInputArgument {
+  alpha2Code: SortingParameter
+  alpha3Code: SortingParameter
+  conferenceId: SortingParameter
+  createdAt: SortingParameter
+  id: SortingParameter
+  updatedAt: SortingParameter
+}
+
+input ObserverconversionWhereInputArgument {
+  AND: [ObserverconversionWhereInputArgument!]
+  NOT: ObserverconversionWhereInputArgument
+  OR: [ObserverconversionWhereInputArgument!]
+  alpha2Code: StringWhereInputArgument
+  alpha3Code: StringWhereInputArgument
+  conference: ConferenceWhereInputArgument
+  conferenceId: IDWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  representation: RepresentationWhereInputArgument
+  seats: ObserverseatWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
+}
+
+type Observerseat {
+  """Get the committees related to this observerSeat"""
+  committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee
+  committeeId: ID
+
+  """Get the conferenceUsers related to this observerSeat"""
+  conferenceUser(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser!
+
+  """Get the observerConversions related to this observerSeat"""
+  conversion(orderBy: ObserverconversionOrderInputArgument, where: ObserverconversionWhereInputArgument): Observerconversion!
+  conversionId: ID!
+  createdAt: DateTime!
+  id: ID!
+  updatedAt: DateTime
+}
+
+input ObserverseatOrderInputArgument {
+  committeeId: SortingParameter
+  conversionId: SortingParameter
+  createdAt: SortingParameter
+  id: SortingParameter
+  updatedAt: SortingParameter
+}
+
+input ObserverseatWhereInputArgument {
+  AND: [ObserverseatWhereInputArgument!]
+  NOT: ObserverseatWhereInputArgument
+  OR: [ObserverseatWhereInputArgument!]
+  committee: CommitteeWhereInputArgument
+  committeeId: IDWhereInputArgument
+  conferenceUser: ConferenceuserWhereInputArgument
+  conversion: ObserverconversionWhereInputArgument
+  conversionId: IDWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
 }
 
 type Operativeclausevote {
@@ -1664,6 +1750,18 @@ type Query {
   missionControlPulse(conferenceId: ID!): MissionControlPulse
   myStats(conferenceId: ID!): PersonalStats
 
+  """Get a single observerConversion by ID"""
+  observerConversion(id: ID!): Observerconversion!
+
+  """List all observerConversions"""
+  observerConversions(limit: Int, offset: Int, orderBy: ObserverconversionOrderInputArgument, where: ObserverconversionWhereInputArgument): [Observerconversion!]!
+
+  """Get a single observerSeat by ID"""
+  observerSeat(id: ID!): Observerseat!
+
+  """List all observerSeats"""
+  observerSeats(limit: Int, offset: Int, orderBy: ObserverseatOrderInputArgument, where: ObserverseatWhereInputArgument): [Observerseat!]!
+
   """Get a single operativeClauseVote by ID"""
   operativeClauseVote(id: ID!): Operativeclausevote!
 
@@ -1811,6 +1909,9 @@ type Representation {
   id: ID!
   managedByDelegator: Boolean!
   name: String
+
+  """Get the observerConversions related to this representation"""
+  observerConversion(orderBy: ObserverconversionOrderInputArgument, where: ObserverconversionWhereInputArgument): Observerconversion
   regionalGroup: RegionalgroupEnum
   type: RepresentationtypeEnum!
   updatedAt: DateTime
@@ -1851,6 +1952,7 @@ input RepresentationWhereInputArgument {
   id: IDWhereInputArgument
   managedByDelegator: BooleanWhereInputArgument
   name: StringWhereInputArgument
+  observerConversion: ObserverconversionWhereInputArgument
   regionalGroup: RegionalgroupEnum
   type: RepresentationtypeEnum
   updatedAt: DateTimeWhereInputArgument
@@ -2411,6 +2513,18 @@ type Subscription {
 
   """List all instanceLinks"""
   instanceLinks(limit: Int, offset: Int, orderBy: InstancelinkOrderInputArgument, where: InstancelinkWhereInputArgument): [Instancelink!]!
+
+  """Get a single observerConversion by ID"""
+  observerConversion(id: ID!): Observerconversion!
+
+  """List all observerConversions"""
+  observerConversions(limit: Int, offset: Int, orderBy: ObserverconversionOrderInputArgument, where: ObserverconversionWhereInputArgument): [Observerconversion!]!
+
+  """Get a single observerSeat by ID"""
+  observerSeat(id: ID!): Observerseat!
+
+  """List all observerSeats"""
+  observerSeats(limit: Int, offset: Int, orderBy: ObserverseatOrderInputArgument, where: ObserverseatWhereInputArgument): [Observerseat!]!
 
   """Get a single operativeClauseVote by ID"""
   operativeClauseVote(id: ID!): Operativeclausevote!

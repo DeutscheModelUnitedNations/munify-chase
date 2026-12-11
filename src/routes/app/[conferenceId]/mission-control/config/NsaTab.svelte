@@ -16,6 +16,7 @@
 		alpha3Code: string | null;
 		type: string;
 		icon: string | null;
+		managedByDelegator?: boolean;
 	}
 
 	interface Props {

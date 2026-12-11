@@ -30,4 +30,6 @@ Kommt eine Konferenz aus einem verbundenen MUNify DELEGATOR, druckt DELEGATOR di
 
 ## In Beobachterstaat umwandeln {#convert-to-observer-state}
 
-Stellt sich ein NA als Beobachterstaat heraus, klicke auf das Augen-Symbol in seiner Zeile. Gib den Ländercode ein, wähle für jede Person des NA ein Gremium und bestätige. Der NA wird zu dem Staat mit einem Sitz in jedem gewählten Gremium, seine Personen werden dort Delegierte. Seine Reden, Anfragen und Anwesenheiten werden gelöscht. NAs aus einem verknüpften DELEGATOR änderst du stattdessen in DELEGATOR.
+Stellt sich ein NA als Beobachterstaat heraus, klicke auf das Augen-Symbol in seiner Zeile. Gib den Ländercode ein, wähle für jede Person des NA ein Gremium und bestätige. Der NA wird zu dem Staat mit einem Sitz in jedem gewählten Gremium, seine Personen werden dort Delegierte. Seine Reden, Anfragen und Anwesenheiten werden gelöscht.
+
+DELEGATOR kennt Beobachterstaaten nur als NAs, deshalb wandelst du einen NA aus einem verknüpften DELEGATOR hier genauso um. CHASE merkt sich die Umwandlung und die gewählten Gremien und wendet sie bei jedem Abgleich an. Ein solcher Beobachterstaat ist im [Delegationen-Tab](./committees-delegations) mit **NSA im DELEGATOR** markiert. Dort wählst du mit dem Stuhl-Symbol das Gremium jeder Person: Wen DELEGATOR später zum NA hinzufügt, erscheint ohne Gremium und ist Zuschauer*in, bis du eines wählst. Das Pfeil-Symbol verwandelt den Beobachterstaat mit dem nächsten Abgleich zurück in den NA aus DELEGATOR. Die Anwesenheit erreicht DELEGATOR wie die einer Delegation.

@@ -12,6 +12,9 @@
 		majority: VotingMajority;
 		withAbstentions: boolean;
 		deviceVotingWindowSeconds: number;
+		/** The chair's pick, only asked when `asksSubstantive` (see votingMath). */
+		substantive?: boolean;
+		asksSubstantive?: boolean;
 		onstart: () => void;
 		/** Adds the voting page tour anchors. Off in the quick vote modal (Alt+V) */
 		tourAnchors?: boolean;
@@ -23,6 +26,8 @@
 		majority = $bindable(),
 		withAbstentions = $bindable(),
 		deviceVotingWindowSeconds = $bindable(),
+		substantive = $bindable(false),
+		asksSubstantive = false,
 		onstart,
 		tourAnchors = false
 	}: Props = $props();
@@ -79,6 +84,16 @@
 			onTabChange={(tab) => (withAbstentions = tab)}
 		/>
 	</fieldset>
+	{#if asksSubstantive}
+		<fieldset class="fieldset bg-base-200 border-base-300 rounded-box w-full border p-4">
+			<legend class="fieldset-legend">{m.voteKind()}</legend>
+			<label class="label cursor-pointer gap-3 whitespace-normal">
+				<input type="checkbox" class="toggle" bind:checked={substantive} />
+				<span>{m.substantiveVote()}</span>
+			</label>
+			<p class="label whitespace-normal">{m.substantiveVoteDescription()}</p>
+		</fieldset>
+	{/if}
 	{#if voteType === 'DEVICE_BASED'}
 		<fieldset class="fieldset bg-base-200 border-base-300 rounded-box w-full border p-4">
 			<legend class="fieldset-legend">{m.deviceVotingWindowSeconds()}</legend>

@@ -27,3 +27,7 @@ If someone loses their card, open their **QR card** and choose **New card**. The
 For a conference that comes from a linked MUNify DELEGATOR, DELEGATOR prints the cards (on its downloads page and in each person's user card), and the tab says so instead of offering to print.
 
 ![The By NSA attendance tab with QR card buttons and Print all cards](shot:admin/attendance-by-nsa)
+
+## Convert to observer state {#convert-to-observer-state}
+
+When an NSA turns out to be an observer state, click the eye icon in its row. Enter the country code and pick a committee for each person of the NSA, then confirm. The NSA becomes the country with a seat in each picked committee and its people become Delegates there. Its speeches, requests and attendance are deleted. NSAs from a linked DELEGATOR are changed in DELEGATOR instead.

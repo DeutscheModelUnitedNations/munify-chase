@@ -11,10 +11,11 @@
 	interface Props {
 		conferenceId: string;
 		committeeId: string;
-		isDelegate: boolean;
+		/** Delegations, and observer states in the General Assembly, file the delegates-only types. */
+		filesDelegateMotions: boolean;
 	}
 
-	let { conferenceId, committeeId, isDelegate }: Props = $props();
+	let { conferenceId, committeeId, filesDelegateMotions }: Props = $props();
 
 	// Ability-scoped read: a participant only ever gets back requests they
 	// submitted themselves (see abilityBuilder.request.allow('read') in
@@ -43,10 +44,10 @@
 		delegatesOnly: true
 	});
 
-	// NSAs can't file delegates-only request types.
+	// NSAs and observer states outside the GA can't file delegates-only request types.
 	let sortedTypes = $derived(
 		[...(requestTypes ?? [])]
-			.filter((rt) => isDelegate || !rt.delegatesOnly)
+			.filter((rt) => filesDelegateMotions || !rt.delegatesOnly)
 			.sort((a, b) => a.priority - b.priority)
 	);
 

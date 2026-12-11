@@ -23,7 +23,7 @@ Bist du kein Global Admin, erklärt ein Hinweis, dass du die Datei vorbereiten, 
 
 1. **Wie heißt deine Konferenz?**: Titel, Start- und Enddatum, Veranstaltungsort. Unter **Konferenz-ID** kannst du die ID aus DELEGATOR übernehmen. Sonst lass die generierte stehen.
 2. **Gremien**: lege deine Gremien an und füge mit **Punkt hinzufügen** ihre Punkte der **Tagesordnung** hinzu.
-3. **Delegationen**: prüfe importierte Delegationen oder nutze **Land hinzufügen** bei einem Gremium, um Delegationen über denselben Ländercode-Dialog wie in Mission Control hinzuzufügen.
+3. **Delegationen**: prüfe importierte Delegationen oder nutze **Land hinzufügen** bei einem Gremium, um Delegationen über denselben Ländercode-Dialog wie in Mission Control hinzuzufügen. **Beobachterstaaten hinzufügen** fügt Länder stattdessen als [Beobachterstaaten](../roles-overview#beobachterstaaten) hinzu, und **Beobachter stimmen über Verfahren ab** kennzeichnet die Generalversammlung. Ein Staat ist in der ganzen Konferenz entweder Delegation oder Beobachterstaat.
 4. **Weitere Akteure**: nichtstaatliche Akteure und UN-Akteure. Diese sind optional.
 5. **Anträge**: die Antragstypen, die Delegierte an den Vorsitz schicken können. Eine neue Konferenz startet mit DMUNs Standardset, ebenso eine Datei ohne Antragstypen. Nutze **Standardset laden**, um fehlende Standardtypen wieder hinzuzufügen, oder **Antrag hinzufügen** für eigene, und stelle **Aktiviert** und **Nur Delegierte** pro Typ ein. Alles lässt sich später im Reiter [Anträge](./requests) ändern.
 6. **Bearbeiten**: eine Zusammenfassung der ganzen Konferenz mit allen Hinweisen, jeweils mit einem Button **Springen** zum Schritt, der korrigiert werden muss.

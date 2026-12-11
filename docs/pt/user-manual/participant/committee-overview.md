@@ -51,3 +51,5 @@ O cartão **Maiorias** do seu painel mostra quatro números, com base em quem es
 - **Patrocinadores da emenda**: quantas delegações apoiantes uma emenda precisa antes de poder ser submetida (veja [Emendas](./amendments)).
 
 Estes números são atualizados automaticamente à medida que os delegados registam a entrada ou saem, por isso refletem sempre a sala tal como está neste momento.
+
+Os [Estados observadores](../roles-overview#estados-observadores) presentes aparecem numa linha pequena por baixo do total, por exemplo "+1 observadores", porque não contam entre as delegações. Numa Assembleia Geral, onde votam em questões processuais, os mosaicos das maiorias mostram também a maioria de uma votação processual, por exemplo "Procedimento 6". O número grande é sempre o de uma votação de fundo.

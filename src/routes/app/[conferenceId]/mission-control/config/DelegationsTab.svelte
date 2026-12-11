@@ -11,6 +11,7 @@
 	import EditDelegationModal from './EditDelegationModal.svelte';
 	import RowActions from './RowActions.svelte';
 	import { committeesSeating, type Committee, type Representation } from './delegations';
+	import { isSeatedState } from '#lib/helpers/seatRights';
 
 	interface Props {
 		conferenceId: string;
@@ -20,8 +21,16 @@
 
 	let { conferenceId, representations, committees }: Props = $props();
 
-	let delegations = $derived(representations.filter((r) => r.type === 'DELEGATION'));
+	// Observer states are listed with the delegations: both are states with committee seats
+	let delegations = $derived(representations.filter((r) => isSeatedState(r.type)));
 	let addCountriesModalOpen = $state(false);
+	// Observer states get no seat of their own: they sit only where the edit dialog seats them
+	let addingType = $state<'DELEGATION' | 'OBSERVER'>('DELEGATION');
+
+	function openAddModal(type: 'DELEGATION' | 'OBSERVER') {
+		addingType = type;
+		addCountriesModalOpen = true;
+	}
 	let editModalOpen = $state(false);
 	let editingDelegation = $state<Representation | null>(null);
 
@@ -45,7 +54,7 @@
 					__args: {
 						id: nanoid(),
 						conferenceId,
-						type: 'DELEGATION',
+						type: addingType,
 						alpha2Code: country.alpha2Code,
 						alpha3Code: country.alpha3Code,
 						name: country.name
@@ -93,6 +102,9 @@
 							</td>
 							<td>
 								{delegation.name || getTranslatedCountryNameFromAlpha3Code(delegation.alpha3Code)}
+								{#if delegation.type === 'OBSERVER'}
+									<span class="badge badge-info badge-sm ml-2">{m.observerState()}</span>
+								{/if}
 							</td>
 							<td class="font-mono">
 								{delegation.alpha3Code?.toUpperCase() ?? '—'}
@@ -114,14 +126,22 @@
 		</table>
 	</div>
 
-	<div class="mt-6">
-		<button class="btn btn-primary" onclick={() => (addCountriesModalOpen = true)}>
+	<div class="mt-6 flex flex-wrap gap-2">
+		<button class="btn btn-primary" onclick={() => openAddModal('DELEGATION')}>
 			<i aria-hidden="true" class="ph-fill ph-plus"></i>
 			{m.addRepresentation()}
+		</button>
+		<button class="btn" onclick={() => openAddModal('OBSERVER')}>
+			<i aria-hidden="true" class="ph-fill ph-eye"></i>
+			{m.addObserverStates()}
 		</button>
 	</div>
 </BasicCard>
 
-<AddCountriesModal bind:open={addCountriesModalOpen} onSubmit={handleAddCountries} />
+<AddCountriesModal
+	bind:open={addCountriesModalOpen}
+	onSubmit={handleAddCountries}
+	title={addingType === 'OBSERVER' ? m.addObserverStates() : undefined}
+/>
 
 <EditDelegationModal bind:open={editModalOpen} delegation={editingDelegation} {committees} />

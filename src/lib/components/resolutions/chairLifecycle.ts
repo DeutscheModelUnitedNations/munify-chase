@@ -68,6 +68,8 @@ export function resumeVoteOptions({
 		voteType: session.mode as VoteMode,
 		voteName: session.voteName ?? fallbackName,
 		majority: (session.majority ?? 'ABSOLUTE') as Majority,
-		withAbstentions: session.withAbstentions ?? true
+		withAbstentions: session.withAbstentions ?? true,
+		// a paper's vote is always substantive
+		substantive: true
 	};
 }

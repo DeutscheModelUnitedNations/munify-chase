@@ -252,7 +252,8 @@
 			voteName: amendmentVoteName(a),
 			voteType: 'SHOW_OF_HANDS',
 			majority: 'SIMPLE',
-			withAbstentions: true
+			withAbstentions: true,
+			substantive: true
 		});
 		if (result.cancelled) {
 			await unpresent();

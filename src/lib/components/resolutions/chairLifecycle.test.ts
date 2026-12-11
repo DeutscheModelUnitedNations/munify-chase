@@ -45,7 +45,8 @@ describe('resumeVoteOptions', () => {
 			voteType: 'SHOW_OF_HANDS',
 			voteName: 'Clause 1',
 			majority: 'SIMPLE',
-			withAbstentions: false
+			withAbstentions: false,
+			substantive: true
 		});
 	});
 
@@ -54,7 +55,8 @@ describe('resumeVoteOptions', () => {
 			voteType: 'ROLL_CALL',
 			voteName: 'Paper',
 			majority: 'ABSOLUTE',
-			withAbstentions: true
+			withAbstentions: true,
+			substantive: true
 		});
 	});
 });

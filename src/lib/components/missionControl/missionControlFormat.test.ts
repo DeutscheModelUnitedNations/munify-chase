@@ -29,6 +29,7 @@ describe('labels', () => {
 		expect(paperStatusLabel('FINAL')).not.toBe('FINAL');
 		expect(paperStatusLabel('ODD')).toBe('ODD');
 		expect(representationTypeLabel('NSA')).not.toBe('NSA');
+		expect(representationTypeLabel('OBSERVER')).not.toBe('OBSERVER');
 		expect(representationTypeLabel('toString')).toBe('toString');
 		expect(amendmentStatusLabel('WITHDRAWN')).not.toBe('WITHDRAWN');
 		expect(amendmentStatusLabel('ODD')).toBe('ODD');

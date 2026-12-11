@@ -37,6 +37,9 @@
 		totalPresent: true,
 		simpleMajority: true,
 		twoThirdsMajority: true,
+		observersPresent: true,
+		proceduralSimpleMajority: true,
+		proceduralTwoThirdsMajority: true,
 		activeAgendaItem: { id: true, title: true },
 		agendaItems: { id: true, title: true },
 		conference: { hasModeratedCaucus: true }

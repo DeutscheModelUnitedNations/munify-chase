@@ -10,6 +10,7 @@
 		id: string;
 		name: string;
 		abbreviation: string;
+		observersVoteOnProcedure: boolean;
 		members: { id: string }[];
 	}
 
@@ -62,6 +63,14 @@
 		);
 	}
 
+	// The General Assembly: observer states vote on procedure and file every motion there
+	async function setObserversVoteOnProcedure(id: string, observersVoteOnProcedure: boolean) {
+		await toast.promise(
+			client.mutate.updateCommittee({ __args: { id, observersVoteOnProcedure }, id: true }),
+			promiseToastStrings(m.committee(), 'update')
+		);
+	}
+
 	function startEdit(committee: Committee) {
 		editingId = committee.id;
 		editName = committee.name;
@@ -98,13 +107,14 @@
 					<th>{m.committeeAbbreviation()}</th>
 					<th>{m.committeeName()}</th>
 					<th>{m.committeeMembers()}</th>
+					<th>{m.observersVoteOnProcedure()}</th>
 					<th></th>
 				</tr>
 			</thead>
 			<tbody>
 				{#if committees.length === 0}
 					<tr>
-						<td colspan="4" class="text-base-content/60 text-center">{m.noData()}</td>
+						<td colspan="5" class="text-base-content/60 text-center">{m.noData()}</td>
 					</tr>
 				{:else}
 					{#each committees as committee (committee.id)}
@@ -125,6 +135,7 @@
 									/>
 								</td>
 								<td>{committee.members.length}</td>
+								<td></td>
 								<td>
 									<div class="flex gap-1">
 										<button class="btn btn-ghost btn-sm" onclick={saveEdit} aria-label={m.save()}>
@@ -143,6 +154,17 @@
 								<td class="font-mono font-semibold">{committee.abbreviation}</td>
 								<td>{committee.name}</td>
 								<td>{committee.members.length}</td>
+								<td>
+									<input
+										type="checkbox"
+										class="toggle toggle-sm"
+										aria-label="{m.observersVoteOnProcedure()}: {committee.name}"
+										title={m.observersVoteOnProcedureHint()}
+										checked={committee.observersVoteOnProcedure}
+										onchange={(e) =>
+											setObserversVoteOnProcedure(committee.id, e.currentTarget.checked)}
+									/>
+								</td>
 								<td>
 									<div class="flex gap-1">
 										<button

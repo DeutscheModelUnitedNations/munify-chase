@@ -11,7 +11,10 @@
 
 	let { committeeId, committee, mode, children }: Props = $props();
 
-	const getSession = latchedBallotSession(await liveVoteWithBallots(committeeId));
+	// Awaited on its own line: Svelte restores the component context between statements, not
+	// inside one, and the latch creates an effect
+	const live = await liveVoteWithBallots(committeeId);
+	const getSession = latchedBallotSession(live);
 	let session = $derived(getSession());
 
 	let tally = $derived(presentationTally({ committee, session }));

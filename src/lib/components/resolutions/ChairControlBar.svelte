@@ -139,7 +139,8 @@
 			voteName: paper.title,
 			voteType: 'ROLL_CALL',
 			majority: 'ABSOLUTE',
-			withAbstentions: true
+			withAbstentions: true,
+			substantive: true
 		});
 	}
 

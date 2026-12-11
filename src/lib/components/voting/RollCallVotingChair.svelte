@@ -18,7 +18,7 @@
 		finishVote,
 		voteSetupArgs,
 		idsByVote,
-		presentDelegations,
+		presentVoters,
 		rollCallIcon,
 		rollCallKeyVote,
 		withVote,
@@ -32,6 +32,8 @@
 		voteName?: string;
 		majority?: VotingMajority;
 		withAbstentions?: boolean;
+		/** Substantive votes leave observer states out. */
+		substantive?: boolean;
 		oncomplete?: (result: VotingResult) => void;
 	}
 
@@ -41,6 +43,7 @@
 		voteName,
 		majority,
 		withAbstentions,
+		substantive = true,
 		oncomplete
 	}: Props = $props();
 
@@ -51,10 +54,15 @@
 	let sessionId = $state<string | null>(null);
 	let votes = $state(noVotes());
 
-	let members = $derived(presentDelegations(committee?.members ?? []));
+	let members = $derived(presentVoters(committee?.members ?? [], committee, substantive));
 
 	let majorityAmount = $derived(
-		committeeMajorityAmount({ majority, committee, abstainCount: votes.ABSTAIN.length })
+		committeeMajorityAmount({
+			majority,
+			committee,
+			substantive,
+			abstainCount: votes.ABSTAIN.length
+		})
 	);
 
 	let scrollingListIcons = $derived(
@@ -159,7 +167,7 @@
 					id,
 					committeeId: committee.id,
 					mode: 'ROLL_CALL',
-					...voteSetupArgs({ majority, withAbstentions, voteName })
+					...voteSetupArgs({ majority, withAbstentions, voteName, substantive })
 				},
 				id: true,
 				currentMemberIndex: true,

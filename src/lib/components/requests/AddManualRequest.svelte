@@ -47,9 +47,18 @@
 		conferenceMembers: MemberLike[];
 		requestTypes: RequestTypeLike[];
 		pending: PendingSeatRequest[];
+		/** The General Assembly: observer states file every motion here. */
+		observersVoteOnProcedure?: boolean;
 	}
 
-	let { committeeId, committeeMembers, conferenceMembers, requestTypes, pending }: Props = $props();
+	let {
+		committeeId,
+		committeeMembers,
+		conferenceMembers,
+		requestTypes,
+		pending,
+		observersVoteOnProcedure = false
+	}: Props = $props();
 
 	// The same split into delegations and NSAs the speakers list makes
 	type Seat = MemberLike & { kind: SeatKind };
@@ -91,7 +100,7 @@
 
 	let sortedTypes = $derived([...requestTypes].sort((a, b) => a.priority - b.priority));
 	let pickableTypes = $derived(
-		sortedTypes.filter((rt) => isRequestTypeAvailable(selectedSeat?.kind, rt))
+		sortedTypes.filter((rt) => isRequestTypeAvailable(selectedSeat, rt, observersVoteOnProcedure))
 	);
 	let selectedType = $derived(pickableTypes.find((rt) => rt.id === selectedTypeId));
 

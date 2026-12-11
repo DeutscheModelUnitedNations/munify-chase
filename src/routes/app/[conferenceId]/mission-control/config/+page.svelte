@@ -25,6 +25,7 @@
 			id: true,
 			name: true,
 			abbreviation: true,
+			observersVoteOnProcedure: true,
 			members: {
 				id: true,
 				representation: {

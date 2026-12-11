@@ -100,21 +100,38 @@ export function importPayload(data: ImportData): ImportData {
 }
 
 type Country = { alpha2Code: string; alpha3Code: string; name: string };
+/** A country sits for itself as a delegation or as an observer state */
+export type StateType = 'DELEGATION' | 'OBSERVER';
 
 function sameCode(a: string | undefined, b: string) {
 	return a?.toLowerCase() === b.toLowerCase();
 }
 
-/** The delegation of a country, created when the conference has none yet. Returns its id. */
-function ensureDelegation(data: ImportData, country: Country, makeId: () => string) {
+/**
+ * The country's representation of the given type, created when the conference has none yet. One
+ * seated nowhere takes the type (every UN member starts as an unseated delegation). Returns its
+ * id, or null when the country already sits somewhere as the other type.
+ */
+function ensureRepresentation(
+	data: ImportData,
+	country: Country,
+	type: StateType,
+	makeId: () => string
+) {
 	const existing = data.representations.find((x) => sameCode(x.alpha2Code, country.alpha2Code));
-	if (existing) return existing.id;
+	if (existing) {
+		if (existing.representationType === type) return existing.id;
+		const seated = (data.committeeMembers ?? []).some((cm) => cm.representationId === existing.id);
+		if (seated) return null;
+		existing.representationType = type;
+		return existing.id;
+	}
 	const worldCountry = WorldCountries.find((x) => sameCode(x.cca2, country.alpha2Code));
 	const id = makeId();
 	data.representations.push({
 		alpha2Code: country.alpha2Code,
 		alpha3Code: country.alpha3Code,
-		representationType: 'DELEGATION',
+		representationType: type,
 		id,
 		regionalGroup: transformRegionalGroup(worldCountry?.unRegionalGroup)
 	});
@@ -122,27 +139,37 @@ function ensureDelegation(data: ImportData, country: Country, makeId: () => stri
 }
 
 /**
- * Seats the countries in a committee, creating delegations the conference does not have yet.
- * Countries already seated there are skipped. Changes `data` in place.
+ * Seats the countries in a committee as delegations or observer states, creating the
+ * representations the conference does not have yet. Countries already seated there are skipped.
+ * Changes `data` in place. Returns the countries left out because they already sit elsewhere as
+ * the other type: a country is a delegation or an observer state in the whole conference.
  */
 export function addCountriesToCommittee({
 	data,
 	committeeId,
 	countries,
-	makeId
+	makeId,
+	type = 'DELEGATION'
 }: {
 	data: ImportData;
 	committeeId: string;
 	countries: Country[];
 	makeId: () => string;
-}) {
+	type?: StateType;
+}): Country[] {
 	data.committeeMembers ??= [];
+	const conflicts: Country[] = [];
 	for (const country of countries) {
-		const representationId = ensureDelegation(data, country, makeId);
+		const representationId = ensureRepresentation(data, country, type, makeId);
+		if (!representationId) {
+			conflicts.push(country);
+			continue;
+		}
 		const seated = data.committeeMembers.some(
 			(cm) => cm.committeeId === committeeId && cm.representationId === representationId
 		);
 		if (seated) continue;
 		data.committeeMembers.push({ id: makeId(), committeeId, representationId });
 	}
+	return conflicts;
 }

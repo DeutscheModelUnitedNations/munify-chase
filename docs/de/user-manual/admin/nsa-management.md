@@ -27,3 +27,7 @@ Verliert jemand seine Karte, öffne seine **QR-Karte** und wähle **Neue Karte**
 Kommt eine Konferenz aus einem verbundenen MUNify DELEGATOR, druckt DELEGATOR die Karten (auf seiner Download-Seite und in der Nutzerkarte jeder Person). Der Reiter weist dann darauf hin, statt das Drucken anzubieten.
 
 ![Der Anwesenheitsreiter Nach NA mit Buttons für QR-Karten und Alle Karten drucken](shot:admin/attendance-by-nsa)
+
+## In Beobachterstaat umwandeln {#convert-to-observer-state}
+
+Stellt sich ein NA als Beobachterstaat heraus, klicke auf das Augen-Symbol in seiner Zeile. Gib den Ländercode ein, wähle für jede Person des NA ein Gremium und bestätige. Der NA wird zu dem Staat mit einem Sitz in jedem gewählten Gremium, seine Personen werden dort Delegierte. Seine Reden, Anfragen und Anwesenheiten werden gelöscht. NAs aus einem verknüpften DELEGATOR änderst du stattdessen in DELEGATOR.

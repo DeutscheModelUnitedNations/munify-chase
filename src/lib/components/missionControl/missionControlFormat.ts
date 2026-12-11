@@ -24,7 +24,8 @@ const PAPER_STATUS_LABELS: Record<string, () => string> = {
 const REPRESENTATION_TYPE_LABELS: Record<string, () => string> = {
 	DELEGATION: m.delegation,
 	NSA: m.nonStateActor,
-	UN: m.unActor
+	UN: m.unActor,
+	OBSERVER: m.observerState
 };
 
 const AMENDMENT_STATUS_LABELS: Record<string, () => string> = {

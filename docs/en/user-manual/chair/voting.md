@@ -16,6 +16,8 @@ The **Voting** page (Alt+4) is where you set up and run any vote. You can also p
 4. **Vote Title**: pick a preset or type your own. It's shown to everyone and defaults to "Vote" if left blank.
 5. Click **Start Vote**.
 
+In a General Assembly with observer states present, the form also asks for the **Kind of vote**. Switch on **Substantive vote** for a vote on substance: observer states don't vote and the majority counts delegations only. Leave it off for a procedural vote: observer states vote and count towards the majority. Votes on papers, amendments and clauses are always substantive. Elsewhere observer states never vote.
+
 ![The voting setup form, showing vote type, majority settings, and vote title](shot:chair/voting-setup)
 
 :::live chair/voting

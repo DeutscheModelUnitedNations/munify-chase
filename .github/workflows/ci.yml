@@ -102,6 +102,8 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bun run db:migrate
+      # The signed-in tests (observer state, import wizard) use the dev seed's users
+      - run: bun run db:seed:dev
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:e2e
       - if: failure()

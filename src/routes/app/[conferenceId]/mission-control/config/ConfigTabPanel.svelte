@@ -19,6 +19,7 @@
 			ComponentProps<typeof UsersTab>['conference'] & {
 				representations: ComponentProps<typeof DelegationsTab>['representations'] | null;
 				requestTypes: ComponentProps<typeof RequestTypesTab>['requestTypes'] | null;
+				committees: ComponentProps<typeof CommitteesTab>['committees'] | null;
 			};
 		currentUserEmail: string | undefined;
 	}
@@ -38,7 +39,11 @@
 		committees={conference.committees ?? []}
 	/>
 {:else if tab === 'nsa'}
-	<NsaTab conferenceId={conference.id} representations={conference.representations ?? []} />
+	<NsaTab
+		conferenceId={conference.id}
+		representations={conference.representations ?? []}
+		committees={conference.committees ?? []}
+	/>
 {:else if tab === 'requestTypes'}
 	<RequestTypesTab conferenceId={conference.id} requestTypes={conference.requestTypes ?? []} />
 {/if}

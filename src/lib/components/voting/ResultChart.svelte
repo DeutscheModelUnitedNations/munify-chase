@@ -36,7 +36,7 @@
 
 <div class="bg-base-300 card relative flex h-26 w-full flex-row overflow-hidden shadow-sm">
 	<div
-		class="bg-success flex h-full items-start justify-start transition-all duration-300"
+		class="bg-success flex h-full items-center justify-start transition-all duration-300"
 		class:relative={proLandsOnMajority}
 		class:z-10={proLandsOnMajority}
 		style={proLandsOnMajority
@@ -44,7 +44,7 @@
 			: `width: ${getPercentage(votesPro)}`}
 	>
 		{#if showNumbers && votesPro !== 0 && votesPro != null}
-			<span class="badge badge-success border-base-100 translate-2 border-1 shadow-sm"
+			<span class="badge badge-success border-base-100 translate-x-2 border-1 shadow-sm"
 				>{votesPro ?? 0}</span
 			>
 		{/if}
@@ -56,11 +56,11 @@
 		)}"
 	></div>
 	<div
-		class="bg-info border-base-200 flex h-full items-end justify-end border-x-1 transition-all duration-300"
+		class="bg-info border-base-200 flex h-full items-center justify-end border-x-1 transition-all duration-300"
 		style="width: {getPercentage(votesAbstain)}"
 	>
 		{#if showNumbers && votesAbstain != null && votesAbstain !== 0}
-			<span class="badge badge-info border-base-100 -translate-2 border-1 shadow-sm"
+			<span class="badge badge-info border-base-100 -translate-x-2 border-1 shadow-sm"
 				>{votesAbstain ?? 0}</span
 			>
 		{/if}
@@ -77,11 +77,11 @@
 	</div>
 
 	<div
-		class="bg-neutral absolute h-full w-2 -translate-x-1/2 transition-all duration-500"
+		class="bg-neutral absolute z-20 h-full w-2 -translate-x-1/2 transition-all duration-500"
 		style="left: {getMajorityPercent()};"
 	></div>
 	<div
-		class="badge badge-neutral absolute top-2 -translate-x-1/2 transition-all duration-500"
+		class="badge badge-neutral absolute top-1/2 z-20 -translate-1/2 transition-all duration-500"
 		style="left: {getMajorityPercent()};"
 	>
 		{majorityAmount ? majorityAmount : '—'}

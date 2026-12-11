@@ -1,7 +1,7 @@
 import type { LauncherBadge } from '#lib/helpers/launcher';
 
 export type LauncherRepresentation = {
-	type?: 'DELEGATION' | 'NSA' | 'UN' | null;
+	type?: 'DELEGATION' | 'NSA' | 'UN' | 'OBSERVER' | null;
 	alpha2Code?: string | null;
 	alpha3Code?: string | null;
 	icon?: string | null;

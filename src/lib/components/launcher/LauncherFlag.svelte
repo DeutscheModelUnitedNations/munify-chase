@@ -2,7 +2,7 @@
 	import Flag from '#lib/components/Flag.svelte';
 	import { representationOrUn } from '#lib/components/flag';
 
-	type RepresentationType = 'DELEGATION' | 'NSA' | 'UN';
+	type RepresentationType = 'DELEGATION' | 'NSA' | 'UN' | 'OBSERVER';
 
 	interface Props {
 		representation?: {

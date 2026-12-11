@@ -106,21 +106,39 @@ export function parseChartTypes(raw: string | null): ChartTypes {
 	return chosen;
 }
 
+/** Storage can be missing or refuse access (private mode, full quota): read null then */
+function readStored(key: string): string | null {
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
+/** Best effort: the choice still applies on this page when it can't be kept */
+function writeStored(key: string, value: unknown) {
+	try {
+		localStorage.setItem(key, JSON.stringify(value));
+	} catch {
+		// not persisted, the selection on screen stays as chosen
+	}
+}
+
 let shown = $state<readonly TileKind[]>(DEFAULT_TILES);
 let chartTypes = $state<ChartTypes>({});
 
 /** Reads the stored choice; call on mount so server and client render the same first */
 export function initTileSelection() {
 	if (!browser) return;
-	shown = parseTileSelection(localStorage.getItem(STORAGE_KEY));
-	chartTypes = parseChartTypes(localStorage.getItem(CHARTS_STORAGE_KEY));
+	shown = parseTileSelection(readStored(STORAGE_KEY));
+	chartTypes = parseChartTypes(readStored(CHARTS_STORAGE_KEY));
 }
 
 export const isTileShown = (kind: TileKind) => shown.includes(kind);
 
 export function setTileShown(kind: TileKind, on: boolean) {
 	shown = on ? [...shown.filter((k) => k !== kind), kind] : shown.filter((k) => k !== kind);
-	if (browser) localStorage.setItem(STORAGE_KEY, JSON.stringify(shown));
+	if (browser) writeStored(STORAGE_KEY, shown);
 }
 
 export const chartTypeOf = (kind: TileKind): MissionControlChartKind =>
@@ -128,5 +146,5 @@ export const chartTypeOf = (kind: TileKind): MissionControlChartKind =>
 
 export function setChartType(kind: TileKind, type: MissionControlChartKind) {
 	chartTypes = { ...chartTypes, [kind]: type };
-	if (browser) localStorage.setItem(CHARTS_STORAGE_KEY, JSON.stringify(chartTypes));
+	if (browser) writeStored(CHARTS_STORAGE_KEY, chartTypes);
 }

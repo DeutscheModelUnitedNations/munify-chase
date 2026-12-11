@@ -26,7 +26,7 @@ import { GraphQLError } from 'graphql';
 import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
 import { assertNotManagedByDelegator } from '#api/services/link/managedRows';
 import {
-	countPresentDelegations,
+	countPresentVoters,
 	findCommittee,
 	findUpdatableConference,
 	type HandlerContext
@@ -63,15 +63,27 @@ type CommitteeParentWithOptionalMembers = InferSelectModel<typeof schema.committ
 	})[];
 };
 
-const getTotalPresentCount = async (parent: CommitteeParentWithOptionalMembers) => {
+/**
+ * Present seats that vote: the delegations, plus the observer states when `observers` (a
+ * procedural vote in a committee with `observersVoteOnProcedure`).
+ */
+const getTotalPresentCount = async (
+	parent: CommitteeParentWithOptionalMembers,
+	{ observers = false } = {}
+) => {
+	const types = observers ? ['DELEGATION', 'OBSERVER'] : ['DELEGATION'];
 	if (
 		typeof parent.members?.at(0)?.present === 'boolean' &&
 		parent.members?.at(0)?.representation.type
 	) {
-		return parent.members.filter((x) => x.present && x.representation.type === 'DELEGATION').length;
+		return parent.members.filter((x) => x.present && types.includes(x.representation.type)).length;
 	}
-	return await countPresentDelegations(parent.id);
+	return await countPresentVoters(parent.id, { observers });
 };
+
+/** The present voters of a procedural vote: observer states count only in the General Assembly. */
+const getProceduralPresentCount = (parent: CommitteeParentWithOptionalMembers) =>
+	getTotalPresentCount(parent, { observers: parent.observersVoteOnProcedure });
 
 const ref = object({
 	table: 'committee',
@@ -96,6 +108,40 @@ const ref = object({
 				if (custom) return custom;
 				const total = await getTotalPresentCount(parent as CommitteeParentWithOptionalMembers);
 				return calculateMajority(total, 'twoThirds');
+			}
+		}),
+		// Procedural votes: the same as above, plus the present observer states in the General
+		// Assembly. The custom majorities a committee sets apply to both kinds.
+		proceduralPresent: t.field({
+			type: 'Int',
+			resolve: (parent) => getProceduralPresentCount(parent as CommitteeParentWithOptionalMembers)
+		}),
+		proceduralSimpleMajority: t.field({
+			type: 'Int',
+			resolve: async (parent) => {
+				const custom = parent.customSimpleMajority;
+				if (custom) return custom;
+				const total = await getProceduralPresentCount(parent as CommitteeParentWithOptionalMembers);
+				return calculateMajority(total, 'simple');
+			}
+		}),
+		proceduralTwoThirdsMajority: t.field({
+			type: 'Int',
+			resolve: async (parent) => {
+				const custom = parent.customTwoThirdsMajority;
+				if (custom) return custom;
+				const total = await getProceduralPresentCount(parent as CommitteeParentWithOptionalMembers);
+				return calculateMajority(total, 'twoThirds');
+			}
+		}),
+		// Present observer states, in any committee: the cards show them next to the delegations
+		observersPresent: t.field({
+			type: 'Int',
+			resolve: async (parent) => {
+				const p = parent as CommitteeParentWithOptionalMembers;
+				return (
+					(await getTotalPresentCount(p, { observers: true })) - (await getTotalPresentCount(p))
+				);
 			}
 		}),
 		paperSupportThreshold: t.field({
@@ -264,6 +310,7 @@ schemaBuilder.mutationFields((t) => {
 				presentationRootFontSize: t.arg.int(),
 				presentationResolutionFontSize: t.arg.int(),
 				displayRegionalGroups: t.arg.boolean(),
+				observersVoteOnProcedure: t.arg.boolean(),
 				presentationShowRequests: t.arg.boolean()
 			},
 			resolve: async (query, _root, args, ctx) => {

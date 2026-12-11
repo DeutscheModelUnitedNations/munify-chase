@@ -224,6 +224,31 @@ try {
 			}
 			console.info(`      Countries: ${committee.countries.length}`);
 
+			for (const country of committee.observers ?? []) {
+				const alpha2Code = country.toLowerCase();
+				const observer = await db
+					.insert(schema.representation)
+					.values({
+						...getCountryData(alpha2Code),
+						type: 'OBSERVER',
+						conferenceId: conferenceEntry.id
+					})
+					.returning()
+					.then(assertFirstEntryExists);
+				const cm = await db
+					.insert(schema.committeeMember)
+					.values({ committeeId: committeeEntry.id, representationId: observer.id })
+					.returning()
+					.then(assertFirstEntryExists);
+				await db.insert(schema.conferenceUser).values({
+					userEmail: `${committee.abbreviation.toLowerCase()}.${alpha2Code}@observer.dev`,
+					conferenceId: conferenceEntry.id,
+					conferenceUserType: 'DELEGATE',
+					committeeMemberId: cm.id
+				});
+			}
+			console.info(`      Observer states: ${committee.observers?.length ?? 0}`);
+
 			for (const customRepresentation of customRepresentations) {
 				if (customRepresentation.representationId === committeeEntry.id) {
 					continue;

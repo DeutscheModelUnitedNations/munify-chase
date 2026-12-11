@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	assertActiveSession,
 	assertDeviceWindowOpen,
+	assertVotesIn,
 	deviceVoterSeat,
 	DEVICE_VOTE_GRACE_MS,
 	votingSessionStart
@@ -101,5 +102,29 @@ describe('deviceVoterSeat', () => {
 		expect(() => deviceVoterSeat({ conferenceUser: delegate(seat), committeeId: 'other' })).toThrow(
 			'not a member'
 		);
+	});
+});
+
+describe('assertVotesIn', () => {
+	const seat = (type: string, observersVoteOnProcedure: boolean) => ({
+		representation: { type },
+		committee: { observersVoteOnProcedure }
+	});
+
+	it('refuses an observer in a substantive vote, even in the General Assembly', () => {
+		expect(() => assertVotesIn({ seat: seat('OBSERVER', true), substantive: true })).toThrow(
+			'substantive'
+		);
+	});
+
+	it('lets an observer vote on procedure in the GA, but not elsewhere', () => {
+		expect(() => assertVotesIn({ seat: seat('OBSERVER', true), substantive: false })).not.toThrow();
+		expect(() => assertVotesIn({ seat: seat('OBSERVER', false), substantive: false })).toThrow();
+	});
+
+	it('lets a delegation vote in both kinds', () => {
+		expect(() =>
+			assertVotesIn({ seat: seat('DELEGATION', false), substantive: true })
+		).not.toThrow();
 	});
 });

@@ -6,21 +6,45 @@ import {
 	manualRequestSeat,
 	requestSeats
 } from './requestRules';
+import { filesDelegateMotions } from '#lib/helpers/seatRights';
 
 describe('assertRequestTypeFor', () => {
-	it('keeps delegates-only types to delegates', () => {
+	it('keeps delegates-only types to seats that file them', () => {
 		const requestType = { delegatesOnly: true };
-		expect(() =>
-			assertRequestTypeFor({ requestType, conferenceUserType: 'DELEGATE' })
-		).not.toThrow();
-		expect(() =>
-			assertRequestTypeFor({ requestType, conferenceUserType: 'NON_STATE_ACTOR' })
-		).toThrow('only available to delegates');
+		expect(() => assertRequestTypeFor({ requestType, filesDelegateMotions: true })).not.toThrow();
+		expect(() => assertRequestTypeFor({ requestType, filesDelegateMotions: false })).toThrow(
+			'only available to delegates'
+		);
 	});
 	it('lets anybody use other types', () => {
 		expect(() =>
-			assertRequestTypeFor({ requestType: { delegatesOnly: false }, conferenceUserType: 'NSA' })
+			assertRequestTypeFor({ requestType: { delegatesOnly: false }, filesDelegateMotions: false })
 		).not.toThrow();
+	});
+});
+
+describe('filesDelegateMotions', () => {
+	const delegate = (representationType: string, observersVoteOnProcedure: boolean) =>
+		filesDelegateMotions({
+			conferenceUserType: 'DELEGATE',
+			representationType,
+			observersVoteOnProcedure
+		});
+
+	it('delegations file them everywhere, observer states only in the General Assembly', () => {
+		expect(delegate('DELEGATION', false)).toBe(true);
+		expect(delegate('OBSERVER', true)).toBe(true);
+		expect(delegate('OBSERVER', false)).toBe(false);
+	});
+
+	it('NSAs never do', () => {
+		expect(
+			filesDelegateMotions({
+				conferenceUserType: 'NON_STATE_ACTOR',
+				representationType: 'NSA',
+				observersVoteOnProcedure: true
+			})
+		).toBe(false);
 	});
 });
 

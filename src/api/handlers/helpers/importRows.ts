@@ -26,10 +26,11 @@ export function importRows({ data, creatorEmail }: { data: ImportData; creatorEm
 			startDate: data.startDate,
 			endDate: data.endDate
 		},
-		committees: data.committees.map(({ id, name, abbreviation }) => ({
+		committees: data.committees.map(({ id, name, abbreviation, observersVoteOnProcedure }) => ({
 			id,
 			name,
 			abbreviation,
+			observersVoteOnProcedure: observersVoteOnProcedure ?? false,
 			conferenceId
 		})),
 		representations: data.representations.map((representation) => ({

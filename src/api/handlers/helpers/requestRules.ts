@@ -2,15 +2,18 @@ import { GraphQLError } from 'graphql';
 
 const DELEGATES_ONLY = 'This request type is only available to delegates.';
 
-/** A delegates-only request type is refused to anybody but a delegate. */
+/**
+ * A delegates-only request type (the motions of §§ 14 and 15) is refused to a seat that may not
+ * file them: NSAs, and observer states outside the General Assembly.
+ */
 export function assertRequestTypeFor({
 	requestType,
-	conferenceUserType
+	filesDelegateMotions
 }: {
 	requestType: { delegatesOnly: boolean };
-	conferenceUserType: string;
+	filesDelegateMotions: boolean;
 }) {
-	if (requestType.delegatesOnly && conferenceUserType !== 'DELEGATE') {
+	if (requestType.delegatesOnly && !filesDelegateMotions) {
 		throw new GraphQLError(DELEGATES_ONLY);
 	}
 }

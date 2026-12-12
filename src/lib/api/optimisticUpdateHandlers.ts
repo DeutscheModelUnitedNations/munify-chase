@@ -1,3 +1,4 @@
+import { isSeatedState } from '#lib/helpers/seatRights';
 import { gql } from '@urql/core';
 import type {
 	Cache,
@@ -231,6 +232,7 @@ const VOTING_SESSION_DETAILS_FRAGMENT = gql`
 		mode
 		voteName
 		majority
+		substantive
 		withAbstentions
 		deviceVotingStartedAt
 		deviceVotingWindowSeconds
@@ -549,6 +551,7 @@ const COMMITTEE_UPDATE_FIELDS = [
 	'allowRequests',
 	'displayRegionalGroups',
 	'name',
+	'observersVoteOnProcedure',
 	'presentationLayout',
 	'presentationRootFontSize',
 	'presentationResolutionFontSize',
@@ -642,9 +645,14 @@ export const optimistic: OptimisticMutationConfig = {
 			presentationResolutionFontSize: 16,
 			displayRegionalGroups: false,
 			presentationShowRequests: true,
+			observersVoteOnProcedure: false,
 			simpleMajority: 0,
 			twoThirdsMajority: 0,
 			totalPresent: 0,
+			proceduralSimpleMajority: 0,
+			proceduralTwoThirdsMajority: 0,
+			proceduralPresent: 0,
+			observersPresent: 0,
 			members: [],
 			agendaItems: [],
 			presenceEvents: [],
@@ -1317,6 +1325,7 @@ export const optimistic: OptimisticMutationConfig = {
 			mode,
 			majority: args.majority,
 			majorityAmount: args.majorityAmount,
+			substantive: (args.substantive as boolean | null | undefined) ?? true,
 			withAbstentions: args.withAbstentions,
 			voteName: (args.voteName as string | undefined) ?? null,
 			currentStage:
@@ -1829,12 +1838,34 @@ function recomputeCommitteeMajoritiesForMembers(
 		const memberKeys = committeeMemberKeys(cache, committeeId);
 		if (memberKeys.size === 0) continue;
 
-		const totalPresent = idsOfType(memberKeys, 'Committeemember').filter((id) => {
-			if (memberRepresentationType(cache, id) !== 'DELEGATION') return false;
-			if (affected.has(id)) return present;
-			return !!cache.resolve({ __typename: 'Committeemember', id }, 'present');
-		}).length;
-		writeCommitteeMajorities({ cache, committeeId, totalPresent });
+		const presentTypes = idsOfType(memberKeys, 'Committeemember')
+			.filter((id) =>
+				affected.has(id)
+					? present
+					: !!cache.resolve({ __typename: 'Committeemember', id }, 'present')
+			)
+			.map((id) => memberRepresentationType(cache, id));
+		const totalPresent = presentTypes.filter((type) => type === 'DELEGATION').length;
+		// In the General Assembly observer states also vote on procedure. A page that didn't load
+		// the flag leaves the procedural counts alone rather than guess it false.
+		const observersVote = cache.resolve(
+			{ __typename: 'Committee', id: committeeId },
+			'observersVoteOnProcedure'
+		);
+		const proceduralPresent =
+			typeof observersVote !== 'boolean'
+				? null
+				: observersVote
+					? presentTypes.filter((type) => isSeatedState(type as string | null)).length
+					: totalPresent;
+		const observersPresent = presentTypes.filter((type) => type === 'OBSERVER').length;
+		writeCommitteeMajorities({
+			cache,
+			committeeId,
+			totalPresent,
+			proceduralPresent,
+			observersPresent
+		});
 	}
 }
 
@@ -1873,11 +1904,16 @@ function memberRepresentationType(cache: Cache, memberId: string) {
 function writeCommitteeMajorities({
 	cache,
 	committeeId,
-	totalPresent
+	totalPresent,
+	proceduralPresent,
+	observersPresent
 }: {
 	cache: Cache;
 	committeeId: string;
 	totalPresent: number;
+	/** null when unknown: the cached procedural counts stay */
+	proceduralPresent: number | null;
+	observersPresent: number;
 }) {
 	const committee = { __typename: 'Committee', id: committeeId };
 	const customSimple = cache.resolve(committee, 'customSimpleMajority');
@@ -1889,6 +1925,7 @@ function writeCommitteeMajorities({
 				totalPresent
 				simpleMajority
 				twoThirdsMajority
+				observersPresent
 			}
 		`,
 		{
@@ -1899,7 +1936,31 @@ function writeCommitteeMajorities({
 			twoThirdsMajority:
 				typeof customTwoThirds === 'number'
 					? customTwoThirds
-					: calculateMajority(totalPresent, 'twoThirds')
+					: calculateMajority(totalPresent, 'twoThirds'),
+			observersPresent
+		} as Record<string, unknown>
+	);
+	if (proceduralPresent === null) return;
+	cache.writeFragment(
+		gql`
+			fragment CommitteeProceduralMajorityWrite on Committee {
+				id
+				proceduralPresent
+				proceduralSimpleMajority
+				proceduralTwoThirdsMajority
+			}
+		`,
+		{
+			...committee,
+			proceduralPresent,
+			proceduralSimpleMajority:
+				typeof customSimple === 'number'
+					? customSimple
+					: calculateMajority(proceduralPresent, 'simple'),
+			proceduralTwoThirdsMajority:
+				typeof customTwoThirds === 'number'
+					? customTwoThirds
+					: calculateMajority(proceduralPresent, 'twoThirds')
 		} as Record<string, unknown>
 	);
 }
@@ -2410,6 +2471,15 @@ export const updates: UpdatesConfig = {
 				mode: args.mode,
 				voteName: (args.voteName as string | null | undefined) ?? null,
 				majority: args.majority,
+				// A resumed session keeps its kind (the server ignores the argument then)
+				substantive:
+					(created.substantive as boolean | null | undefined) ??
+					(cache.resolve(
+						{ __typename: 'Votingsession', id: created.id as string },
+						'substantive'
+					) as boolean | null | undefined) ??
+					(args.substantive as boolean | null | undefined) ??
+					true,
 				withAbstentions: args.withAbstentions,
 				// Use the server's own values here (this handler runs post-resolution, unlike
 				// `optimistic` above) rather than guessing "now" — a resumed session's window

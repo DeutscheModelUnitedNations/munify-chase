@@ -14,11 +14,45 @@ const base = {
 };
 
 describe('importRows', () => {
+	it('keeps the General Assembly switch and observer states', () => {
+		const rows = importRows({
+			data: {
+				...base,
+				committees: [{ ...base.committees[0], observersVoteOnProcedure: true }],
+				representations: [
+					{ id: 'r', representationType: 'OBSERVER' as const, alpha2Code: 'va', alpha3Code: 'vat' }
+				]
+			},
+			creatorEmail: 'a@x'
+		});
+		expect(rows.committees[0].observersVoteOnProcedure).toBe(true);
+		expect(rows.representations[0].type).toBe('OBSERVER');
+	});
+
+	it('stores country codes lowercase, as the duplicate country checks compare them', () => {
+		const rows = importRows({
+			data: {
+				...base,
+				representations: [
+					{ id: 'r', representationType: 'OBSERVER' as const, alpha2Code: 'VA', alpha3Code: 'VAT' }
+				]
+			},
+			creatorEmail: 'a@x'
+		});
+		expect(rows.representations[0]).toMatchObject({ alpha2Code: 'va', alpha3Code: 'vat' });
+	});
+
 	it('anchors every row in the conference', () => {
 		const rows = importRows({ data: base, creatorEmail: 'a@x' });
 		expect(rows.conference).toMatchObject({ id: 'conf', title: 'Conf' });
 		expect(rows.committees).toEqual([
-			{ id: 'c', name: 'General Assembly', abbreviation: 'GA', conferenceId: 'conf' }
+			{
+				id: 'c',
+				name: 'General Assembly',
+				abbreviation: 'GA',
+				observersVoteOnProcedure: false,
+				conferenceId: 'conf'
+			}
 		]);
 		expect(rows.representations[0]).toMatchObject({ type: 'DELEGATION', conferenceId: 'conf' });
 		expect(rows.conferenceMembers).toEqual([

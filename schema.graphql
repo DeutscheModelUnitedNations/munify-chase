@@ -394,6 +394,8 @@ type Committee {
   """Get the committeeMembers related to this committee"""
   members(limit: Int, offset: Int, orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): [Committeemember!]!
   name: String!
+  observersPresent: Int!
+  observersVoteOnProcedure: Boolean!
   paperSupportThreshold: Int!
 
   """Get the presenceEvents related to this committee"""
@@ -402,6 +404,9 @@ type Committee {
   presentationResolutionFontSize: Int!
   presentationRootFontSize: Int!
   presentationShowRequests: Boolean!
+  proceduralPresent: Int!
+  proceduralSimpleMajority: Int!
+  proceduralTwoThirdsMajority: Int!
 
   """Get the requests related to this committee"""
   requests(limit: Int, offset: Int, orderBy: RequestOrderInputArgument, where: RequestWhereInputArgument): [Request!]!
@@ -457,6 +462,7 @@ input CommitteeOrderInputArgument {
   lastResolutionAdoptionDate: SortingParameter
   managedByDelegator: SortingParameter
   name: SortingParameter
+  observersVoteOnProcedure: SortingParameter
   paperSupportThreshold: SortingParameter
   presentationLayout: SortingParameter
   presentationResolutionFontSize: SortingParameter
@@ -511,6 +517,7 @@ input CommitteeWhereInputArgument {
   managedByDelegator: BooleanWhereInputArgument
   members: CommitteememberWhereInputArgument
   name: StringWhereInputArgument
+  observersVoteOnProcedure: BooleanWhereInputArgument
   paperSupportThreshold: IntWhereInputArgument
   presenceEvents: PresenceeventWhereInputArgument
   presentationLayout: StringWhereInputArgument
@@ -998,6 +1005,7 @@ input ImportDataCommittee {
   abbreviation: String!
   id: ID!
   name: String!
+  observersVoteOnProcedure: Boolean
 }
 
 input ImportDataCommitteeMember {
@@ -1178,6 +1186,7 @@ type Mutation {
   completeRollCallSession(id: ID!): Boolean!
   completeVotingSession(id: ID!, outcome: VotingoutcomeEnum): Boolean!
   concludeResolutionPaperVote(paperId: ID!, votingSessionId: ID!): Resolutionpaper!
+  convertNsaToObserver(alpha2Code: String!, alpha3Code: String!, representationId: ID!, seats: [ObserverSeatInput!]!): Boolean!
   createAgendaItem(commentListId: ID, committeeId: ID!, id: ID, speakersListId: ID, title: String!): Agendaitem!
   createAmendment(id: ID, newContent: String, paperId: ID!, proposerCommitteeMemberId: ID, status: AmendmentstatusEnum, targetClauseId: String, targetOperativeIndex: Int, targetPosition: Int, type: AmendmenttypeEnum!): Amendment!
   createCommittee(abbreviation: String!, conferenceId: ID!, id: ID, name: String!): Committee!
@@ -1263,11 +1272,11 @@ type Mutation {
   setRollCallSessionIndex(currentMemberIndex: Int!, id: ID!): Rollcallsession!
   setVoteForMember(committeeMemberId: ID!, id: ID, sessionId: ID!, vote: VotechoiceEnum!): Votingvote!
   startRollCallSession(committeeId: ID!, id: ID): Rollcallsession!
-  startVotingSession(committeeId: ID!, currentStage: VotingstageEnum, deviceVotingWindowSeconds: Int, id: ID, majority: VotingmajoritytypeEnum!, majorityAmount: Int!, mode: VotingmodeEnum!, voteName: String, withAbstentions: Boolean!): Votingsession!
+  startVotingSession(committeeId: ID!, currentStage: VotingstageEnum, deviceVotingWindowSeconds: Int, id: ID, majority: VotingmajoritytypeEnum!, majorityAmount: Int!, mode: VotingmodeEnum!, substantive: Boolean, voteName: String, withAbstentions: Boolean!): Votingsession!
   submitAmendment(id: ID!): Amendment!
   unlinkOperativeClauseVote(clauseId: String!, paperId: ID!): Boolean!
   updateAmendmentReviewItem(aiObsolete: Boolean, aiObsoleteReason: String, aiRewriteReason: String, aiRewriteSuggestion: String, phase: AmendmentreviewphaseEnum, reviewItemId: ID!, verdictObsolete: Boolean, verdictRewrite: String): Boolean!
-  updateCommittee(abbreviation: String, activeAgendaItemId: ID, allowDelegationsToAddThemselvesToSpeakersList: Boolean, allowRequests: Boolean, displayRegionalGroups: Boolean, id: ID!, name: String, presentationLayout: String, presentationResolutionFontSize: Int, presentationRootFontSize: Int, presentationShowRequests: Boolean, showWhiteboard: Boolean, stateOfDebate: String, status: CommitteestatusEnum, statusHeadline: String, statusUntil: DateTime, whiteboardContent: String): Committee!
+  updateCommittee(abbreviation: String, activeAgendaItemId: ID, allowDelegationsToAddThemselvesToSpeakersList: Boolean, allowRequests: Boolean, displayRegionalGroups: Boolean, id: ID!, name: String, observersVoteOnProcedure: Boolean, presentationLayout: String, presentationResolutionFontSize: Int, presentationRootFontSize: Int, presentationShowRequests: Boolean, showWhiteboard: Boolean, stateOfDebate: String, status: CommitteestatusEnum, statusHeadline: String, statusUntil: DateTime, whiteboardContent: String): Committee!
   updateConference(endDate: Date, hasModeratedCaucus: Boolean, id: ID!, location: String, logoSvg: String, pressWebsite: String, startDate: Date, title: String): Conference!
   updateConferenceUser(committeeMemberId: ID, conferenceMemberId: ID, conferenceUserType: ConferenceusertypeEnum!, id: ID!, name: String): Conferenceuser!
   updatePresenceEvent(committeeId: ID, id: ID!, note: String, present: Boolean, timestamp: DateTime): Presenceevent!
@@ -1289,6 +1298,11 @@ type NsaCard {
   name: String!
   nsaIcon: String
   nsaName: String
+}
+
+input ObserverSeatInput {
+  committeeId: ID!
+  conferenceUserId: ID!
 }
 
 type Operativeclausevote {
@@ -1852,6 +1866,7 @@ input RepresentationWhereInputArgument {
 enum RepresentationtypeEnum {
   DELEGATION
   NSA
+  OBSERVER
   UN
 }
 
@@ -2613,6 +2628,7 @@ type Votingsession {
   """Get the conferenceUsers related to this votingSession"""
   startedBy(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser
   startedByConferenceUserId: ID
+  substantive: Boolean!
   updatedAt: DateTime
   voteName: String
 
@@ -2638,6 +2654,7 @@ input VotingsessionOrderInputArgument {
   mode: SortingParameter
   outcome: SortingParameter
   startedByConferenceUserId: SortingParameter
+  substantive: SortingParameter
   updatedAt: SortingParameter
   voteName: SortingParameter
   votesAbstain: SortingParameter
@@ -2665,6 +2682,7 @@ input VotingsessionWhereInputArgument {
   outcome: VotingoutcomeEnum
   startedBy: ConferenceuserWhereInputArgument
   startedByConferenceUserId: IDWhereInputArgument
+  substantive: BooleanWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
   voteName: StringWhereInputArgument
   votes: VotingvoteWhereInputArgument

@@ -1,0 +1,76 @@
+{
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"default": "false",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "observers_vote_on_procedure",
+				"notNull": true,
+				"schema": "public",
+				"table": "committee",
+				"type": "boolean",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "true",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "substantive",
+				"notNull": true,
+				"schema": "public",
+				"table": "voting_session",
+				"type": "boolean",
+				"typeSchema": null
+			}
+		},
+		{
+			"key": "enums\u0000[\"public\",\"representation_type\"]",
+			"op": "alter",
+			"set": {
+				"values": ["DELEGATION", "NSA", "UN", "OBSERVER"]
+			}
+		}
+	],
+	"dialect": "postgres",
+	"footprints": [
+		{
+			"reads": ["n|sch|public"],
+			"statementTarget": ["enum", "public", "representation_type"],
+			"statementType": "alter_enum",
+			"writes": ["s|enum|public.representation_type"]
+		},
+		{
+			"reads": ["n|tbl|public.committee", "n|sch|public"],
+			"statementTarget": ["column", "public", "committee", "observers_vote_on_procedure"],
+			"statementType": "add_column",
+			"writes": [
+				"s|col|public.committee.observers_vote_on_procedure",
+				"n|col|public.committee.observers_vote_on_procedure",
+				"e|col|public.committee.observers_vote_on_procedure"
+			]
+		},
+		{
+			"reads": ["n|tbl|public.voting_session", "n|sch|public"],
+			"statementTarget": ["column", "public", "voting_session", "substantive"],
+			"statementType": "add_column",
+			"writes": [
+				"s|col|public.voting_session.substantive",
+				"n|col|public.voting_session.substantive",
+				"e|col|public.voting_session.substantive"
+			]
+		}
+	],
+	"id": "db6537bc-bb66-4a7d-9996-d34ececb088b",
+	"prevIds": ["636bbbcb-974e-42eb-a000-c8f8478f979d"],
+	"type": "diff",
+	"version": "9"
+}

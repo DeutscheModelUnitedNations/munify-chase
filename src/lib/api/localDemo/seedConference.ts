@@ -1,3 +1,4 @@
+import { isSeatedState } from '#lib/helpers/seatRights';
 import { gql, type Client } from '@urql/core';
 import type { DocumentNode } from 'graphql';
 import type {
@@ -65,7 +66,7 @@ const LOCAL_DEMO_DELEGATION_CODES = [
 type LocalDemoRepresentation = {
 	__typename: 'Representation';
 	id: string;
-	type: 'DELEGATION' | 'NSA' | 'UN';
+	type: 'DELEGATION' | 'NSA' | 'UN' | 'OBSERVER';
 	name: string | null;
 	alpha2Code: string | null;
 	alpha3Code: string | null;
@@ -106,6 +107,14 @@ const localDemoUnRepresentation: LocalDemoRepresentation = {
 	icon: 'globe',
 	regionalGroup: null
 };
+
+// An observer state: speaks, votes on procedure in this General Assembly, never on substance
+localDemoCommitteeMembers.push({
+	__typename: 'Committeemember' as const,
+	id: 'committeemember-va',
+	present: true,
+	representation: { ...delegationRepresentation('VA'), type: 'OBSERVER' }
+});
 
 localDemoCommitteeMembers.push({
 	__typename: 'Committeemember' as const,
@@ -216,6 +225,11 @@ type LocalDemoCommittee = {
 	totalPresent: number;
 	simpleMajority: number;
 	twoThirdsMajority: number;
+	observersVoteOnProcedure: boolean;
+	proceduralPresent: number;
+	proceduralSimpleMajority: number;
+	proceduralTwoThirdsMajority: number;
+	observersPresent: number;
 	conferenceId: string;
 	conference: Record<string, unknown>;
 } & Record<string, unknown>;
@@ -258,6 +272,11 @@ function makeLocalDemoCommittee(
 		totalPresent: 0,
 		simpleMajority: 0,
 		twoThirdsMajority: 0,
+		observersVoteOnProcedure: false,
+		proceduralPresent: 0,
+		proceduralSimpleMajority: 0,
+		proceduralTwoThirdsMajority: 0,
+		observersPresent: 0,
 		conferenceId: LOCAL_CONFERENCE_ID,
 		conference: {
 			__typename: 'Conference',
@@ -289,6 +308,7 @@ const localDemoCommittee: LocalDemoCommittee = makeLocalDemoCommittee({
 	statusHeadline: 'In session',
 	statusUntil: new Date(now.getTime() + 60 * 60 * 1000),
 	allowDelegationsToAddThemselvesToSpeakersList: false,
+	observersVoteOnProcedure: true,
 	totalPresent: localDemoTotalPresent,
 	simpleMajority: calculateMajority(localDemoTotalPresent, 'simple'),
 	twoThirdsMajority: calculateMajority(localDemoTotalPresent, 'twoThirds')
@@ -994,12 +1014,24 @@ export function resolveLocalDemoQuery(
  * every answer, as the server computes them on every read */
 function refreshLocalDemoMajorities() {
 	for (const committee of localDemoCommittees) {
-		const present = (
+		const presentTypes = (
 			committee.members as { present?: boolean; representation?: { type?: string } }[]
-		).filter((m) => m.present && m.representation?.type === 'DELEGATION').length;
+		)
+			.filter((m) => m.present)
+			.map((m) => m.representation?.type);
+		const present = presentTypes.filter((type) => type === 'DELEGATION').length;
 		committee.totalPresent = present;
 		committee.simpleMajority = calculateMajority(present, 'simple');
 		committee.twoThirdsMajority = calculateMajority(present, 'twoThirds');
+		// committees stored before observer states existed lack the flag
+		committee.observersVoteOnProcedure ??= false;
+		const procedural = committee.observersVoteOnProcedure
+			? presentTypes.filter(isSeatedState).length
+			: present;
+		committee.proceduralPresent = procedural;
+		committee.proceduralSimpleMajority = calculateMajority(procedural, 'simple');
+		committee.proceduralTwoThirdsMajority = calculateMajority(procedural, 'twoThirds');
+		committee.observersPresent = presentTypes.filter((type) => type === 'OBSERVER').length;
 	}
 }
 

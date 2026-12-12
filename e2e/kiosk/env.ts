@@ -1,0 +1,6 @@
+/** Where the kiosk e2e suite runs, shared by its Playwright config and its tests */
+export const PORT = Number(process.env.E2E_KIOSK_PORT ?? 4181);
+export const OIDC_PORT = Number(process.env.E2E_KIOSK_OIDC_PORT ?? 8096);
+export const OIDC_AUTHORITY = `http://127.0.0.1:${OIDC_PORT}/oidc`;
+/** The client id the test signs the kiosk in with, which the server trusts as a display */
+export const KIOSK_CLIENT_ID = 'chase-kiosk';

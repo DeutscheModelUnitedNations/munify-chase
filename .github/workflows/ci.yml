@@ -76,7 +76,7 @@ jobs:
   # Accessibility (e2e/accessibility.spec.ts): axe-core and the keyboard paths in a real browser,
   # over the public pages and the offline demo conference. They need no seeded rows and no sign
   # in, so an empty, migrated database does. The OIDC provider is the oidc-mock the dev server
-  # starts itself.
+  # starts itself. The kiosk suite (e2e/kiosk) follows with its own seeded database.
   e2e:
     runs-on: ubuntu-latest
     services:
@@ -104,6 +104,10 @@ jobs:
       - run: bun run db:migrate
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:e2e
+      # The Pi display kiosk, signed in as a display, against its own seeded chase_e2e database
+      # and dev server (playwright.kiosk.config.ts), on the same postgres service
+      - run: bun run test:e2e:kiosk
+        if: ${{ !cancelled() }}
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

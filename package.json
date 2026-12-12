@@ -161,6 +161,7 @@
 		"test": "vitest run",
 		"coverage": "vitest run --coverage",
 		"test:e2e": "playwright test",
+		"test:e2e:kiosk": "playwright test -c playwright.kiosk.config.ts",
 		"typecheck": "tsc --noEmit",
 		"vite-dev": "vite dev"
 	},

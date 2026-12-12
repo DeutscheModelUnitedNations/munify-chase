@@ -1,5 +1,10 @@
 import { abilityBuilder, schemaBuilder, object, query } from '#api/rumble';
-import { isAdmin, isGlobalAdmin, isTeamInConference } from '#api/services/authHelper';
+import {
+	isAdmin,
+	isGlobalAdmin,
+	isTeamInConference,
+	isDisplayKiosk
+} from '#api/services/authHelper';
 import { userClaims } from './helpers/userClaims';
 
 abilityBuilder.user.allow('read').when(({ oidc }) => {
@@ -68,6 +73,15 @@ schemaBuilder.queryFields((t) => ({
 		resolve: (root, args, ctx) => {
 			ctx.mustBeLoggedIn();
 			return isGlobalAdmin(ctx);
+		}
+	}),
+	// Lets staff-facing pages detect "signed in as the shared Pi kiosk
+	// account" and point the user at their own login instead of showing a
+	// generic/confusing permission error.
+	isDisplayKiosk: t.boolean({
+		resolve: (root, args, ctx) => {
+			ctx.mustBeLoggedIn();
+			return isDisplayKiosk(ctx);
 		}
 	}),
 	currentUserClaims: t.field({

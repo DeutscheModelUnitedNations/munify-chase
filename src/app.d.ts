@@ -11,6 +11,12 @@ declare global {
 			 * WebSocket's connect (`websocket.ts`) when its link token grants the `delegator` role.
 			 */
 			linkCaller?: boolean;
+			// Set by kioskOIDC.ts once it verifies a token against
+			// OIDC_KIOSK_TRUSTED_AUDIENCES — i.e. the request authenticated
+			// through the kiosk's own OIDC application (the OAuth 2.0 Device
+			// Authorization Grant), not the normal browser login flow. See
+			// authHelper.ts's isDisplayKiosk() for how this gates access.
+			isKioskSession?: boolean;
 		}
 		// interface PageData {}
 		// interface PageState {}

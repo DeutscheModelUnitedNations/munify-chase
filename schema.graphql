@@ -386,6 +386,9 @@ type Committee {
   currentOperativeIndex: Int!
   customSimpleMajority: Int
   customTwoThirdsMajority: Int
+
+  """Get the displayDevices related to this committee"""
+  displayDevices(limit: Int, offset: Int, orderBy: DisplaydeviceOrderInputArgument, where: DisplaydeviceWhereInputArgument): [Displaydevice!]!
   displayRegionalGroups: Boolean!
   id: ID!
   lastResolutionAdoptionDate: DateTime
@@ -505,6 +508,7 @@ input CommitteeWhereInputArgument {
   currentOperativeIndex: IntWhereInputArgument
   customSimpleMajority: IntWhereInputArgument
   customTwoThirdsMajority: IntWhereInputArgument
+  displayDevices: DisplaydeviceWhereInputArgument
   displayRegionalGroups: BooleanWhereInputArgument
   id: IDWhereInputArgument
   lastResolutionAdoptionDate: DateTimeWhereInputArgument
@@ -607,6 +611,9 @@ type Conference {
   """Get the committees related to this conference"""
   committees(limit: Int, offset: Int, orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): [Committee!]!
   createdAt: DateTime!
+
+  """Get the displayDevices related to this conference"""
+  displayDevices(limit: Int, offset: Int, orderBy: DisplaydeviceOrderInputArgument, where: DisplaydeviceWhereInputArgument): [Displaydevice!]!
   endDate: Date
   hasModeratedCaucus: Boolean!
   id: ID!
@@ -678,6 +685,7 @@ input ConferenceWhereInputArgument {
   OR: [ConferenceWhereInputArgument!]
   committees: CommitteeWhereInputArgument
   createdAt: DateTimeWhereInputArgument
+  displayDevices: DisplaydeviceWhereInputArgument
   endDate: DateWhereInputArgument
   hasModeratedCaucus: BooleanWhereInputArgument
   id: IDWhereInputArgument
@@ -901,6 +909,68 @@ type DelegationSpeakingStats {
   representationType: String
   speechCount: Int!
   totalSeconds: Int!
+}
+
+type Displaydevice {
+  """Get the committees related to this displayDevice"""
+  committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee
+  committeeId: ID
+
+  """Get the conferences related to this displayDevice"""
+  conference(orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): Conference
+  conferenceId: ID
+  createdAt: DateTime!
+  id: ID!
+  lastSeenAt: DateTime
+  locale: DisplaydevicelocaleEnum
+  name: String
+
+  """Get the users related to this displayDevice"""
+  provisionedBy(orderBy: UserOrderInputArgument, where: UserWhereInputArgument): User
+  provisionedByUserId: ID
+  revoked: Boolean!
+  timezone: String
+  updatedAt: DateTime
+}
+
+input DisplaydeviceOrderInputArgument {
+  committeeId: SortingParameter
+  conferenceId: SortingParameter
+  createdAt: SortingParameter
+  id: SortingParameter
+  lastSeenAt: SortingParameter
+  locale: SortingParameter
+  name: SortingParameter
+  provisionedByUserId: SortingParameter
+  revoked: SortingParameter
+  timezone: SortingParameter
+  updatedAt: SortingParameter
+}
+
+input DisplaydeviceWhereInputArgument {
+  AND: [DisplaydeviceWhereInputArgument!]
+  NOT: DisplaydeviceWhereInputArgument
+  OR: [DisplaydeviceWhereInputArgument!]
+  committee: CommitteeWhereInputArgument
+  committeeId: IDWhereInputArgument
+  conference: ConferenceWhereInputArgument
+  conferenceId: IDWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  lastSeenAt: DateTimeWhereInputArgument
+  locale: DisplaydevicelocaleEnum
+  name: StringWhereInputArgument
+  provisionedBy: UserWhereInputArgument
+  provisionedByUserId: IDWhereInputArgument
+  revoked: BooleanWhereInputArgument
+  timezone: StringWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
+}
+
+enum DisplaydevicelocaleEnum {
+  de
+  en
+  pt
 }
 
 """
@@ -1173,6 +1243,7 @@ type Mutation {
   addPaperEditor(conferenceUserId: ID!, id: ID, paperId: ID!): Papereditor!
   addPaperSponsor(committeeMemberId: ID, id: ID, paperId: ID!): Papersponsor!
   addSpeakerOnList(committeeMemberId: ID, conferenceMemberId: ID, id: ID, position: Int, speakersListId: ID!): Speakeronlist!
+  assignDisplayDevice(committeeId: ID, conferenceId: ID, id: ID!, locale: DisplaydevicelocaleEnum, name: String, timezone: String): Displaydevice!
   castDeviceVote(committeeMemberId: ID, id: ID, sessionId: ID!, vote: VotechoiceEnum!): Votingvote!
   clearSpeakersList(id: ID!): Speakerslist!
   completeRollCallSession(id: ID!): Boolean!
@@ -1198,6 +1269,7 @@ type Mutation {
   deleteConference(id: ID!): Boolean!
   deleteConferenceMember(id: ID!): Boolean!
   deleteConferenceUser(id: ID!): Boolean!
+  deleteDisplayDevice(id: ID!): Boolean!
   deletePaperShareCode(id: ID!): Boolean!
   deletePresenceEvent(id: ID!): Presenceevent!
   deleteRepresentation(id: ID!): Boolean!
@@ -1232,6 +1304,7 @@ type Mutation {
     id: ID
   ): Presenceevent!
   redeemPaperShareCode(code: String!): Boolean!
+  registerDisplayDevice(id: ID!): Displaydevice!
   rejectAmendment(id: ID!): Amendment!
   removeAmendmentSponsor(id: ID!): Boolean!
   removePaperEditor(id: ID!): Boolean!
@@ -1259,6 +1332,7 @@ type Mutation {
   setActiveAmendment(amendmentId: ID, committeeId: ID!): Committee!
   setActiveDraftResolution(committeeId: ID!, paperId: ID): Committee!
   setCommitteeResolutionToggles(amendmentSponsoringOpen: Boolean, amendmentSubmissionOpen: Boolean, committeeId: ID!, currentOperativeIndex: Int, supportReevaluationOpen: Boolean): Committee!
+  setDisplayDeviceRevoked(id: ID!, revoked: Boolean!): Displaydevice!
   setPresenceForCommitteeMembers(ids: [ID!]!, present: Boolean!, rollCallSessionId: ID): [Committeemember!]!
   setRollCallSessionIndex(currentMemberIndex: Int!, id: ID!): Rollcallsession!
   setVoteForMember(committeeMemberId: ID!, id: ID, sessionId: ID!, vote: VotechoiceEnum!): Votingvote!
@@ -1645,6 +1719,12 @@ type Query {
   """List all conferences"""
   conferences(limit: Int, offset: Int, orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): [Conference!]!
   currentUserClaims: UserClaims!
+
+  """Get a single displayDevice by ID"""
+  displayDevice(id: ID!): Displaydevice!
+
+  """List all displayDevices"""
+  displayDevices(limit: Int, offset: Int, orderBy: DisplaydeviceOrderInputArgument, where: DisplaydeviceWhereInputArgument): [Displaydevice!]!
   hasAiProviders: Boolean!
   identityKeys: IdentityKeys!
 
@@ -1653,6 +1733,7 @@ type Query {
 
   """List all instanceLinks"""
   instanceLinks(limit: Int, offset: Int, orderBy: InstancelinkOrderInputArgument, where: InstancelinkWhereInputArgument): [Instancelink!]!
+  isDisplayKiosk: Boolean!
   isGlobalAdmin: Boolean!
   missionControlPulse(conferenceId: ID!): MissionControlPulse
   myStats(conferenceId: ID!): PersonalStats
@@ -2398,6 +2479,12 @@ type Subscription {
   """List all conferences"""
   conferences(limit: Int, offset: Int, orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): [Conference!]!
 
+  """Get a single displayDevice by ID"""
+  displayDevice(id: ID!): Displaydevice!
+
+  """List all displayDevices"""
+  displayDevices(limit: Int, offset: Int, orderBy: DisplaydeviceOrderInputArgument, where: DisplaydeviceWhereInputArgument): [Displaydevice!]!
+
   """Get a single instanceLink by ID"""
   instanceLink(id: ID!): Instancelink!
 
@@ -2517,6 +2604,9 @@ type User {
   id: ID!
   locale: String
   preferredUsername: String!
+
+  """Get the displayDevices related to this user"""
+  provisionedDisplayDevices(limit: Int, offset: Int, orderBy: DisplaydeviceOrderInputArgument, where: DisplaydeviceWhereInputArgument): [Displaydevice!]!
   updatedAt: DateTime
 }
 
@@ -2552,6 +2642,7 @@ input UserWhereInputArgument {
   id: IDWhereInputArgument
   locale: StringWhereInputArgument
   preferredUsername: StringWhereInputArgument
+  provisionedDisplayDevices: DisplaydeviceWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
 }
 

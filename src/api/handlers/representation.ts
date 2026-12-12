@@ -9,9 +9,9 @@ import {
 } from '#api/rumble';
 import {
 	isAdminInConference,
-	isParticipantInConference,
 	linkedDelegator,
-	SYNCED_CONFERENCE
+	SYNCED_CONFERENCE,
+	readableInConference
 } from '#api/services/authHelper';
 import {
 	assertFindFirstExists,
@@ -41,7 +41,7 @@ abilityBuilder.representation.allow('read').when(
 
 abilityBuilder.representation.allow('read').when((ctx) => {
 	return {
-		where: isParticipantInConference(ctx)
+		where: readableInConference(ctx)
 	};
 });
 

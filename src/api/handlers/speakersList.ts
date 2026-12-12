@@ -10,7 +10,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { assertFindFirstExists, mapNullFieldsToUndefined } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
-import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
+import { isTeamInConference, readableInConference } from '#api/services/authHelper';
 import type { HandlerContext, Transaction } from './helpers/scopedLookups';
 import {
 	derivePhase,
@@ -23,7 +23,7 @@ abilityBuilder.speakersList.allow('read').when((ctx) => {
 	return {
 		where: {
 			agendaItem: {
-				committee: isParticipantInConference(ctx)
+				committee: readableInConference(ctx)
 			}
 		}
 	};

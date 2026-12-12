@@ -8,12 +8,14 @@ import {
 	schemaBuilder
 } from '#api/rumble';
 import {
+	isDisplayKiosk,
 	isParticipantInConference,
 	isTeamInConference,
 	isPaperAuthor,
 	sessionUserId,
 	linkedDelegator,
-	SYNCED_CONFERENCE
+	SYNCED_CONFERENCE,
+	readableInConference
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
@@ -74,6 +76,9 @@ abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
 });
 
 abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
+	if (isDisplayKiosk(ctx)) {
+		return { where: { committee: readableInConference(ctx) } };
+	}
 	return {
 		where: {
 			OR: [
@@ -111,6 +116,13 @@ const ref = object({ table: 'resolutionPaper' });
 const statusEnum = enum_({ tsName: 'paperStatus' });
 
 const pubsub = rumblePubsub({ table: 'resolutionPaper' });
+// This handler updates `committee.lastResolutionAdoptionDate` on adoption
+// (below) but otherwise never touches committee rows — without notifying
+// committee's own pubsub too, subscribers watching a committee (mission-
+// control, kiosk, the chair's presentation view) never get pushed that
+// change, so the adoption confetti/banner only ever appeared on a page
+// freshly loaded after the fact, never live on one already open.
+const committeePubsub = rumblePubsub({ table: 'committee' });
 const snapshotPubsub = rumblePubsub({ table: 'paperContentSnapshot' });
 
 query({ table: 'resolutionPaper' });
@@ -311,6 +323,7 @@ async function setChairStatus({
 		.update(schema.committee)
 		.set({ lastResolutionAdoptionDate: new Date() })
 		.where(eq(schema.committee.id, paper.committeeId));
+	committeePubsub.updated(paper.committeeId);
 }
 
 function assertChair(isChair: boolean, message: string) {
@@ -382,6 +395,7 @@ async function concludeVote({
 			.set({ lastResolutionAdoptionDate: new Date() })
 			.where(eq(schema.committee.id, paperForCommittee.committeeId));
 	});
+	committeePubsub.updated(paperForCommittee.committeeId);
 }
 
 schemaBuilder.mutationFields((t) => ({

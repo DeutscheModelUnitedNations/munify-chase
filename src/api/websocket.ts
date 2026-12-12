@@ -13,6 +13,7 @@ import type { Context } from './context';
 import { isLinkCall } from './services/link/linkCaller';
 import { LINK_TOKEN_HEADER } from './services/link/linkAuth';
 import { logger } from '#lib/logger';
+import { guardedExecute } from './services/kioskWriteGuard';
 
 const wsLogger = logger.child({ name: 'wss' });
 
@@ -33,6 +34,8 @@ type Verdict = false | undefined;
 createWs(
 	useServer as unknown as (options: unknown, ws: typeof gqlWSS) => void,
 	{
+		// graphql-ws runs mutations too, past Yoga's kioskWriteGuardPlugin.
+		execute: guardedExecute,
 		onConnect: (wsCtx: {
 			connectionParams?: unknown;
 			extra: { socket: WebSocket; request: IncomingMessage };

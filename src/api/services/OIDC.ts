@@ -12,6 +12,34 @@ import {
 import { makeOIDC } from '@m1212e/sveltekit-oidc';
 import { userRowOfClaims } from './oidcClaims';
 
+/**
+ * Upserts the `user` row for an OIDC identity, and syncs its name onto any
+ * `conferenceUser` rows already keyed by that email (conferenceUser is created
+ * by email up front, before the person's first login).
+ *
+ * Shared by the browser login callback and kioskOIDC.ts: both are places a
+ * request can first prove an OIDC identity, and ability lookups key off
+ * `user.id`/`user.email`, so both need "a validated identity has a `user` row".
+ */
+export async function upsertUserFromClaims(claims: Record<string, unknown>) {
+	const { id, fields, fullName } = userRowOfClaims({
+		claims,
+		defaultLocale: PUBLIC_DEFAULT_LOCALE
+	});
+	await db
+		.insert(schema.user)
+		.values({ id, ...fields })
+		.onConflictDoUpdate({ target: schema.user.id, set: fields });
+
+	// Sync full name to cpnf user too
+	if (fullName) {
+		await db
+			.update(schema.conferenceUser)
+			.set({ name: fullName })
+			.where(eq(schema.conferenceUser.userEmail, fields.email));
+	}
+}
+
 export const OIDC = !building
 	? await makeOIDC({
 			development: dev,
@@ -26,22 +54,7 @@ export const OIDC = !building
 			allowBearerToken: true,
 			async userLoggedInSuccessfully({ user, accessTokenClaims, idTokenClaims }) {
 				// `user` only carries the standard claims, Logto's `username` lives in the raw ones
-				const { id, fields, fullName } = userRowOfClaims({
-					claims: { ...accessTokenClaims, ...idTokenClaims, ...user },
-					defaultLocale: PUBLIC_DEFAULT_LOCALE
-				});
-				await db
-					.insert(schema.user)
-					.values({ id, ...fields })
-					.onConflictDoUpdate({ target: schema.user.id, set: fields });
-
-				// Sync full name to cpnf user too
-				if (fullName) {
-					await db
-						.update(schema.conferenceUser)
-						.set({ name: fullName })
-						.where(eq(schema.conferenceUser.userEmail, fields.email));
-				}
+				await upsertUserFromClaims({ ...accessTokenClaims, ...idTokenClaims, ...user });
 			}
 		})
 	: ({} as Awaited<ReturnType<typeof makeOIDC>>);

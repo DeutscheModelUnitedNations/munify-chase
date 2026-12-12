@@ -8,10 +8,10 @@ import {
 	schemaBuilder
 } from '#api/rumble';
 import {
-	isParticipantInConference,
 	isTeamInConference,
 	committeeMemberForPaper,
-	isAmendmentProposer
+	isAmendmentProposer,
+	readableInConference
 } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
@@ -30,7 +30,7 @@ import { countPresentDelegations } from './helpers/scopedLookups';
 abilityBuilder.amendment.allow('read').when((ctx) => {
 	return {
 		where: {
-			paper: { committee: isParticipantInConference(ctx) }
+			paper: { committee: readableInConference(ctx) }
 		}
 	};
 });

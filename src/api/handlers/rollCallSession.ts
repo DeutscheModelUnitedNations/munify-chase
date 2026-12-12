@@ -1,14 +1,14 @@
 import { db, schema } from '#api/db/db';
 import { abilityBuilder, schemaBuilder, object, pubsub as rumblePubsub, query } from '#api/rumble';
-import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
+import { isTeamInConference, readableInConference } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { findUpdatableCommittee, type HandlerContext } from './helpers/scopedLookups';
 import { sessionStartColumns, setActiveSession } from './helpers/committeeSessions';
 
-abilityBuilder.rollCallSession.allow('read').when((ctx) => ({
-	where: { committee: isParticipantInConference(ctx) }
-}));
+abilityBuilder.rollCallSession.allow('read').when((ctx) => {
+	return { where: { committee: readableInConference(ctx) } };
+});
 
 abilityBuilder.rollCallSession.allow('update').when((ctx) => ({
 	where: { committee: isTeamInConference(ctx) }

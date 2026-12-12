@@ -9,9 +9,9 @@ import {
 } from '#api/rumble';
 import {
 	isTeamInConference,
-	isParticipantInConference,
 	linkedDelegator,
-	SYNCED_CONFERENCE
+	SYNCED_CONFERENCE,
+	readableInConference
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { eq } from 'drizzle-orm';
@@ -31,9 +31,9 @@ import {
 	votingSessionStart
 } from './helpers/votingRules';
 
-abilityBuilder.votingSession.allow('read').when((ctx) => ({
-	where: { committee: isParticipantInConference(ctx) }
-}));
+abilityBuilder.votingSession.allow('read').when((ctx) => {
+	return { where: { committee: readableInConference(ctx) } };
+});
 
 // The outcome of the vote that concluded a paper, for the linked DELEGATOR (`docs/plans/delegator-link.md`).
 abilityBuilder.votingSession.allow('read').when(
@@ -47,9 +47,9 @@ abilityBuilder.votingSession.allow('update').when((ctx) => ({
 	where: { committee: isTeamInConference(ctx) }
 }));
 
-abilityBuilder.votingVote.allow('read').when((ctx) => ({
-	where: { votingSession: { committee: isParticipantInConference(ctx) } }
-}));
+abilityBuilder.votingVote.allow('read').when((ctx) => {
+	return { where: { votingSession: { committee: readableInConference(ctx) } } };
+});
 
 abilityBuilder.votingVote.allow('update').when((ctx) => ({
 	where: { votingSession: { committee: isTeamInConference(ctx) } }
@@ -263,7 +263,10 @@ schemaBuilder.mutationFields((t) => ({
 			const resultId = await db.transaction(async (tx) => {
 				// Defense in depth: only accept votes for the session the committee is currently
 				// running, so stale clients cannot write votes into a superseded session.
-				await findActiveSession(tx, args.sessionId);
+				const session = await findActiveSession(tx, args.sessionId);
+				// upsertVote writes past the votingVote `update` ability, so check chair rights here:
+				// without it any participant could set any seat's vote.
+				await findUpdatableCommittee(ctx, session.committeeId, tx);
 				return upsertVote({ tx, ...args });
 			});
 

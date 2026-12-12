@@ -2,12 +2,12 @@ import { db, schema } from '#api/db/db';
 import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
 import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
-import { isParticipantInConference } from '#api/services/authHelper';
+import { readableInConference } from '#api/services/authHelper';
 
 abilityBuilder.agendaItem.allow('read').when((ctx) => {
 	return {
 		where: {
-			committee: isParticipantInConference(ctx)
+			committee: readableInConference(ctx)
 		}
 	};
 });

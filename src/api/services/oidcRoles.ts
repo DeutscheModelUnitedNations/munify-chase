@@ -2,7 +2,9 @@
  * The system roles the identity provider grants. `delegator` is the linked MUNify DELEGATOR's
  * (`#api/services/link/linkAuth`): only its link token grants it, never a person's session.
  */
-const oidcRoles = ['admin', 'member', 'service_user', 'delegator'] as const;
+// 'service_user' was the shared display-kiosk account's role; kiosk access is now decided by
+// session type (isKioskSession, see kioskOIDC.ts and authHelper.ts's isDisplayKiosk()).
+const oidcRoles = ['admin', 'member', 'delegator'] as const;
 
 export type OidcRole = (typeof oidcRoles)[number];
 

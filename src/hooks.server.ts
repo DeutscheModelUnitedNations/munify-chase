@@ -6,6 +6,7 @@ import '#api/websocket';
 import { paraglideMiddleware } from '#lib/paraglide/server';
 import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
 import { OIDC } from '#api/services/OIDC';
+import { kioskOIDCHandle } from '#api/services/kioskOIDC';
 import { locales, baseLocale, cookieName, cookieMaxAge } from '#lib/paraglide/runtime';
 import { isLocalConferencePath } from '#lib/state/localDemo.svelte';
 import { building } from '$app/env';
@@ -23,6 +24,33 @@ export const init: ServerInit = async () => {
 };
 
 const TAURI_ORIGIN = 'tauri://localhost';
+const KIOSK_BOOTSTRAP_ORIGIN = 'http://127.0.0.1:8081';
+
+/**
+ * `csrf.trustedOrigins` (vite.config.ts) exempts KIOSK_BOOTSTRAP_ORIGIN
+ * from SvelteKit's CSRF check so the Pi kiosk's cross-origin form POST to
+ * /api/kiosk/session can go through. That exemption is unavoidably global —
+ * `trustedOrigins` is a flat origin allowlist with no path/method scoping,
+ * and SvelteKit's own check runs inside `respond()` before any `handle` hook
+ * is invoked, so a hook can't intercept or narrow it from the inside. What a
+ * hook *can* do is run after the fact and reject anything that used the
+ * exemption for something other than the one request it exists for — closing
+ * the gap where any other local dev server someone happens to run on
+ * 127.0.0.1:8081 could otherwise forge cross-origin form POSTs to any other
+ * mutating route on this deployment while claiming the same origin.
+ */
+const kioskOriginScope: Handle = ({ event, resolve }) => {
+	const origin = event.request.headers.get('origin');
+	if (origin !== KIOSK_BOOTSTRAP_ORIGIN) return resolve(event);
+
+	const isKioskSessionPost =
+		event.request.method === 'POST' && event.url.pathname === '/api/kiosk/session';
+	if (!isKioskSessionPost) {
+		return new Response('Cross-site request forbidden', { status: 403 });
+	}
+
+	return resolve(event);
+};
 
 /** Allow the Tauri desktop shell (origin tauri://localhost) to reach the API. */
 const tauriCors: Handle = async ({ event, resolve }) => {
@@ -84,9 +112,14 @@ const linkHandle: Handle = async ({ event, resolve }) => {
 };
 
 export const handle: Handle = sequence(
+	kioskOriginScope,
 	tauriCors,
 	linkHandle,
 	oidcOrLocalDemoBypass,
+	// Runs unconditionally after oidcOrLocalDemoBypass, not only as a fallback — see
+	// the doc comment on kioskOIDCHandle in kioskOIDC.ts for why it can't be
+	// gated on whether OIDC.handle already set a session.
+	kioskOIDCHandle,
 	localeRedirect,
 	({ event, resolve }) =>
 		// Without a url locale strategy the middleware's request equals event.request, so

@@ -1,0 +1,345 @@
+{
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"entityType": "tables",
+				"isRlsEnabled": false,
+				"name": "display_device",
+				"schema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"entityType": "enums",
+				"name": "display_device_locale",
+				"schema": "public",
+				"values": ["en", "de", "pt"]
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "id",
+				"notNull": true,
+				"schema": "public",
+				"table": "display_device",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "created_at",
+				"notNull": true,
+				"schema": "public",
+				"table": "display_device",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "updated_at",
+				"notNull": false,
+				"schema": "public",
+				"table": "display_device",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "name",
+				"notNull": false,
+				"schema": "public",
+				"table": "display_device",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "false",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "revoked",
+				"notNull": true,
+				"schema": "public",
+				"table": "display_device",
+				"type": "boolean",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "conference_id",
+				"notNull": false,
+				"schema": "public",
+				"table": "display_device",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "committee_id",
+				"notNull": false,
+				"schema": "public",
+				"table": "display_device",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "last_seen_at",
+				"notNull": false,
+				"schema": "public",
+				"table": "display_device",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "locale",
+				"notNull": false,
+				"schema": "public",
+				"table": "display_device",
+				"type": "display_device_locale",
+				"typeSchema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "timezone",
+				"notNull": false,
+				"schema": "public",
+				"table": "display_device",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "provisioned_by_user_id",
+				"notNull": false,
+				"schema": "public",
+				"table": "display_device",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["conference_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "display_device_conference_id_conference_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "SET NULL",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "display_device",
+				"tableTo": "conference"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["committee_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "display_device_committee_id_committee_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "SET NULL",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "display_device",
+				"tableTo": "committee"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["provisioned_by_user_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "display_device_provisioned_by_user_id_user_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "SET NULL",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "display_device",
+				"tableTo": "user"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["id"],
+				"entityType": "pks",
+				"name": "display_device_pkey",
+				"nameExplicit": false,
+				"schema": "public",
+				"table": "display_device"
+			}
+		}
+	],
+	"dialect": "postgres",
+	"footprints": [
+		{
+			"reads": ["n|sch|public"],
+			"statementTarget": ["enum", "public", "display_device_locale"],
+			"statementType": "create_enum",
+			"writes": [
+				"s|enum|public.display_device_locale",
+				"n|enum|public.display_device_locale",
+				"e|enum|public.display_device_locale",
+				"n|type|public.display_device_locale"
+			]
+		},
+		{
+			"reads": ["n|sch|public", "n|enum|public.display_device_locale"],
+			"statementTarget": ["table", "public", "display_device"],
+			"statementType": "create_table",
+			"writes": [
+				"s|tbl|public.display_device",
+				"n|tbl|public.display_device",
+				"e|tbl|public.display_device",
+				"n|rel|public.display_device",
+				"n|type|public.display_device",
+				"n|rel|public.display_device_pkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.display_device",
+				"n|sch|public",
+				"n|tbl|public.conference",
+				"n|sch|public",
+				"n|col|public.display_device.conference_id",
+				"n|col|public.conference.id",
+				"e|uniqueness|public.conference.id"
+			],
+			"statementTarget": ["table", "public", "display_device"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.display_device.display_device_conference_id_conference_id_fkey",
+				"n|fk|public.display_device.display_device_conference_id_conference_id_fkey",
+				"e|fk|public.display_device.display_device_conference_id_conference_id_fkey",
+				"n|con|public.display_device.display_device_conference_id_conference_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.display_device",
+				"n|sch|public",
+				"n|tbl|public.committee",
+				"n|sch|public",
+				"n|col|public.display_device.committee_id",
+				"n|col|public.committee.id",
+				"e|uniqueness|public.committee.id"
+			],
+			"statementTarget": ["table", "public", "display_device"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.display_device.display_device_committee_id_committee_id_fkey",
+				"n|fk|public.display_device.display_device_committee_id_committee_id_fkey",
+				"e|fk|public.display_device.display_device_committee_id_committee_id_fkey",
+				"n|con|public.display_device.display_device_committee_id_committee_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.display_device",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.display_device.provisioned_by_user_id",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			],
+			"statementTarget": ["table", "public", "display_device"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.display_device.display_device_provisioned_by_user_id_user_id_fkey",
+				"n|fk|public.display_device.display_device_provisioned_by_user_id_user_id_fkey",
+				"e|fk|public.display_device.display_device_provisioned_by_user_id_user_id_fkey",
+				"n|con|public.display_device.display_device_provisioned_by_user_id_user_id_fkey"
+			]
+		}
+	],
+	"id": "6be8889c-537c-4715-ac1b-3474786680d4",
+	"prevIds": ["636bbbcb-974e-42eb-a000-c8f8478f979d"],
+	"type": "diff",
+	"version": "9"
+}

@@ -4,6 +4,7 @@ import { parseCookie as parseCookies, type SerializeOptions } from 'cookie';
 import { HOST_HEADER, ORIGIN, PORT_HEADER, PROTOCOL_HEADER } from '$app/env/private';
 import { requestOrigin, toHeaders } from './nodeHeaders';
 import { OIDC } from './OIDC';
+import { kioskOIDCHandle } from './kioskOIDC';
 import { context } from '#api/context';
 
 function getRequestOrigin(headers: IncomingMessage['headers']): string {
@@ -68,6 +69,16 @@ export async function authenticatedEvent(source: Pick<IncomingMessage, 'headers'
 	await OIDC.handle({
 		event,
 		resolve: (resolved) => {
+			event = resolved;
+			return Promise.resolve(new Response());
+		}
+	});
+	// Unconditionally, as in hooks.server.ts's `handle` sequence: OIDC.handle can accept a kiosk
+	// device-flow token via its introspection fallback without flagging it, so without this a
+	// kiosk's subscriptions would run as the person's normal, writable session (see kioskOIDC.ts).
+	await kioskOIDCHandle({
+		event,
+		resolve: (resolved: RequestEvent) => {
 			event = resolved;
 			return Promise.resolve(new Response());
 		}

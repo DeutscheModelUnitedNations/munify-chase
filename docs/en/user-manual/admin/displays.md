@@ -12,6 +12,7 @@ A display is a Raspberry Pi with the CHASE display image, connected to a screen 
 
 1. Switch the Pi on. Without a network it first offers its own WiFi, where you choose the venue's WiFi.
 2. The screen shows a QR code to sign in. Scan it and sign in with your own CHASE account. The display stays read-only whatever your role is.
+   Only team members, conference admins and Global Admins can pair a display, a delegate account is refused. The display shows only conferences whose team you're on, unless you're a Global Admin.
 3. The screen then shows a pairing QR code and the display's device ID. Scan it to open **Displays** with this display highlighted.
 
 ## Assigning a display

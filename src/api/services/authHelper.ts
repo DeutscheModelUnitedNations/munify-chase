@@ -40,7 +40,14 @@ export function sessionUserId(ctx: Context) {
  * New read rules built on these helpers stay closed to displays without anyone thinking of it.
  */
 export function isGlobalAdmin(ctx: Context) {
-	if (isDisplayKiosk(ctx)) return false;
+	return !isDisplayKiosk(ctx) && isGlobalAdminPerson(ctx);
+}
+
+/**
+ * Whether the signed-in person is a global admin, also on a display, where they get none of an
+ * admin's rights (`isGlobalAdmin`). Only for checking who set a display up.
+ */
+export function isGlobalAdminPerson(ctx: Context) {
 	if (ctx.hasRole('admin')) return true;
 	try {
 		const user = ctx.mustBeLoggedIn();
@@ -120,7 +127,18 @@ export function readableConference(ctx: Context) {
 	if (!isDisplayKiosk(ctx)) return isParticipant(ctx);
 	const userId = sessionUserId(ctx);
 	if (!userId) return NO_ROWS;
-	return { displayDevices: { revoked: false, provisionedByUserId: userId } };
+	const paired = { displayDevices: { revoked: false, provisionedByUserId: userId } };
+	// Displays are set up by staff, never by delegates: a global admin, or the conference's team.
+	// Checked on every read, so a person who is no longer on the team takes their displays along
+	return isGlobalAdminPerson(ctx) ? paired : { ...paired, users: staffMembership(userId) };
+}
+
+/** A conference user row of `userId` on a conference's team (ADMIN or TEAM) */
+export function staffMembership(userId: string) {
+	return {
+		user: { id: userId },
+		conferenceUserType: { in: ['ADMIN' as const, 'TEAM' as const] }
+	};
 }
 
 /** `readableConference` for a row that belongs to a conference. */

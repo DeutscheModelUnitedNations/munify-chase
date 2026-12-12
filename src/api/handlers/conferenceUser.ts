@@ -14,6 +14,7 @@ import {
 	isParticipantInConference,
 	isTeamInConference,
 	linkedDelegator,
+	readableInConference,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
 import { GraphQLError } from 'graphql';
@@ -57,6 +58,16 @@ abilityBuilder.conferenceUser.allow('read').when((ctx) => {
 			createdAt: true,
 			updatedAt: true
 		}
+	};
+});
+
+// A display shows a delegate's request under their seat, and a request the delegate filed
+// themselves reaches the seat only through their conference user: the seat links, nothing else
+abilityBuilder.conferenceUser.allow('read').when((ctx) => {
+	if (!isDisplayKiosk(ctx)) return undefined;
+	return {
+		where: readableInConference(ctx),
+		columns: { id: true, conferenceId: true, committeeMemberId: true, conferenceMemberId: true }
 	};
 });
 

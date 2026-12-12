@@ -17,8 +17,10 @@ no mouse, no per-device configuration in the image.
      after joining; QR P is the fallback if it doesn't.
 2. **OIDC sign-in** — the `chase-kiosk-auth` service runs the OAuth 2.0
    Device Authorization Grant against the kiosk's own Logto Application.
-   Chromium shows **QR #1** (the Logto verification URL). Any team member
-   scans it and signs in with their **own** CHASE credentials — there's no
+   Chromium shows **QR #1** (the Logto verification URL). A team member,
+   conference admin or global admin (never a delegate: CHASE refuses to
+   register a display signed in by one, and a display only reads
+   conferences whose team its person is on, unless a global admin) scans it and signs in with their **own** CHASE credentials — there's no
    shared display account to manage or leak. CHASE tells device-flow
    sessions apart from normal browser logins by _how_ they authenticated
    (which Logto Application issued the token), not by who the person is,

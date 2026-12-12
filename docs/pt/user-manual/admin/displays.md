@@ -12,6 +12,7 @@ Uma tela é um Raspberry Pi com a imagem de tela do CHASE, ligado a um monitor o
 
 1. Ligue o Pi. Sem rede, oferece primeiro a sua própria rede WiFi, onde escolhe o WiFi do local.
 2. O ecrã mostra um código QR para iniciar sessão. Leia-o e inicie sessão com a sua própria conta CHASE. A tela fica só de leitura, seja qual for a sua função.
+   Só membros da equipa, administradores da conferência e administradores globais podem emparelhar uma tela, uma conta de delegado é recusada. A tela mostra só conferências de cuja equipa faz parte, a menos que seja administrador global.
 3. Depois, o ecrã mostra um código QR de emparelhamento e o ID do dispositivo. Leia-o para abrir **Telas** com esta tela destacada.
 
 ## Atribuir uma tela

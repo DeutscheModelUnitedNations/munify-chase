@@ -9,7 +9,8 @@ const {
 	isAdmin,
 	isAdminInConference,
 	isParticipantInConference,
-	isPaperAuthor
+	isPaperAuthor,
+	isGlobalAdminPerson
 } = await import('./authHelper');
 
 type Ctx = Parameters<typeof readableConference>[0];
@@ -23,8 +24,15 @@ const ctx = (isKioskSession: boolean, { admin = false } = {}) =>
 	}) as unknown as Ctx;
 
 describe('readableConference', () => {
-	test('a kiosk reads only conferences of displays its person paired', () => {
+	test("a kiosk reads only conferences of displays its person paired, on that conference's team", () => {
 		expect(readableConference(ctx(true))).toEqual({
+			displayDevices: { revoked: false, provisionedByUserId: 'user-1' },
+			users: { user: { id: 'user-1' }, conferenceUserType: { in: ['ADMIN', 'TEAM'] } }
+		});
+	});
+
+	test("a global admin's kiosk needs no membership, only the display it paired", () => {
+		expect(readableConference(ctx(true, { admin: true }))).toEqual({
 			displayDevices: { revoked: false, provisionedByUserId: 'user-1' }
 		});
 	});
@@ -52,9 +60,8 @@ describe('a display, whoever signed it in', () => {
 		expect(isAdminInConference(display)).toEqual({ conference: nothing });
 	});
 
-	test('still reads the conferences of the displays its person paired', () => {
-		expect(readableConference(display)).toEqual({
-			displayDevices: { revoked: false, provisionedByUserId: 'user-1' }
-		});
+	test('is still known as set up by a global admin', () => {
+		expect(isGlobalAdminPerson(display)).toBe(true);
+		expect(isGlobalAdminPerson(ctx(true))).toBe(false);
 	});
 });

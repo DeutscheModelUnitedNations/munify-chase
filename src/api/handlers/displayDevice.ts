@@ -11,7 +11,9 @@ import {
 	isAdminInConference,
 	isDisplayKiosk,
 	isGlobalAdmin,
-	isTeamInConference
+	isGlobalAdminPerson,
+	isTeamInConference,
+	staffMembership
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
@@ -131,6 +133,17 @@ schemaBuilder.mutationFields((t) => ({
 			}
 
 			const provisionedByUserId = ctx.mustBeLoggedIn().sub;
+			// Staff set displays up, never delegates: a global admin or a conference's team
+			const staff =
+				isGlobalAdminPerson(ctx) ||
+				!!(await db.query.conferenceUser.findFirst({
+					where: staffMembership(provisionedByUserId),
+					columns: { id: true }
+				}));
+			if (!staff) {
+				throw new GraphQLError('Only team members and admins can set up a display');
+			}
+
 			await db
 				.insert(schema.displayDevice)
 				.values({ id: args.id, lastSeenAt: new Date(), provisionedByUserId })

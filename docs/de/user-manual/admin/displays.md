@@ -12,6 +12,7 @@ Eine Anzeige ist ein Raspberry Pi mit dem CHASE-Display-Image, angeschlossen an 
 
 1. Schalte den Pi ein. Ohne Netzwerk bietet er zuerst ein eigenes WLAN an, in dem du das WLAN des Veranstaltungsorts auswählst.
 2. Der Bildschirm zeigt einen QR-Code zum Anmelden. Scanne ihn und melde dich mit deinem eigenen CHASE-Konto an. Die Anzeige bleibt unabhängig von deiner Rolle schreibgeschützt.
+   Nur Teammitglieder, Konferenz-Admins und globale Admins können eine Anzeige koppeln, ein Delegiertenkonto wird abgelehnt. Die Anzeige zeigt nur Konferenzen, in deren Team du bist, außer du bist globaler Admin.
 3. Danach zeigt der Bildschirm einen QR-Code zum Koppeln und die Geräte-ID der Anzeige. Scanne ihn, dann öffnet sich **Anzeigen** mit dieser Anzeige hervorgehoben.
 
 ## Eine Anzeige zuweisen

@@ -21,7 +21,11 @@ type Tokens = { access_token: string; id_token: string; expires_in: number };
  * A display's tokens. A real Pi gets them through the device grant, which the mock provider
  * lacks, so this takes the code flow with the display's client id instead.
  */
-async function kioskTokens(context: BrowserContext, baseURL: string): Promise<Tokens> {
+async function kioskTokens(
+	context: BrowserContext,
+	baseURL: string,
+	sub = 'user'
+): Promise<Tokens> {
 	const page = await context.newPage();
 	const discovery = await (
 		await context.request.get(`${OIDC_AUTHORITY}/.well-known/openid-configuration`)
@@ -36,8 +40,8 @@ async function kioskTokens(context: BrowserContext, baseURL: string): Promise<To
 			state: 'e2e'
 		})}`
 	);
-	// A team member of the conference, signed in on the display
-	await page.locator('button[name="sub"][value="user"]').click();
+	// By default a team member of the conference, signed in on the display
+	await page.locator(`button[name="sub"][value="${sub}"]`).click();
 	await page.waitForURL((url) => url.href.startsWith(redirectUri));
 	const code = new URL(page.url()).searchParams.get('code');
 	expect(code).toBeTruthy();
@@ -56,9 +60,13 @@ async function kioskTokens(context: BrowserContext, baseURL: string): Promise<To
 }
 
 /** A browser signed in as a display, its tokens handed to /api/kiosk/session as the Pi does */
-async function kioskContext(browser: Browser, baseURL: string): Promise<BrowserContext> {
+async function kioskContext(
+	browser: Browser,
+	baseURL: string,
+	sub?: string
+): Promise<BrowserContext> {
 	const context = await browser.newContext({ viewport: TV, reducedMotion: 'reduce' });
-	const tokens = await kioskTokens(context, baseURL);
+	const tokens = await kioskTokens(context, baseURL, sub);
 	const session = await context.request.post('/api/kiosk/session', {
 		data: {
 			accessToken: tokens.access_token,
@@ -191,6 +199,18 @@ test("a display reads what its committee's screen shows, and nobody's account", 
 			 from committee c where c.abbreviation = 'GV'`,
 			[requestId, `e2etype${requestId}`]
 		);
+		// And one the delegate filed themselves, which names only their conference user
+		await db.query(
+			`insert into request (id, committee_id, request_type_id, conference_user_id)
+			 select $1, c.id, $2, (
+			   select cu.id from conference_user cu
+			   join committee_member cm on cm.id = cu.committee_member_id
+			   where cm.committee_id = c.id
+			     and cm.id <> (select id from committee_member where committee_id = c.id limit 1)
+			   limit 1)
+			 from committee c where c.abbreviation = 'GV'`,
+			[`${requestId}self`, `e2etype${requestId}`]
+		);
 		// The display's own user is on the team of another conference as well, which has no display
 		await db.query(
 			`insert into conference (id, title) values ($1, 'Other Conference') on conflict do nothing`,
@@ -212,14 +232,60 @@ test("a display reads what its committee's screen shows, and nobody's account", 
 
 	const data = await graphql(
 		kiosk,
-		'{ requests { id requestType { name } } conferenceUsers { id } conferences { title } }'
+		`
+			{
+				requests {
+					id
+					committeeMember {
+						id
+					}
+					conferenceUser {
+						committeeMember {
+							id
+						}
+					}
+				}
+				conferences {
+					title
+				}
+			}
+		`
 	);
-	expect(data.requests.map((request: { id: string }) => request.id)).toContain(requestId);
+	type Seated = { id: string; committeeMember?: { id: string } | null };
+	const requests: (Seated & { conferenceUser?: { committeeMember?: { id: string } | null } })[] =
+		data.requests;
+	const seatOf = (id: string) => {
+		const request = requests.find((candidate) => candidate.id === id);
+		return request?.committeeMember?.id ?? request?.conferenceUser?.committeeMember?.id;
+	};
+	// Both requests show under their seat, the delegate's own through their conference user
+	expect(seatOf(requestId)).toBeTruthy();
+	expect(seatOf(`${requestId}self`)).toBeTruthy();
 	expect(data.conferences.map((conference: { title: string }) => conference.title)).toEqual([
 		CONFERENCE
 	]);
-	// The people of the conference stay off a display: it shows no account, email or name
-	expect(data.conferenceUsers).toEqual([]);
+
+	// The people of the conference stay off a display: it reads their seat links...
+	const seats = await graphql(kiosk, '{ conferenceUsers { id committeeMemberId } }');
+	expect(seats.conferenceUsers.length).toBeGreaterThan(0);
+	// ...but no email or name: withheld columns read as null, or fail where they can't be null
+	for (const field of ['userEmail', 'name']) {
+		const people = await kiosk.request.post('/api/graphql', {
+			data: { query: `{ conferenceUsers { id ${field} } }` }
+		});
+		const body: { data: { conferenceUsers: Record<string, unknown>[] } | null } =
+			await people.json();
+		for (const person of body.data?.conferenceUsers ?? []) expect(person[field]).toBeNull();
+		expect(JSON.stringify(body)).not.toContain('@');
+	}
+});
+
+test('a delegate cannot set up a display', async ({ browser, baseURL }) => {
+	const delegate = await (await kioskContext(browser, baseURL!, 'gv.de')).newPage();
+	const response = await delegate.request.post('/api/graphql', {
+		data: { query: `mutation { registerDisplayDevice(id: "e2edelegate${Date.now()}") { id } }` }
+	});
+	expect(await response.text()).toContain('Only team members and admins can set up a display');
 });
 
 test('a display session cannot write', async ({ browser, baseURL }) => {

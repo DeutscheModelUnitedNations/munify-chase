@@ -2,7 +2,7 @@ import { CombinedError, type Exchange, type Operation } from '@urql/core';
 import { empty, filter, fromPromise, fromValue, merge, mergeMap, pipe } from 'wonka';
 import { graphqlMutation, graphqlQuery } from '#api/graphql.remote';
 import { browser } from '$app/env';
-import { isLocalConferenceActive } from '#lib/state/localDemo.svelte';
+import { serverRequest } from './serverRequest';
 import {
 	makeLocalDemoMutationResult,
 	makeOfflineErrorResult,
@@ -63,7 +63,8 @@ function serverResult(operation: Operation) {
 	// we cannot do subscriptions on the server yet https://github.com/sveltejs/kit/pull/12973#issuecomment-2981290155
 	// for SSR we return empty here and let the fetchExchange handle it in the browser
 	if (operation.kind === 'subscription') return empty;
-	if (isLocalConferenceActive()) return fromValue(localDemoResult(operation));
+	// not `isLocalConferenceActive()`: it reads `page`, which a load function may not
+	if (serverRequest()?.localDemo) return fromValue(localDemoResult(operation));
 	const caller = REMOTE_FUNCTIONS[operation.kind];
 	return caller ? fromPromise(remoteResult({ operation, caller })) : empty;
 }

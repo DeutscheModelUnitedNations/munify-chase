@@ -260,10 +260,24 @@ schemaBuilder.mutationFields((t) => ({
 			vote: t.arg({ type: voteChoiceEnum, required: true })
 		},
 		resolve: async (q, _root, args, ctx) => {
+			// Only the committee's chairs record a vote for a seat (delegates vote with
+			// castDeviceVote, for their own seat)
+			await db.query.votingSession
+				.findFirst(
+					(await ctx.abilities.votingSession.filter('update')).merge({
+						where: { id: args.sessionId }
+					}).query.single
+				)
+				.then(assertFindFirstExists);
 			const resultId = await db.transaction(async (tx) => {
 				// Defense in depth: only accept votes for the session the committee is currently
 				// running, so stale clients cannot write votes into a superseded session.
-				await findActiveSession(tx, args.sessionId);
+				const session = await findActiveSession(tx, args.sessionId);
+				// and only for a seat of the committee that votes
+				const seat = await tx.query.committeeMember.findFirst({
+					where: { id: args.committeeMemberId, committeeId: session.committeeId }
+				});
+				if (!seat) throw new GraphQLError('This seat is not in the committee that votes');
 				return upsertVote({ tx, ...args });
 			});
 

@@ -12,7 +12,7 @@ const remote = vi.hoisted(() => ({ graphqlQuery: vi.fn(), graphqlMutation: vi.fn
 const demo = vi.hoisted(() => ({ active: false }));
 vi.mock('#api/graphql.remote', () => remote);
 vi.mock('$app/env', () => ({ browser: false }));
-vi.mock('#lib/state/localDemo.svelte', () => ({ isLocalConferenceActive: () => demo.active }));
+vi.mock('./serverRequest', () => ({ serverRequest: () => ({ localDemo: demo.active }) }));
 vi.mock('./localDemo/seedConference', () => ({
 	resolveLocalDemoQuery: () => ({ conference: { id: 'localconference' } })
 }));

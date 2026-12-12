@@ -25,6 +25,7 @@ import {
 import { makeLocalDemoMutationResult, makeSuccessResult } from './localDemo/operationResults';
 import { cleanupStaleCaches, hashSchema } from './offlineCacheStorage';
 import { remoteFunctionsExchange } from './remoteFunctionsExchange';
+import { serverRequest } from './serverRequest';
 import { keepSyntheticOptimisticExchange } from './syntheticOptimisticExchange';
 import {
 	localDemoConferenceUpdates,
@@ -308,14 +309,36 @@ if (!browser) {
 
 exchanges.push(fetchExchange);
 
-export const urqlClient = new Client({
-	url: '/api/graphql',
-	requestPolicy: 'cache-and-network',
-	exchanges,
-	fetchOptions: {
-		credentials: 'include'
-	}
-});
+/** A client with this module's exchanges: the browser's one, or one per server request */
+export function makeUrqlClient() {
+	return new Client({
+		url: '/api/graphql',
+		requestPolicy: 'cache-and-network',
+		exchanges,
+		fetchOptions: {
+			credentials: 'include'
+		}
+	});
+}
+
+const sharedClient = makeUrqlClient();
+
+/**
+ * The browser's client. On the server it stands for the client of the current request, which
+ * the generated `client` calls while a page renders and loads, and only outside a request for
+ * the shared one. `hooks.server.ts` gives every request one: a client shares an operation,
+ * results included, between everybody asking for the same query, so a shared one would hand one
+ * visitor's render what another may read.
+ */
+export const urqlClient: Client = browser
+	? sharedClient
+	: new Proxy(sharedClient, {
+			get(shared, prop) {
+				const target = serverRequest()?.client ?? shared;
+				const value = Reflect.get(target, prop, target);
+				return typeof value === 'function' ? value.bind(target) : value;
+			}
+		});
 
 if (browser) {
 	seedLocalDemoConference(urqlClient);

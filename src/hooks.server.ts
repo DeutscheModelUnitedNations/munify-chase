@@ -13,6 +13,9 @@ import { resumeLinkWorker } from '#api/services/link/linkWorker';
 import { LINK_TOKEN_HEADER } from '#api/services/link/linkAuth';
 import { isLinkCall } from '#api/services/link/linkCaller';
 import { localePrefix } from '#api/services/localePrefix';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { makeUrqlClient } from '#lib/api/client';
+import { useServerRequests, type ServerRequest } from '#lib/api/serverRequest';
 
 /** Picks the DELEGATOR link up again (`docs/plans/delegator-link.md`). */
 export const init: ServerInit = async () => {
@@ -21,6 +24,18 @@ export const init: ServerInit = async () => {
 		console.error('[link] could not resume the link worker', error)
 	);
 };
+
+// Every request renders with a GraphQL client of its own: a client shares an operation, results
+// included, between everybody asking for the same query, so a shared one would hand one visitor's
+// render what another may read. Whether it is the offline demo is decided here once, from the
+// url, because load functions cannot read `page` (`#lib/api/serverRequest`).
+const serverRequests = new AsyncLocalStorage<ServerRequest>();
+useServerRequests(() => serverRequests.getStore());
+const ownGraphqlClient: Handle = ({ event, resolve }) =>
+	serverRequests.run(
+		{ client: makeUrqlClient(), localDemo: isLocalConferencePath(event.url.pathname) },
+		() => resolve(event)
+	);
 
 const TAURI_ORIGIN = 'tauri://localhost';
 
@@ -84,6 +99,7 @@ const linkHandle: Handle = async ({ event, resolve }) => {
 };
 
 export const handle: Handle = sequence(
+	ownGraphqlClient,
 	tauriCors,
 	linkHandle,
 	oidcOrLocalDemoBypass,

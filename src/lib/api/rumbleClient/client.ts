@@ -1008,12 +1008,14 @@ export type Displaydevice = {
   locale: DisplaydevicelocaleEnum | null,
   missionControlTiles: JSON | null,
   name: String | null,
+  paired: Boolean,
   provisionedBy: (p?: {
     orderBy?: UserOrderInputArgument | null | undefined,
     where?: UserWhereInputArgument | null | undefined
   }) => User | null,
   provisionedByUserId: ID | null,
   revoked: Boolean,
+  secretHash: String | null,
   timezone: String | null,
   updatedAt: DateTime | null,
   view: DisplaydeviceviewEnum    
@@ -1030,6 +1032,7 @@ export type DisplaydeviceOrderInputArgument = {
   name?: SortingParameter | null | undefined,
   provisionedByUserId?: SortingParameter | null | undefined,
   revoked?: SortingParameter | null | undefined,
+  secretHash?: SortingParameter | null | undefined,
   timezone?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined,
   view?: SortingParameter | null | undefined    
@@ -1052,6 +1055,7 @@ export type DisplaydeviceWhereInputArgument = {
   provisionedBy?: UserWhereInputArgument | null | undefined,
   provisionedByUserId?: IDWhereInputArgument | null | undefined,
   revoked?: BooleanWhereInputArgument | null | undefined,
+  secretHash?: StringWhereInputArgument | null | undefined,
   timezone?: StringWhereInputArgument | null | undefined,
   updatedAt?: DateTimeWhereInputArgument | null | undefined,
   view?: DisplaydeviceviewEnum | null | undefined    
@@ -1573,6 +1577,9 @@ export type Mutation = {
   }) => NsaCard,
   requestLinkSync: Boolean,
   requestRemoteLinkSync: Boolean,
+  resetDisplayDevicePairing: (p: {
+    id: ID
+  }) => Displaydevice,
   resolveRequest: (p: {
     id: ID
   }) => Request,

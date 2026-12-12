@@ -150,7 +150,13 @@ export const displayDevice = snakeCase.table('display_device', {
 	// claim it for one of their own ADMIN/TEAM conferences while it's still
 	// unassigned. Set null (not cascaded) if that user is ever deleted, so
 	// the device itself doesn't disappear along with them.
-	provisionedByUserId: text().references(() => user.id, { onDelete: 'set null' })
+	provisionedByUserId: text().references(() => user.id, { onDelete: 'set null' }),
+	// SHA-256 of the secret the Pi keeps next to its tokens (chase-kiosk-helper.py), which proves a
+	// request comes from this display and not from someone who saw its id on screen. Not a
+	// credential itself, the secret is 256 random bits, but never sent to clients either (the
+	// read rules leave it out). Null: the next display to register with this id pairs, a new
+	// one or one after "Reset pairing".
+	secretHash: text()
 });
 
 export const conferenceUserType = pgEnum('conference_user_type', [

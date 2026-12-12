@@ -38,3 +38,7 @@ Nobody can scroll a display, so everything shares the screen: the committee card
 ## Revoking and deleting
 
 **Revoke** a display that was lost or shouldn't show anything for now. It switches to a notice at once, and **Restore** brings it back without pairing it again. To retire a display for good, revoke it and then **Delete** it. Deleting is up to Admins.
+
+## A new SD card
+
+A display proves it's the same display with a key it keeps on its SD card. After the SD card was re-flashed or replaced, the display shows the pairing QR code again, and CHASE refuses it until you click **Reset pairing** on its row. The display then pairs again by itself and keeps its name, conference and settings. The old SD card can't show anything from then on. A display marked **Waiting to pair** has no SD card paired to it.

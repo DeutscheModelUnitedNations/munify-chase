@@ -17,6 +17,12 @@ declare global {
 			// Authorization Grant), not the normal browser login flow. See
 			// authHelper.ts's isDisplayKiosk() for how this gates access.
 			isKioskSession?: boolean;
+			/**
+			 * On a kiosk session, the display its cookie names: its id and the hash of the secret it
+			 * presented (`displaySecret.ts`). The read rules match it against the stored hash, so a
+			 * session without the display's own secret reads nothing.
+			 */
+			kioskDisplay?: { id: string; secretHash: string };
 		}
 		// interface PageData {}
 		// interface PageState {}

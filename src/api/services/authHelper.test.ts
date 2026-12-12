@@ -15,26 +15,35 @@ const {
 
 type Ctx = Parameters<typeof readableConference>[0];
 
-const ctx = (isKioskSession: boolean, { admin = false } = {}) =>
+const DISPLAY = { id: 'display-1', secretHash: 'hash-1' };
+
+const ctx = (isKioskSession: boolean, { admin = false, display = true } = {}) =>
 	({
 		isKioskSession,
+		kioskDisplay: isKioskSession && display ? DISPLAY : undefined,
 		oidc: { user: { sub: 'user-1', email: 'someone@example.org' } },
 		hasRole: (role: string) => admin && role === 'admin',
 		mustBeLoggedIn: () => ({ sub: 'user-1', email: 'someone@example.org' })
 	}) as unknown as Ctx;
 
 describe('readableConference', () => {
-	test("a kiosk reads only conferences of displays its person paired, on that conference's team", () => {
+	test("a kiosk reads only its own display's conference, on that conference's team", () => {
 		expect(readableConference(ctx(true))).toEqual({
-			displayDevices: { revoked: false, provisionedByUserId: 'user-1' },
+			displayDevices: { ...DISPLAY, revoked: false, provisionedByUserId: 'user-1' },
 			users: { user: { id: 'user-1' }, conferenceUserType: { in: ['ADMIN', 'TEAM'] } }
 		});
 	});
 
-	test("a global admin's kiosk needs no membership, only the display it paired", () => {
+	test("a global admin's kiosk needs no membership, only its own display", () => {
 		expect(readableConference(ctx(true, { admin: true }))).toEqual({
-			displayDevices: { revoked: false, provisionedByUserId: 'user-1' }
+			displayDevices: { ...DISPLAY, revoked: false, provisionedByUserId: 'user-1' }
 		});
+	});
+
+	test('a kiosk without its display secret reads nothing', () => {
+		const nothing = isAdmin(ctx(true));
+		expect(readableConference(ctx(true, { display: false }))).toBe(nothing);
+		expect(readableConference(ctx(true, { admin: true, display: false }))).toBe(nothing);
 	});
 
 	test('anyone else reads the conferences they take part in', () => {

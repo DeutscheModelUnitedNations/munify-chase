@@ -5,6 +5,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { upsertUserFromClaims } from './OIDC';
 import { logger } from '#lib/logger';
+import { DISPLAY_COOKIE, displayClaimOf } from './displaySecret';
 import { normalizeOIDCClaims } from './oidcClaims';
 
 /**
@@ -177,6 +178,8 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 				tokens: { accessToken, idToken }
 			};
 			event.locals.isKioskSession = true;
+			// Which display this is: what it reads is bound to that one display (authHelper.ts)
+			event.locals.kioskDisplay = displayClaimOf(event.cookies.get(DISPLAY_COOKIE));
 
 			// Mirrors the primary login path's userLoggedInSuccessfully — a
 			// device-flow identity needs the same `user` row (conferenceUser/

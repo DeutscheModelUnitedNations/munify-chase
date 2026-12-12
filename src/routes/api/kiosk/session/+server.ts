@@ -2,6 +2,8 @@ import { dev } from '$app/env';
 import { error, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { RequestHandler } from './$types';
+import { DISPLAY_COOKIE, displayCookieValue, isDisplaySecret } from '#api/services/displaySecret';
+import { isValidNanoid } from '#lib/helpers/nanoid';
 
 /**
  * Bridges a Pi display's OIDC tokens into the standard `@m1212e/sveltekit-oidc`
@@ -29,7 +31,9 @@ const schema = z.object({
 	accessToken: z.string().min(1),
 	idToken: z.string().min(1).optional(),
 	expiresIn: z.coerce.number().int().positive().optional(),
-	deviceId: z.string().min(1).optional()
+	deviceId: z.string().refine(isValidNanoid).optional(),
+	// The display's own secret (displaySecret.ts), always with its id: no secret, no display
+	deviceSecret: z.string().refine(isDisplaySecret).optional()
 });
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
@@ -51,9 +55,15 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 
 	const parsed = schema.safeParse(input);
 	if (!parsed.success) {
-		throw error(400, 'Expected accessToken (string), optional idToken, expiresIn, deviceId');
+		throw error(
+			400,
+			'Expected accessToken (string), optional idToken, expiresIn, deviceId with deviceSecret'
+		);
 	}
-	const { accessToken, idToken, expiresIn, deviceId } = parsed.data;
+	const { accessToken, idToken, expiresIn, deviceId, deviceSecret } = parsed.data;
+	if (!deviceId !== !deviceSecret) {
+		throw error(400, 'deviceId and deviceSecret come together');
+	}
 
 	const cookieOptions = {
 		path: '/',
@@ -69,6 +79,9 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	}
 	if (expiresIn) {
 		cookies.set(`${COOKIE_PREFIX}expires_in`, expiresIn.toString(), cookieOptions);
+	}
+	if (deviceId && deviceSecret) {
+		cookies.set(DISPLAY_COOKIE, displayCookieValue(deviceId, deviceSecret), cookieOptions);
 	}
 
 	if (isForm) {

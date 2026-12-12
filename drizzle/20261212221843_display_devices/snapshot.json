@@ -238,6 +238,22 @@
 		{
 			"op": "create",
 			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "secret_hash",
+				"notNull": false,
+				"schema": "public",
+				"table": "display_device",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
 				"columns": ["conference_id"],
 				"columnsTo": ["id"],
 				"entityType": "fks",
@@ -394,7 +410,7 @@
 			]
 		}
 	],
-	"id": "2272379c-4803-43c9-bb32-f504459201c7",
+	"id": "b587c8cc-6263-4cf2-a688-6fb485a90cb3",
 	"prevIds": ["636bbbcb-974e-42eb-a000-c8f8478f979d"],
 	"type": "diff",
 	"version": "9"

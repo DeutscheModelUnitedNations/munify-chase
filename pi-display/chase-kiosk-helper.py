@@ -12,6 +12,7 @@ the device id, refresh token, and per-device hotspot PSK are persisted
 root-only under STATE_DIR.
 """
 
+import hashlib
 import http.server
 import json
 import os
@@ -97,6 +98,40 @@ _provision_status = {
 
 def nanoid(length: int = 30) -> str:
     return "".join(secrets.choice(NANOID_ALPHABET) for _ in range(length))
+
+
+def hardware_serial() -> "str | None":
+    """The Pi's board serial number, which survives re-flashing the SD card."""
+    try:
+        with open("/sys/firmware/devicetree/base/serial-number", "rb") as f:
+            serial = f.read().strip(b"\x00\n ").decode("ascii", "ignore")
+            if serial:
+                return serial
+    except OSError:
+        pass
+    try:
+        with open("/proc/cpuinfo") as f:
+            for line in f:
+                if line.startswith("Serial"):
+                    return line.split(":", 1)[1].strip() or None
+    except OSError:
+        pass
+    return None
+
+
+def hardware_device_id() -> "str | None":
+    """
+    A device id derived from the board serial, so a re-flashed or replaced SD
+    card comes back as the same display in CHASE: the organizer resets its
+    pairing there ("Reset pairing") instead of setting it up again. The id is
+    public anyway (it's on screen as the pairing QR); what proves the display
+    is its secret (device_secret below).
+    """
+    serial = hardware_serial()
+    if not serial:
+        return None
+    digest = hashlib.sha256(f"chase-display:{serial}".encode()).digest()
+    return "".join(NANOID_ALPHABET[b % len(NANOID_ALPHABET)] for b in digest[:30])
 
 
 def load_state() -> dict:
@@ -862,7 +897,7 @@ def device_grant_page(verification_uri: str, user_code: str) -> str:
     )
 
 
-def session_page(tokens: dict, device_id: str) -> str:
+def session_page(tokens: dict, device_id: str, device_secret: str) -> str:
     # Auto-submitting form: a top-level POST so Set-Cookie lands in Chromium.
     def field(name, value):
         if value is None:
@@ -879,6 +914,7 @@ def session_page(tokens: dict, device_id: str) -> str:
         + field("idToken", tokens.get("id_token"))
         + field("expiresIn", tokens.get("expires_in"))
         + field("deviceId", device_id)
+        + field("deviceSecret", device_secret)
         + "</form></body>"
     )
 
@@ -1476,8 +1512,14 @@ def main() -> None:
     serve_bootstrap()
 
     state = load_state()
-    device_id = state.get("device_id") or nanoid()
+    device_id = state.get("device_id") or hardware_device_id() or nanoid()
     state["device_id"] = device_id
+    # Proves to CHASE that requests come from this display, not from someone
+    # who saw its id on screen. Generated once and kept with the tokens; a
+    # fresh SD card makes a new one, which the organizer accepts in CHASE with
+    # "Reset pairing".
+    device_secret = state.get("device_secret") or secrets.token_urlsafe(32)
+    state["device_secret"] = device_secret
     save_state(state)
 
     consecutive_failures = 0
@@ -1557,7 +1599,7 @@ def main() -> None:
                 state["refresh_token"] = tokens["refresh_token"]
                 save_state(state)
 
-            write_page(session_page(tokens, device_id))
+            write_page(session_page(tokens, device_id, device_secret))
             # A failed restart would leave Chromium on the old page and
             # cookies until the next refresh; retry it below with these
             # same tokens instead of rotating the refresh token again.

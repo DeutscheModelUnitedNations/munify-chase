@@ -38,3 +38,7 @@ Ninguém consegue deslocar uma tela, por isso tudo partilha o ecrã: primeiro os
 ## Revogar e eliminar
 
 **Revogue** uma tela que se perdeu ou que não deve mostrar nada por agora. Passa logo para um aviso, e **Restaurar** trá-la de volta sem a emparelhar de novo. Para retirar uma tela de vez, revogue-a e depois **elimine-a**. Eliminar cabe aos administradores.
+
+## Um novo cartão SD
+
+Uma tela prova que é a mesma tela com uma chave guardada no seu cartão SD. Depois de o cartão SD ter sido regravado ou substituído, a tela volta a mostrar o código QR de emparelhamento, e o CHASE recusa-a até clicar em **Repor emparelhamento** na sua linha. A tela emparelha-se então sozinha e mantém o nome, a conferência e as definições. O cartão SD antigo deixa de mostrar o que quer que seja. Uma tela marcada **À espera de emparelhamento** não tem nenhum cartão SD emparelhado.

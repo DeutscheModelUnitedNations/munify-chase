@@ -925,11 +925,13 @@ type Displaydevice {
   locale: DisplaydevicelocaleEnum
   missionControlTiles: JSON
   name: String
+  paired: Boolean!
 
   """Get the users related to this displayDevice"""
   provisionedBy(orderBy: UserOrderInputArgument, where: UserWhereInputArgument): User
   provisionedByUserId: ID
   revoked: Boolean!
+  secretHash: String
   timezone: String
   updatedAt: DateTime
   view: DisplaydeviceviewEnum!
@@ -946,6 +948,7 @@ input DisplaydeviceOrderInputArgument {
   name: SortingParameter
   provisionedByUserId: SortingParameter
   revoked: SortingParameter
+  secretHash: SortingParameter
   timezone: SortingParameter
   updatedAt: SortingParameter
   view: SortingParameter
@@ -968,6 +971,7 @@ input DisplaydeviceWhereInputArgument {
   provisionedBy: UserWhereInputArgument
   provisionedByUserId: IDWhereInputArgument
   revoked: BooleanWhereInputArgument
+  secretHash: StringWhereInputArgument
   timezone: StringWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
   view: DisplaydeviceviewEnum
@@ -1336,6 +1340,7 @@ type Mutation {
   Asks the linked DELEGATOR to read everything of this instance again now, through DELEGATOR's own requestLinkSync (global admins). False while no DELEGATOR is linked; CONFLICT when DELEGATOR cannot be reached.
   """
   requestRemoteLinkSync: Boolean!
+  resetDisplayDevicePairing(id: ID!): Displaydevice!
   resolveRequest(id: ID!): Request!
   restorePaperFromSnapshot(snapshotId: ID!): Papercontentsnapshot!
   selfAddToSpeakersList(id: ID, speakersListId: ID!): Speakeronlist!

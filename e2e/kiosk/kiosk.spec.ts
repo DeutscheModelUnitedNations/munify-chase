@@ -3,6 +3,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import { createClient } from 'graphql-ws';
 import WebSocket from 'ws';
 import pg from 'pg';
+import { randomBytes, randomInt } from 'node:crypto';
 import { DATABASE_URL, KIOSK_CLIENT_ID, OIDC_AUTHORITY } from './env';
 
 // A Pi display from pairing to mission control: the kiosk signs in as a display (the token
@@ -16,6 +17,17 @@ const READ_ONLY = /Display kiosks are read-only/;
 const TV = { width: 1920, height: 1080 };
 
 type Tokens = { access_token: string; id_token: string; expires_in: number };
+
+/** What a Pi keeps: the id it shows on screen, and the secret that proves it is that display */
+type Identity = { id: string; secret: string };
+
+const NANOID_ALPHABET = '6789BCDFGHJKLMNPQRTWbcdfghjkmnpqrtwz';
+
+/** A new display's identity, as chase-kiosk-helper.py makes it */
+const newIdentity = (id?: string): Identity => ({
+	id: id ?? Array.from({ length: 30 }, () => NANOID_ALPHABET[randomInt(36)]).join(''),
+	secret: randomBytes(32).toString('base64url')
+});
 
 /**
  * A display's tokens. A real Pi gets them through the device grant, which the mock provider
@@ -59,11 +71,14 @@ async function kioskTokens(
 	return response.json();
 }
 
-/** A browser signed in as a display, its tokens handed to /api/kiosk/session as the Pi does */
+/**
+ * A browser signed in as a display, its tokens and its identity handed to /api/kiosk/session as
+ * the Pi does. Without an identity it is a display session that is no display in particular.
+ */
 async function kioskContext(
 	browser: Browser,
 	baseURL: string,
-	sub?: string
+	{ sub, display }: { sub?: string; display?: Identity } = {}
 ): Promise<BrowserContext> {
 	const context = await browser.newContext({ viewport: TV, reducedMotion: 'reduce' });
 	const tokens = await kioskTokens(context, baseURL, sub);
@@ -71,7 +86,8 @@ async function kioskContext(
 		data: {
 			accessToken: tokens.access_token,
 			idToken: tokens.id_token,
-			expiresIn: tokens.expires_in
+			expiresIn: tokens.expires_in,
+			...(display && { deviceId: display.id, deviceSecret: display.secret })
 		}
 	});
 	expect(session.status()).toBe(204);
@@ -107,26 +123,57 @@ const scrolls = (page: Page) =>
 		return root.scrollHeight > window.innerHeight || root.scrollWidth > window.innerWidth;
 	});
 
+/** A display's page, open on /kiosk as the Pi opens it */
+async function openDisplay(browser: Browser, baseURL: string, display: Identity) {
+	const kiosk = await (await kioskContext(browser, baseURL, { display })).newPage();
+	await kiosk.goto(`/kiosk?deviceId=${display.id}`);
+	return kiosk;
+}
+
 /**
  * A new display, paired: it registers itself and asks to be paired, then an organizer assigns it
- * to the conference to show `shows` (an option of the Shows select). Its page, and the
+ * to the conference to show `shows` (an option of the Shows select). Its page, identity, and the
  * organizer's row of it on /app/displays.
  */
 async function pairDisplay(browser: Browser, baseURL: string, shows: string) {
-	const deviceId = `e2e${Date.now()}`;
-	const kiosk = await (await kioskContext(browser, baseURL)).newPage();
-	await kiosk.goto(`/kiosk?deviceId=${deviceId}`);
+	const display = newIdentity();
+	const kiosk = await openDisplay(browser, baseURL, display);
 	await expect(kiosk.getByRole('heading', { name: 'Pair this display' })).toBeVisible();
-	await expect(kiosk.getByText(deviceId)).toBeVisible();
+	await expect(kiosk.getByText(display.id)).toBeVisible();
+	// The organizer scans the QR once the display registered, as on a real one: a list loaded
+	// before can miss the registration
+	await expect.poll(() => registered(display.id), { timeout: 30_000 }).toBe(true);
 
 	const admin = await adminPage(browser);
-	await admin.goto(`/app/displays?focus=${deviceId}`);
-	const row = admin.locator('tr', { hasText: deviceId });
+	await admin.goto(`/app/displays?focus=${display.id}`);
+	const row = admin.locator('tr', { hasText: display.id });
 	await expect(row).toBeVisible({ timeout: 30_000 });
 	await row.locator('select').first().selectOption({ label: CONFERENCE });
 	await row.getByLabel('Shows').selectOption({ label: shows });
 	await row.getByRole('button', { name: 'Save' }).click();
-	return { kiosk, admin, row };
+	await expect(row.getByRole('button', { name: 'Save' })).toBeDisabled();
+	return { kiosk, admin, row, display };
+}
+
+/** Whether a display with this id registered and holds its row */
+async function registered(id: string) {
+	const db = new pg.Client({ connectionString: DATABASE_URL });
+	await db.connect();
+	try {
+		const { rowCount } = await db.query(
+			'select 1 from display_device where id = $1 and secret_hash is not null',
+			[id]
+		);
+		return rowCount === 1;
+	} finally {
+		await db.end();
+	}
+}
+
+/** The titles of the conferences the page's session reads */
+async function conferenceTitles(page: Page) {
+	const data = await graphql(page, '{ conferences { title } }');
+	return data.conferences.map((conference: { title: string }) => conference.title);
 }
 
 /** The data of a GraphQL query sent with the page's session */
@@ -281,11 +328,91 @@ test("a display reads what its committee's screen shows, and nobody's account", 
 });
 
 test('a delegate cannot set up a display', async ({ browser, baseURL }) => {
-	const delegate = await (await kioskContext(browser, baseURL!, 'gv.de')).newPage();
+	const display = newIdentity();
+	const delegate = await (
+		await kioskContext(browser, baseURL!, { sub: 'gv.de', display })
+	).newPage();
 	const response = await delegate.request.post('/api/graphql', {
-		data: { query: `mutation { registerDisplayDevice(id: "e2edelegate${Date.now()}") { id } }` }
+		data: { query: `mutation { registerDisplayDevice(id: "${display.id}") { id } }` }
 	});
 	expect(await response.text()).toContain('Only team members and admins can set up a display');
+});
+
+test('the id on screen does not take a display over', async ({ browser, baseURL }) => {
+	test.setTimeout(120_000);
+	const { kiosk, admin, display } = await pairDisplay(browser, baseURL!, 'Mission Control');
+	await expect.poll(() => conferenceTitles(kiosk)).toEqual([CONFERENCE]);
+
+	// Not even a global admin learns anything of the secret's hash, by reading or by filtering
+	const own = `where: { id: { eq: "${display.id}" } }`;
+	const read = await graphql(admin, `{ displayDevices(${own}) { id secretHash paired } }`);
+	expect(read.displayDevices).toEqual([{ id: display.id, secretHash: null, paired: true }]);
+	const filtered = await graphql(
+		admin,
+		`{ a: displayDevices(where: { id: { eq: "${display.id}" }, secretHash: { isNotNull: true } }) { id }
+		   b: displayDevices(where: { id: { eq: "${display.id}" }, secretHash: { like: "%" } }) { id } }`
+	);
+	expect(filtered).toEqual({ a: [], b: [] });
+
+	// Someone who saw the id signs in a display of their own with it, even a team member
+	const intruder = await (
+		await kioskContext(browser, baseURL!, { display: newIdentity(display.id) })
+	).newPage();
+	const response = await intruder.request.post('/api/graphql', {
+		data: { query: `mutation { registerDisplayDevice(id: "${display.id}") { id } }` }
+	});
+	expect((await response.json()).errors?.length).toBeGreaterThan(0);
+	expect(await conferenceTitles(intruder)).toEqual([]);
+	// The real display goes on as before
+	expect(await conferenceTitles(kiosk)).toEqual([CONFERENCE]);
+});
+
+test("revoking a display cuts that display off, not its person's others", async ({
+	browser,
+	baseURL
+}) => {
+	test.setTimeout(180_000);
+	const first = await pairDisplay(browser, baseURL!, 'Mission Control');
+	const second = await pairDisplay(browser, baseURL!, 'Mission Control');
+	await expect.poll(() => conferenceTitles(first.kiosk)).toEqual([CONFERENCE]);
+
+	await first.row.getByRole('button', { name: 'Revoke' }).click();
+	await expect.poll(() => conferenceTitles(first.kiosk)).toEqual([]);
+	expect(await conferenceTitles(second.kiosk)).toEqual([CONFERENCE]);
+});
+
+test('reset pairing hands a display to its re-flashed Pi, settings and all', async ({
+	browser,
+	baseURL
+}) => {
+	test.setTimeout(180_000);
+	const { kiosk, admin, row, display } = await pairDisplay(browser, baseURL!, 'Mission Control');
+	await expect(kiosk.getByRole('heading', { name: 'GV', exact: true })).toBeVisible({
+		timeout: 30_000
+	});
+
+	// The SD card is re-flashed: same id from the board's serial, a new secret
+	const reflashed = { id: display.id, secret: newIdentity().secret };
+	const before = await openDisplay(browser, baseURL!, reflashed);
+	await expect(before.getByRole('heading', { name: 'Pair this display' })).toBeVisible();
+	// Its registration was refused: the row keeps the old SD card's secret
+	await before.waitForLoadState('networkidle');
+	expect(await conferenceTitles(before)).toEqual([]);
+	await expect(row).not.toContainText('Waiting to pair');
+
+	admin.once('dialog', (dialog) => dialog.accept());
+	await row.getByRole('button', { name: 'Reset pairing' }).click();
+	await expect(row).toContainText('Waiting to pair');
+	// The old SD card's secret reads nothing any more
+	await expect.poll(() => conferenceTitles(kiosk)).toEqual([]);
+
+	// The re-flashed Pi, still on its pairing screen, retries (every 15 s) and shows what the
+	// display showed before, without a restart
+	await expect(before.getByRole('heading', { name: 'GV', exact: true })).toBeVisible({
+		timeout: 30_000
+	});
+	expect(await conferenceTitles(before)).toEqual([CONFERENCE]);
+	await expect(row).not.toContainText('Waiting to pair');
 });
 
 test('a display session cannot write', async ({ browser, baseURL }) => {

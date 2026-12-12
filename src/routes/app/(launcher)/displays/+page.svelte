@@ -14,6 +14,7 @@
 		type Viewer
 	} from './displays';
 	import DisplayShows from './DisplayShows.svelte';
+	import DisplayStatus from './DisplayStatus.svelte';
 	import { storedTileSelection } from '#lib/components/missionControl/tileKinds';
 
 	const user = await getCurrentUser();
@@ -126,6 +127,7 @@
 				timezone: true,
 				view: true,
 				missionControlTiles: true,
+				paired: true,
 				provisionedByUserId: true,
 				provisionedBy: { id: true, givenName: true, familyName: true, preferredUsername: true },
 				conference: { id: true, title: true },
@@ -223,6 +225,20 @@
 					id: true,
 					revoked: true
 				}),
+				promiseToastStrings(targetName, 'update')
+			);
+		} finally {
+			delete busy[id];
+		}
+	}
+
+	async function resetPairing(id: string) {
+		if (!confirm(m.confirmResetDisplayPairing())) return;
+		busy[id] = true;
+		const targetName = drafts[id]?.name.trim() || id;
+		try {
+			await toast.promise(
+				client.mutate.resetDisplayDevicePairing({ __args: { id }, id: true, paired: true }),
 				promiseToastStrings(targetName, 'update')
 			);
 		} finally {
@@ -368,36 +384,14 @@
 										</td>
 										<td class="align-top text-sm">{fmtLastSeen(d.lastSeenAt)}</td>
 										<td class="align-top text-right">
-											{#if d.revoked}
-												<span class="badge badge-error mb-2">{m.displaysStatusRevoked()}</span>
-												<br />
-												<button
-													class="btn btn-xs btn-ghost"
-													disabled={busy[d.id]}
-													onclick={() => setRevoked(d.id, false)}
-												>
-													{m.displaysRestore()}
-												</button>
-												{#if canDelete(d)}
-													<button
-														class="btn btn-xs btn-ghost text-error"
-														disabled={busy[d.id]}
-														onclick={() => deleteDevice(d.id)}
-													>
-														{m.displaysDelete()}
-													</button>
-												{/if}
-											{:else}
-												<span class="badge badge-success mb-2">{m.displaysStatusActive()}</span>
-												<br />
-												<button
-													class="btn btn-xs btn-ghost text-error"
-													disabled={busy[d.id]}
-													onclick={() => setRevoked(d.id, true)}
-												>
-													{m.displaysRevoke()}
-												</button>
-											{/if}
+											<DisplayStatus
+												device={d}
+												busy={!!busy[d.id]}
+												canDelete={canDelete(d)}
+												onSetRevoked={(revoked) => setRevoked(d.id, revoked)}
+												onDelete={() => deleteDevice(d.id)}
+												onResetPairing={() => resetPairing(d.id)}
+											/>
 										</td>
 									</tr>
 								{/if}

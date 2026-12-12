@@ -119,18 +119,32 @@ export function isTeamInConference(ctx: Context) {
 
 /**
  * Who may read a conference: its participants, or a kiosk session (read-only, see
- * `isDisplayKiosk`). A kiosk reads only conferences of displays the signed-in person paired
- * themselves (`provisionedByUserId`), so a stolen Pi or a device-flow token can't read the
- * other conferences that happen to have displays.
+ * `isDisplayKiosk`). A kiosk reads only the conference of its own display (`ownDisplay`), paired
+ * by the signed-in person, so neither a stolen Pi nor a device-flow token reads anything else.
  */
 export function readableConference(ctx: Context) {
 	if (!isDisplayKiosk(ctx)) return isParticipant(ctx);
 	const userId = sessionUserId(ctx);
-	if (!userId) return NO_ROWS;
-	const paired = { displayDevices: { revoked: false, provisionedByUserId: userId } };
+	const display = ownDisplay(ctx);
+	if (!userId || !display) return NO_ROWS;
+	// This one display, while it holds its secret and isn't revoked: revoking a display or resetting
+	// its pairing cuts it off at once, also on live queries, as the filter runs on every query
+	const paired = {
+		displayDevices: { ...display, revoked: false, provisionedByUserId: userId }
+	};
 	// Displays are set up by staff, never by delegates: a global admin, or the conference's team.
 	// Checked on every read, so a person who is no longer on the team takes their displays along
 	return isGlobalAdminPerson(ctx) ? paired : { ...paired, users: staffMembership(userId) };
+}
+
+/**
+ * The display row a kiosk session is, by its id and the hash of the secret it presented, or none
+ * without its cookie. Matches no row once the secret differs or the pairing was reset.
+ */
+export function ownDisplay(ctx: Context) {
+	const display = ctx.kioskDisplay;
+	if (!isDisplayKiosk(ctx) || !display) return undefined;
+	return { id: display.id, secretHash: display.secretHash };
 }
 
 /** A conference user row of `userId` on a conference's team (ADMIN or TEAM) */
@@ -159,40 +173,29 @@ export function isAdminInConference(ctx: Context) {
 }
 
 export function isAdmin(ctx: Context) {
-	if (isDisplayKiosk(ctx)) return NO_ROWS;
-	if (isGlobalAdmin(ctx)) {
-		return ANY_ROW;
-	}
-
-	const userId = sessionUserId(ctx);
-	if (!userId) return NO_ROWS;
-
-	return {
-		users: {
-			user: {
-				id: userId
-			},
-			conferenceUserType: 'ADMIN' as const
-		}
-	};
+	return withMembership(ctx, (userId) => ({
+		user: { id: userId },
+		conferenceUserType: 'ADMIN' as const
+	}));
 }
 
 function isParticipant(ctx: Context) {
+	return withMembership(ctx, (userId) => ({ user: { id: userId } }));
+}
+
+/**
+ * Conferences where the session's person has the membership `membership` describes: every one
+ * for a global admin, none for a display (its person's memberships grant it nothing) or without
+ * a session.
+ */
+function withMembership<M>(ctx: Context, membership: (userId: string) => M) {
 	if (isDisplayKiosk(ctx)) return NO_ROWS;
-	if (isGlobalAdmin(ctx)) {
-		return ANY_ROW;
-	}
+	if (isGlobalAdmin(ctx)) return ANY_ROW;
 
 	const userId = sessionUserId(ctx);
 	if (!userId) return NO_ROWS;
 
-	return {
-		users: {
-			user: {
-				id: userId
-			}
-		}
-	};
+	return { users: membership(userId) };
 }
 
 export function committeeMemberForPaper(

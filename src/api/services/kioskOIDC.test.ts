@@ -19,6 +19,7 @@ vi.mock('#lib/logger', () => ({ logger: { error: vi.fn() } }));
 vi.mock('./OIDC', () => ({ upsertUserFromClaims }));
 
 const { kioskOIDCHandle, authorizedParty } = await import('./kioskOIDC');
+const { hashDisplaySecret } = await import('./displaySecret');
 
 let privateKey: CryptoKey;
 let jwk: JWK;
@@ -70,7 +71,11 @@ async function handled({
 		locals: {}
 	} as unknown as RequestEvent;
 	await kioskOIDCHandle({ event, resolve: () => Promise.resolve(new Response()) });
-	return event.locals as { isKioskSession?: boolean; oidc?: { user: { sub?: string } } };
+	return event.locals as {
+		isKioskSession?: boolean;
+		kioskDisplay?: { id: string; secretHash: string };
+		oidc?: { user: { sub?: string } };
+	};
 }
 
 const cookie = (token: string) => ({ cookies: { auth_oidc_access_token: token } });
@@ -94,6 +99,23 @@ describe('kioskOIDCHandle', () => {
 	test("takes the display app's token from the cookie for a display's", async () => {
 		const locals = await handled(cookie(await accessToken(DISPLAY_APP)));
 		expect(locals.isKioskSession).toBe(true);
+	});
+
+	test('knows which display it is by the display cookie, and only a display', async () => {
+		const id = 'bcdfghjkmnpqrtwz6789BCDFGHJKLM';
+		const secret = 'x'.repeat(43);
+		const display = { chase_display: `${id}.${secret}` };
+		const locals = await handled({
+			cookies: { auth_oidc_access_token: await accessToken(DISPLAY_APP), ...display }
+		});
+		expect(locals.kioskDisplay).toEqual({ id, secretHash: hashDisplaySecret(secret) });
+
+		const web = await handled({
+			cookies: { auth_oidc_access_token: await accessToken(WEB_APP), ...display }
+		});
+		expect(web.kioskDisplay).toBeUndefined();
+		// A display without the cookie is a display session that is no display in particular
+		expect((await handled(cookie(await accessToken(DISPLAY_APP)))).kioskDisplay).toBeUndefined();
 	});
 
 	test("takes the display app's token from an Authorization header for a display's", async () => {

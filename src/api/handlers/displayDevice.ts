@@ -13,11 +13,12 @@ import {
 	isGlobalAdmin,
 	isGlobalAdminPerson,
 	isTeamInConference,
+	ownDisplay,
 	staffMembership
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
-import { eq, isNull, or } from 'drizzle-orm';
+import { eq, getTableColumns, isNull, or } from 'drizzle-orm';
 import { assertMayClaim, assignmentChanges } from './helpers/displayDeviceRules';
 
 const displayDeviceLocaleEnum = enum_({
@@ -27,17 +28,24 @@ const displayDeviceViewEnum = enum_({
 	tsName: 'displayDeviceView'
 });
 
+// Every column but the secret's hash, which stays on the server (displaySecret.ts)
+const { secretHash: _secretHash, ...visibleColumns } = getTableColumns(schema.displayDevice);
+const VISIBLE_COLUMNS = Object.fromEntries(
+	Object.keys(visibleColumns).map((column) => [column, true])
+) as Record<keyof typeof visibleColumns, true>;
+
 abilityBuilder.displayDevice.allow('read').when((ctx) => {
 	if (isGlobalAdmin(ctx)) {
-		return { where: {} };
+		return { where: {}, columns: VISIBLE_COLUMNS };
 	}
-	// A kiosk session reads the devices its signed-in person paired, revoked
-	// ones included: a revoked device's own live query on itself is how
-	// /kiosk notices `revoked` and shows the "you've been revoked" screen.
-	// Hiding revoked rows made that by-id query throw (findFirst required),
-	// which surfaced as an "offline" banner instead of the revoked message.
+	// A kiosk session reads its own display, by id and secret, revoked or
+	// not: a revoked device's own live query on itself is how /kiosk notices
+	// `revoked` and shows the "you've been revoked" screen. Hiding revoked
+	// rows made that by-id query throw (findFirst required), which surfaced
+	// as an "offline" banner instead of the revoked message.
 	if (isDisplayKiosk(ctx)) {
-		return { where: { provisionedByUserId: ctx.mustBeLoggedIn().sub } };
+		const display = ownDisplay(ctx);
+		return display ? { where: display, columns: VISIBLE_COLUMNS } : undefined;
 	}
 	// Conference admins and team members see devices assigned to one of
 	// their conferences only. Unassigned devices are explicitly excluded
@@ -58,7 +66,8 @@ abilityBuilder.displayDevice.allow('read').when((ctx) => {
 				{ conferenceId: { isNotNull: true }, ...isTeamInConference(ctx) },
 				{ conferenceId: { isNull: true }, provisionedByUserId: ctx.mustBeLoggedIn().sub }
 			]
-		}
+		},
+		columns: VISIBLE_COLUMNS
 	};
 });
 
@@ -100,10 +109,45 @@ abilityBuilder.displayDevice.allow('delete').when((ctx) => {
 });
 
 const DisplayDeviceRef = object({
-	table: 'displayDevice'
+	table: 'displayDevice',
+	adjust: (t) => ({
+		/** Whether a display holds this row's secret; false until one registers, also after a reset */
+		paired: t.boolean({
+			resolve: async (parent) => {
+				const row = await db.query.displayDevice.findFirst({
+					where: { id: parent.id },
+					columns: { secretHash: true }
+				});
+				return !!row?.secretHash;
+			}
+		})
+	})
 });
 
 const pubsub = rumblePubsub({ table: 'displayDevice' });
+
+/* global PothosSchemaTypes -- Pothos's ambient type namespace */
+/** A resolver's context, abilities included */
+type Ctx =
+	typeof schemaBuilder extends PothosSchemaTypes.SchemaBuilder<infer T> ? T['Context'] : never;
+
+/** The device as `ctx` may read it: the filter a field's `query` takes */
+async function readable(ctx: Ctx, id: string) {
+	return (await ctx.abilities.displayDevice.filter('read')).merge({ where: { id } }).query.single;
+}
+
+/** Changes the device where `ctx` may update it, and tells its live queries */
+async function updateDevice(
+	ctx: Ctx,
+	id: string,
+	set: Partial<typeof schema.displayDevice.$inferInsert>
+) {
+	await db
+		.update(schema.displayDevice)
+		.set(set)
+		.where((await ctx.abilities.displayDevice.filter('update')).merge({ where: { id } }).sql.where);
+	pubsub.updated(id);
+}
 query({
 	table: 'displayDevice'
 });
@@ -116,11 +160,13 @@ schemaBuilder.mutationFields((t) => ({
 	 * allowlisted in. Creates the row unassigned; it stays inert (kiosk
 	 * shows a pairing QR) until an organizer assigns it.
 	 *
-	 * Also (re)stamps `provisionedByUserId` with whoever is currently signed
-	 * into this device while it is still unassigned, so it reflects whoever
-	 * most recently completed the device flow here, not just whoever happened
-	 * to be first. That's who assignDisplayDevice lets do the initial
-	 * conference claim below. Once assigned, the provisioner stays.
+	 * The display proves itself with its secret (displaySecret.ts): the first
+	 * registration stores the secret's hash, later ones must present the same
+	 * secret, so a display can't be taken over with the id it shows on screen.
+	 * Each registration (re)stamps `provisionedByUserId` with whoever is
+	 * signed into the display now, the person its reads are checked against
+	 * (readableConference) and who assignDisplayDevice lets do the initial
+	 * conference claim below.
 	 */
 	registerDisplayDevice: t.drizzleField({
 		type: DisplayDeviceRef,
@@ -130,6 +176,12 @@ schemaBuilder.mutationFields((t) => ({
 		resolve: async (query, root, args, ctx) => {
 			if (!isDisplayKiosk(ctx)) {
 				throw new GraphQLError('Only display devices may register');
+			}
+
+			// The display proves itself with its secret, from the cookie /api/kiosk/session set
+			const display = ownDisplay(ctx);
+			if (!display || display.id !== args.id) {
+				throw new GraphQLError('This display has no pairing secret, update its image');
 			}
 
 			const provisionedByUserId = ctx.mustBeLoggedIn().sub;
@@ -144,31 +196,30 @@ schemaBuilder.mutationFields((t) => ({
 				throw new GraphQLError('Only team members and admins can set up a display');
 			}
 
+			const { secretHash } = display;
 			await db
 				.insert(schema.displayDevice)
-				.values({ id: args.id, lastSeenAt: new Date(), provisionedByUserId })
+				.values({ id: args.id, lastSeenAt: new Date(), provisionedByUserId, secretHash })
 				.onConflictDoUpdate({
 					target: schema.displayDevice.id,
-					set: { lastSeenAt: new Date(), provisionedByUserId },
-					// The id is on screen as the pairing QR. Taking over a display that is already
-					// assigned would hand its conference to whoever signs in with that id, so only
-					// its own provisioner refreshes it; anyone else gets "not found" below.
+					set: { lastSeenAt: new Date(), provisionedByUserId, secretHash },
+					// The id is on screen as the pairing QR, so it proves nothing: only the display
+					// holding the row's secret refreshes it, or any display while it has none (a new
+					// row, or after "Reset pairing"). Anyone else gets "not found" below.
 					setWhere: or(
-						isNull(schema.displayDevice.conferenceId),
-						eq(schema.displayDevice.provisionedByUserId, provisionedByUserId)
+						isNull(schema.displayDevice.secretHash),
+						eq(schema.displayDevice.secretHash, secretHash)
 					)
 				});
 
 			pubsub.updated(args.id);
+			// `updated` reaches only the queries the row is already in. The display's own live
+			// query on /kiosk is empty while it waits for a reset pairing, and only `created`
+			// refreshes an empty list, so the display shows up there without a restart.
+			pubsub.created();
 
 			return db.query.displayDevice
-				.findFirst(
-					query(
-						(await ctx.abilities.displayDevice.filter('read')).merge({
-							where: { id: args.id }
-						}).query.single
-					)
-				)
+				.findFirst(query(await readable(ctx, args.id)))
 				.then(assertFindFirstExists);
 		}
 	}),
@@ -253,13 +304,7 @@ schemaBuilder.mutationFields((t) => ({
 			pubsub.updated(args.id);
 
 			return db.query.displayDevice
-				.findFirst(
-					query(
-						(await ctx.abilities.displayDevice.filter('read')).merge({
-							where: { id: args.id }
-						}).query.single
-					)
-				)
+				.findFirst(query(await readable(ctx, args.id)))
 				.then(assertFindFirstExists);
 		}
 	}),
@@ -271,24 +316,30 @@ schemaBuilder.mutationFields((t) => ({
 			revoked: t.arg.boolean({ required: true })
 		},
 		resolve: async (query, root, args, ctx) => {
-			await db
-				.update(schema.displayDevice)
-				.set({ revoked: args.revoked })
-				.where(
-					(await ctx.abilities.displayDevice.filter('update')).merge({ where: { id: args.id } }).sql
-						.where
-				);
-
-			pubsub.updated(args.id);
+			await updateDevice(ctx, args.id, { revoked: args.revoked });
 
 			return db.query.displayDevice
-				.findFirst(
-					query(
-						(await ctx.abilities.displayDevice.filter('read')).merge({
-							where: { id: args.id }
-						}).query.single
-					)
-				)
+				.findFirst(query(await readable(ctx, args.id)))
+				.then(assertFindFirstExists);
+		}
+	}),
+	/**
+	 * Forget which display holds this row, for a Pi whose SD card was
+	 * re-flashed or replaced: it keeps its id (from the Pi's hardware) but
+	 * has a new secret. The old secret reads nothing from now on, and the
+	 * next display to register with this id pairs and keeps the row's name,
+	 * conference and settings.
+	 */
+	resetDisplayDevicePairing: t.drizzleField({
+		type: DisplayDeviceRef,
+		args: {
+			id: t.arg.id({ required: true })
+		},
+		resolve: async (query, root, args, ctx) => {
+			await updateDevice(ctx, args.id, { secretHash: null });
+
+			return db.query.displayDevice
+				.findFirst(query(await readable(ctx, args.id)))
 				.then(assertFindFirstExists);
 		}
 	}),

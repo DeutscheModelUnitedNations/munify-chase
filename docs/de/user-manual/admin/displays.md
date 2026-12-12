@@ -38,3 +38,7 @@ Auf einer Anzeige kann niemand scrollen, deshalb teilt sich alles den Bildschirm
 ## Sperren und löschen
 
 **Sperre** eine Anzeige, die verloren gegangen ist oder vorerst nichts zeigen soll. Sie wechselt sofort zu einem Hinweis, und **Wiederherstellen** holt sie zurück, ohne sie neu zu koppeln. Um eine Anzeige endgültig auszumustern, sperre sie und **lösche** sie dann. Löschen dürfen nur Admins.
+
+## Eine neue SD-Karte
+
+Eine Anzeige weist mit einem Schlüssel auf ihrer SD-Karte nach, dass sie dieselbe Anzeige ist. Nachdem die SD-Karte neu bespielt oder getauscht wurde, zeigt die Anzeige wieder den Kopplungs-QR-Code, und CHASE weist sie ab, bis du in ihrer Zeile **Kopplung zurücksetzen** klickst. Danach koppelt sich die Anzeige von selbst und behält Name, Konferenz und Einstellungen. Die alte SD-Karte zeigt von da an nichts mehr. Eine Anzeige mit **Wartet auf Kopplung** ist mit keiner SD-Karte gekoppelt.

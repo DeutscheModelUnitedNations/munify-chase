@@ -264,9 +264,12 @@ jobs:
     env:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       SENTRY_URL: ${{ secrets.SENTRY_URL }}
-      # the image as built, before the checks passed; `publish` gives it its real tags
-      STAGED: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
     steps:
+      # The image as built, before the checks passed; `publish` gives it its real tags. Docker
+      # refuses capitals in a repository name, so the name is lowercased here.
+      - name: Name the staged image
+        run: echo "STAGED=ghcr.io/${GITHUB_REPOSITORY,,}:ci-${GITHUB_SHA}" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v4
@@ -382,8 +385,8 @@ jobs:
       - name: Tag the image
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
-          STAGED: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
         run: |
+          STAGED="ghcr.io/${GITHUB_REPOSITORY,,}:ci-${GITHUB_SHA}"
           args=()
           while read -r tag; do [ -n "$tag" ] && args+=(-t "$tag"); done <<< "$TAGS"
           docker buildx imagetools create "${args[@]}" "$STAGED"

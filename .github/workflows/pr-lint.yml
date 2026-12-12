@@ -1,7 +1,9 @@
 name: PR Lint
 
+# Not pull_request_target: GitHub blocks it on public repositories by default, and this check
+# needs no secrets. It reads the title and the labels only and never checks out the code.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, labeled, unlabeled, synchronize, edited]
 
 jobs:
@@ -77,6 +79,17 @@ jobs:
 
             // --- Post, update, or delete comment ---
 
+            // The token of a pull request from a fork can only read: the check still passes or
+            // fails, the comment is left out
+            async function comment(write) {
+              try {
+                await write();
+              } catch (error) {
+                if (error.status !== 403) throw error;
+                core.warning(`Could not update the PR Lint comment: ${error.message}`);
+              }
+            }
+
             if (errors.length > 0) {
               const body = [
                 MARKER,
@@ -90,29 +103,35 @@ jobs:
               ].join('\n');
 
               if (existing) {
-                await github.rest.issues.updateComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  comment_id: existing.id,
-                  body,
-                });
+                await comment(() =>
+                  github.rest.issues.updateComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    comment_id: existing.id,
+                    body,
+                  })
+                );
               } else {
-                await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: pr.number,
-                  body,
-                });
+                await comment(() =>
+                  github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: pr.number,
+                    body,
+                  })
+                );
               }
 
               core.setFailed(`PR lint failed: ${errors.map(e => e.check).join(', ')}`);
             } else {
               if (existing) {
-                await github.rest.issues.deleteComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  comment_id: existing.id,
-                });
+                await comment(() =>
+                  github.rest.issues.deleteComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    comment_id: existing.id,
+                  })
+                );
               }
               core.info('PR lint passed');
             }

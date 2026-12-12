@@ -15,6 +15,8 @@ interface ChartInput {
 	colors: string[];
 	theme: ChartTheme;
 	tooltipLabel: (item: { dataIndex: number }) => string;
+	/** Labels the value axis of a bar chart, plain numbers without it */
+	formatValue?: (value: number) => string;
 }
 
 type RadialKind = Exclude<MissionControlChartKind, 'bar'>;
@@ -24,7 +26,8 @@ function barConfig({
 	data,
 	colors,
 	theme,
-	tooltipLabel
+	tooltipLabel,
+	formatValue
 }: ChartInput): ChartConfiguration<'bar'> {
 	return {
 		type: 'bar',
@@ -41,7 +44,11 @@ function barConfig({
 			scales: {
 				x: {
 					beginAtZero: true,
-					ticks: { color: theme.baseContent, font: { size: 13 } },
+					ticks: {
+						color: theme.baseContent,
+						font: { size: 13 },
+						...(formatValue && { callback: (value) => formatValue(Number(value)) })
+					},
 					grid: { color: theme.gridColor }
 				},
 				y: {

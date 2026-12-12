@@ -20,17 +20,12 @@ import { normalizeOIDCClaims } from './oidcClaims';
  * could already do, no matter how privileged whoever provisioned it is.
  *
  * This MUST run unconditionally, never only as a fallback for when the
- * primary `OIDC.handle` fails to recognize a token — it doesn't reliably
- * fail. `OIDC.handle`'s own token validation (in @m1212e/sveltekit-oidc)
- * first tries local JWT verification against PUBLIC_OIDC_CLIENT_ID, but on
- * failure falls back to RFC 7662 token introspection against the OIDC
- * provider, which only confirms the token is *active* — it doesn't check
- * audience at all (reported upstream). A kiosk token is a genuinely valid,
- * active token (just issued to a different Application), so on providers
- * that support introspection (Logto does) `OIDC.handle` ends up accepting
- * it anyway and populating `locals.oidc` with the underlying person's real
- * identity and roles — silently bypassing kiosk detection entirely if this
- * only ran when `locals.oidc` was still unset. Kiosk detection is treated
+ * primary `OIDC.handle` fails to recognize a token. Older versions of its
+ * token validation fell back to RFC 7662 introspection, which only confirms
+ * a token is *active*, and so accepted a kiosk token as the person's normal,
+ * writable session. @m1212e/oidc 0.4 binds the audience and authorized party
+ * after introspection too and refuses a kiosk token outright, cookie or
+ * bearer (e2e/kiosk/kiosk.spec.ts checks both). Kiosk detection is treated
  * as a security boundary CHASE owns, not something to leave resting on an
  * unstated, third-party-controlled invariant ("the primary handler always
  * fails for kiosk tokens") that a future dependency update could silently
@@ -91,6 +86,12 @@ async function verify(
 	}
 }
 
+/** The token of a `Bearer …` Authorization header */
+function bearerToken(header: string | null): string | undefined {
+	if (!header?.toLowerCase().startsWith('bearer ')) return undefined;
+	return header.slice(7).trim() || undefined;
+}
+
 export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 	// Deliberately NOT gated on `event.locals.oidc` already being set — see
 	// the doc comment above. This has to run regardless of what OIDC.handle
@@ -101,18 +102,26 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 		return resolve(event);
 	}
 
-	const accessToken = event.cookies.get(`${COOKIE_PREFIX}access_token`);
+	// The Pi's cookie, and an Authorization header: OIDC.handle accepts bearer tokens too
+	// (allowBearerToken), so a display's token sent that way has to be known for one as well
 	const idToken = event.cookies.get(`${COOKIE_PREFIX}id_token`);
-	if (!accessToken) {
+	const candidates = [
+		event.cookies.get(`${COOKIE_PREFIX}access_token`),
+		bearerToken(event.request.headers.get('authorization'))
+	].filter((token): token is string => !!token);
+	if (candidates.length === 0) {
 		return resolve(event);
 	}
 
 	try {
 		const { jwks, issuer } = await getJwksAndIssuer();
-		const [accessPayload, idPayload] = await Promise.all([
-			verify(accessToken, issuer, jwks),
-			idToken ? verify(idToken, issuer, jwks) : Promise.resolve(undefined)
+		const [idPayload, ...accessPayloads] = await Promise.all([
+			idToken ? verify(idToken, issuer, jwks) : Promise.resolve(undefined),
+			...candidates.map((token) => verify(token, issuer, jwks))
 		]);
+		const verified = accessPayloads.findIndex(Boolean);
+		const accessToken = candidates[verified] ?? candidates[0];
+		const accessPayload = accessPayloads[verified];
 
 		if (accessPayload || idPayload) {
 			const normalized = normalizeOIDCClaims({ ...accessPayload, ...idPayload });

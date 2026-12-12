@@ -73,8 +73,8 @@ export async function authenticatedEvent(source: Pick<IncomingMessage, 'headers'
 			return Promise.resolve(new Response());
 		}
 	});
-	// Unconditionally, as in hooks.server.ts's `handle` sequence: OIDC.handle can accept a kiosk
-	// device-flow token via its introspection fallback without flagging it, so without this a
+	// Unconditionally, as in hooks.server.ts's `handle` sequence: should OIDC.handle ever accept a
+	// kiosk device-flow token (from the cookie or the Authorization header) without flagging it, a
 	// kiosk's subscriptions would run as the person's normal, writable session (see kioskOIDC.ts).
 	await kioskOIDCHandle({
 		event,

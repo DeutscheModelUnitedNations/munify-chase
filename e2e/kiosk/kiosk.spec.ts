@@ -1,5 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { createClient } from 'graphql-ws';
+import WebSocket from 'ws';
 import { KIOSK_CLIENT_ID, OIDC_AUTHORITY } from './env';
 
 // A Pi display from pairing to mission control: the kiosk signs in as a display (the token
@@ -7,15 +9,18 @@ import { KIOSK_CLIENT_ID, OIDC_AUTHORITY } from './env';
 // follows live, without a reload. Runs against the seeded "Dev Conference" (dev.yaml).
 
 const CONFERENCE = 'Dev Conference';
+/** A write any signed-in person may try; a display must be refused before it runs */
+const HIJACK = 'mutation { updateConference(id: "any", title: "Hijacked") { id } }';
+const READ_ONLY = /Display kiosks are read-only/;
 const TV = { width: 1920, height: 1080 };
 
+type Tokens = { access_token: string; id_token: string; expires_in: number };
+
 /**
- * A browser signed in as a display. A real Pi gets its tokens through the device grant, which
- * the mock provider lacks, so this takes the code flow with the display's client id instead and
- * hands the tokens to /api/kiosk/session, as the Pi's own bootstrap page does.
+ * A display's tokens. A real Pi gets them through the device grant, which the mock provider
+ * lacks, so this takes the code flow with the display's client id instead.
  */
-async function kioskContext(browser: Browser, baseURL: string): Promise<BrowserContext> {
-	const context = await browser.newContext({ viewport: TV, reducedMotion: 'reduce' });
+async function kioskTokens(context: BrowserContext, baseURL: string): Promise<Tokens> {
 	const page = await context.newPage();
 	const discovery = await (
 		await context.request.get(`${OIDC_AUTHORITY}/.well-known/openid-configuration`)
@@ -35,17 +40,24 @@ async function kioskContext(browser: Browser, baseURL: string): Promise<BrowserC
 	await page.waitForURL((url) => url.href.startsWith(redirectUri));
 	const code = new URL(page.url()).searchParams.get('code');
 	expect(code).toBeTruthy();
+	await page.close();
 
-	const tokens = await (
-		await context.request.post(discovery.token_endpoint, {
-			form: {
-				grant_type: 'authorization_code',
-				code: code!,
-				redirect_uri: redirectUri,
-				client_id: KIOSK_CLIENT_ID
-			}
-		})
-	).json();
+	const response = await context.request.post(discovery.token_endpoint, {
+		form: {
+			grant_type: 'authorization_code',
+			code: code!,
+			redirect_uri: redirectUri,
+			client_id: KIOSK_CLIENT_ID
+		}
+	});
+	expect(response.ok()).toBe(true);
+	return response.json();
+}
+
+/** A browser signed in as a display, its tokens handed to /api/kiosk/session as the Pi does */
+async function kioskContext(browser: Browser, baseURL: string): Promise<BrowserContext> {
+	const context = await browser.newContext({ viewport: TV, reducedMotion: 'reduce' });
+	const tokens = await kioskTokens(context, baseURL);
 	const session = await context.request.post('/api/kiosk/session', {
 		data: {
 			accessToken: tokens.access_token,
@@ -54,7 +66,6 @@ async function kioskContext(browser: Browser, baseURL: string): Promise<BrowserC
 		}
 	});
 	expect(session.status()).toBe(204);
-	await page.close();
 	return context;
 }
 
@@ -145,11 +156,83 @@ test('a display pairs, shows mission control with its own tiles, and can be revo
 
 test('a display session cannot write', async ({ browser, baseURL }) => {
 	const kiosk = await kioskContext(browser, baseURL!);
-	const response = await kiosk.request.post('/api/graphql', {
-		data: {
-			query: 'mutation { updateConference(id: "any", title: "Hijacked") { id } }'
-		}
-	});
+	const response = await kiosk.request.post('/api/graphql', { data: { query: HIJACK } });
 	const body = await response.json();
-	expect(body.errors?.[0]?.message).toMatch(/Display kiosks are read-only/);
+	expect(body.errors?.[0]?.message).toMatch(READ_ONLY);
+});
+
+/** The errors of a mutation sent over the GraphQL WebSocket, signed in as `bearer` */
+async function wsMutationErrors(
+	baseURL: string,
+	bearer: string,
+	via: 'connectionParams' | 'upgradeHeader'
+) {
+	const url = `${baseURL.replace(/^http/, 'ws')}/api/graphql`;
+	const authorization = `Bearer ${bearer}`;
+	const client = createClient({
+		url,
+		lazy: false,
+		retryAttempts: 0,
+		connectionParams: via === 'connectionParams' ? { Authorization: authorization } : {},
+		webSocketImpl:
+			via === 'upgradeHeader'
+				? class extends WebSocket {
+						constructor(address: string, protocols?: string | string[]) {
+							super(address, protocols, { headers: { authorization } });
+						}
+					}
+				: WebSocket
+	});
+	try {
+		return await new Promise<string[]>((resolve, reject) => {
+			client.subscribe(
+				{ query: HIJACK },
+				{
+					next: (result) => resolve((result.errors ?? []).map((error) => error.message)),
+					error: (error) => {
+						if (Array.isArray(error)) resolve(error.map((e: { message: string }) => e.message));
+						// A refused connection closes the socket, with the reason as its message
+						else if (error && typeof error === 'object' && 'code' in error)
+							resolve([`closed ${error.code}: ${(error as { reason?: string }).reason ?? ''}`]);
+						else reject(error);
+					},
+					complete: () => resolve([])
+				}
+			);
+		});
+	} finally {
+		await client.dispose();
+	}
+}
+
+/**
+ * What a display's token sent as a bearer token may get: refused outright (the sign in only
+ * accepts tokens issued to CHASE itself: 401 over HTTP, 4403 on the WebSocket), or, should that
+ * ever loosen, recognized as a display's and read-only (kioskOIDC.ts). Never a write with the
+ * full rights of whoever paired the display.
+ */
+const REFUSED_OR_READ_ONLY = /Display kiosks are read-only|Invalid bearer token|closed 4403/;
+
+test.describe('a display token sent as a bearer token cannot write', () => {
+	test('over HTTP', async ({ browser, baseURL, playwright }) => {
+		const context = await browser.newContext();
+		const tokens = await kioskTokens(context, baseURL!);
+		// A fresh client without the browser's cookies, only the Authorization header
+		const api = await playwright.request.newContext({ baseURL });
+		const response = await api.post('/api/graphql', {
+			headers: { authorization: `Bearer ${tokens.access_token}` },
+			data: { query: HIJACK }
+		});
+		expect(await response.text()).toMatch(REFUSED_OR_READ_ONLY);
+		await api.dispose();
+	});
+
+	for (const via of ['connectionParams', 'upgradeHeader'] as const) {
+		test(`over the WebSocket, in the ${via}`, async ({ browser, baseURL }) => {
+			const context = await browser.newContext();
+			const tokens = await kioskTokens(context, baseURL!);
+			const errors = await wsMutationErrors(baseURL!, tokens.access_token, via);
+			expect(errors.join('\n')).toMatch(REFUSED_OR_READ_ONLY);
+		});
+	}
 });

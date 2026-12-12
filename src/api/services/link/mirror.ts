@@ -89,7 +89,8 @@ interface MirroredUser {
 
 interface MirroredRepresentation {
 	id: string;
-	type: 'DELEGATION' | 'NSA';
+	/** DELEGATOR's roles are delegations and NSAs; observer states are CHASE's conversions of NSAs. */
+	type: 'DELEGATION' | 'NSA' | 'OBSERVER';
 	alpha2Code: string | null;
 	alpha3Code: string | null;
 	regionalGroup: ReturnType<typeof getCountryData>['regionalGroup'] | null;

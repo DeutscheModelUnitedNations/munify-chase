@@ -843,6 +843,10 @@ export type Conferenceuser = {
   isCheckedIn: Boolean,
   managedByDelegator: Boolean,
   name: String | null,
+  observerSeat: (p?: {
+    orderBy?: ObserverseatOrderInputArgument | null | undefined,
+    where?: ObserverseatWhereInputArgument | null | undefined
+  }) => Observerseat | null,
   paperEditorships: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -909,6 +913,7 @@ export type ConferenceuserWhereInputArgument = {
   id?: IDWhereInputArgument | null | undefined,
   managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
+  observerSeat?: ObserverseatWhereInputArgument | null | undefined,
   paperEditorships?: PapereditorWhereInputArgument | null | undefined,
   presenceEvents?: PresenceeventWhereInputArgument | null | undefined,
   requests?: RequestWhereInputArgument | null | undefined,
@@ -1493,6 +1498,9 @@ export type Mutation = {
   restorePaperFromSnapshot: (p: {
     snapshotId: ID
   }) => Papercontentsnapshot,
+  revertObserverConversion: (p: {
+    representationId: ID
+  }) => Boolean,
   selfAddToSpeakersList: (p: {
     id?: ID | null | undefined,
     speakersListId: ID
@@ -1515,6 +1523,10 @@ export type Mutation = {
     currentOperativeIndex?: Int | null | undefined,
     supportReevaluationOpen?: Boolean | null | undefined
   }) => Committee,
+  setObserverSeat: (p: {
+    committeeId?: ID | null | undefined,
+    conferenceUserId: ID
+  }) => Boolean,
   setPresenceForCommitteeMembers: (p: {
     ids: ID[],
     present: Boolean,
@@ -1665,6 +1677,95 @@ export type NsaCard = {
 export type ObserverSeatInput = {
   committeeId: ID,
   conferenceUserId: ID    
+};
+		
+export type Observerconversion = {
+  alpha2Code: String,
+  alpha3Code: String,
+  conference: (p?: {
+    orderBy?: ConferenceOrderInputArgument | null | undefined,
+    where?: ConferenceWhereInputArgument | null | undefined
+  }) => Conference,
+  conferenceId: ID,
+  createdAt: DateTime,
+  id: ID,
+  representation: (p?: {
+    orderBy?: RepresentationOrderInputArgument | null | undefined,
+    where?: RepresentationWhereInputArgument | null | undefined
+  }) => Representation,
+  seats: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ObserverseatOrderInputArgument | null | undefined,
+    where?: ObserverseatWhereInputArgument | null | undefined
+  }) => Observerseat[],
+  updatedAt: DateTime | null    
+};
+		
+export type ObserverconversionOrderInputArgument = {
+  alpha2Code?: SortingParameter | null | undefined,
+  alpha3Code?: SortingParameter | null | undefined,
+  conferenceId?: SortingParameter | null | undefined,
+  createdAt?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined    
+};
+		
+export type ObserverconversionWhereInputArgument = {
+  AND?: ObserverconversionWhereInputArgument[] | undefined,
+  NOT?: ObserverconversionWhereInputArgument | null | undefined,
+  OR?: ObserverconversionWhereInputArgument[] | undefined,
+  alpha2Code?: StringWhereInputArgument | null | undefined,
+  alpha3Code?: StringWhereInputArgument | null | undefined,
+  conference?: ConferenceWhereInputArgument | null | undefined,
+  conferenceId?: IDWhereInputArgument | null | undefined,
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  id?: IDWhereInputArgument | null | undefined,
+  representation?: RepresentationWhereInputArgument | null | undefined,
+  seats?: ObserverseatWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined    
+};
+		
+export type Observerseat = {
+  committee: (p?: {
+    orderBy?: CommitteeOrderInputArgument | null | undefined,
+    where?: CommitteeWhereInputArgument | null | undefined
+  }) => Committee | null,
+  committeeId: ID | null,
+  conferenceUser: (p?: {
+    orderBy?: ConferenceuserOrderInputArgument | null | undefined,
+    where?: ConferenceuserWhereInputArgument | null | undefined
+  }) => Conferenceuser,
+  conversion: (p?: {
+    orderBy?: ObserverconversionOrderInputArgument | null | undefined,
+    where?: ObserverconversionWhereInputArgument | null | undefined
+  }) => Observerconversion,
+  conversionId: ID,
+  createdAt: DateTime,
+  id: ID,
+  updatedAt: DateTime | null    
+};
+		
+export type ObserverseatOrderInputArgument = {
+  committeeId?: SortingParameter | null | undefined,
+  conversionId?: SortingParameter | null | undefined,
+  createdAt?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined    
+};
+		
+export type ObserverseatWhereInputArgument = {
+  AND?: ObserverseatWhereInputArgument[] | undefined,
+  NOT?: ObserverseatWhereInputArgument | null | undefined,
+  OR?: ObserverseatWhereInputArgument[] | undefined,
+  committee?: CommitteeWhereInputArgument | null | undefined,
+  committeeId?: IDWhereInputArgument | null | undefined,
+  conferenceUser?: ConferenceuserWhereInputArgument | null | undefined,
+  conversion?: ObserverconversionWhereInputArgument | null | undefined,
+  conversionId?: IDWhereInputArgument | null | undefined,
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  id?: IDWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined    
 };
 		
 export type Operativeclausevote = {
@@ -2072,6 +2173,24 @@ export type Query = {
   myStats: (p: {
     conferenceId: ID
   }) => PersonalStats | null,
+  observerConversion: (p: {
+    id: ID
+  }) => Observerconversion,
+  observerConversions: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ObserverconversionOrderInputArgument | null | undefined,
+    where?: ObserverconversionWhereInputArgument | null | undefined
+  }) => Observerconversion[],
+  observerSeat: (p: {
+    id: ID
+  }) => Observerseat,
+  observerSeats: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ObserverseatOrderInputArgument | null | undefined,
+    where?: ObserverseatWhereInputArgument | null | undefined
+  }) => Observerseat[],
   operativeClauseVote: (p: {
     id: ID
   }) => Operativeclausevote,
@@ -2272,6 +2391,10 @@ export type Representation = {
   id: ID,
   managedByDelegator: Boolean,
   name: String | null,
+  observerConversion: (p?: {
+    orderBy?: ObserverconversionOrderInputArgument | null | undefined,
+    where?: ObserverconversionWhereInputArgument | null | undefined
+  }) => Observerconversion | null,
   regionalGroup: RegionalgroupEnum | null,
   type: RepresentationtypeEnum,
   updatedAt: DateTime | null    
@@ -2312,6 +2435,7 @@ export type RepresentationWhereInputArgument = {
   id?: IDWhereInputArgument | null | undefined,
   managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
+  observerConversion?: ObserverconversionWhereInputArgument | null | undefined,
   regionalGroup?: RegionalgroupEnum | null | undefined,
   type?: RepresentationtypeEnum | null | undefined,
   updatedAt?: DateTimeWhereInputArgument | null | undefined    
@@ -2932,6 +3056,24 @@ export type Subscription = {
     orderBy?: InstancelinkOrderInputArgument | null | undefined,
     where?: InstancelinkWhereInputArgument | null | undefined
   }) => Instancelink[],
+  observerConversion: (p: {
+    id: ID
+  }) => Observerconversion,
+  observerConversions: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ObserverconversionOrderInputArgument | null | undefined,
+    where?: ObserverconversionWhereInputArgument | null | undefined
+  }) => Observerconversion[],
+  observerSeat: (p: {
+    id: ID
+  }) => Observerseat,
+  observerSeats: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ObserverseatOrderInputArgument | null | undefined,
+    where?: ObserverseatWhereInputArgument | null | undefined
+  }) => Observerseat[],
   operativeClauseVote: (p: {
     id: ID
   }) => Operativeclausevote,
@@ -3315,7 +3457,7 @@ export const client = {
    */
   liveQuery: makeLiveQuery<Query, false>({
 	  urqlClient,
-	  availableSubscriptions: new Set(["agendaItem", "agendaItems", "amendment", "amendmentReviewItem", "amendmentReviewItems", "amendmentSponsor", "amendmentSponsors", "amendments", "committee", "committeeMember", "committeeMembers", "committees", "conference", "conferenceMember", "conferenceMembers", "conferenceUser", "conferenceUsers", "conferences", "instanceLink", "instanceLinks", "operativeClauseVote", "operativeClauseVotes", "paperContentSnapshot", "paperContentSnapshots", "paperEditor", "paperEditors", "paperShareCode", "paperShareCodes", "paperSponsor", "paperSponsors", "presenceEvent", "presenceEvents", "representation", "representations", "request", "requestType", "requestTypes", "requests", "resolutionComment", "resolutionComments", "resolutionPaper", "resolutionPapers", "rollCallSession", "rollCallSessions", "speakerOnList", "speakerOnLists", "speakersList", "speakersLists", "user", "users", "votingSession", "votingSessions", "votingVote", "votingVotes"]),
+	  availableSubscriptions: new Set(["agendaItem", "agendaItems", "amendment", "amendmentReviewItem", "amendmentReviewItems", "amendmentSponsor", "amendmentSponsors", "amendments", "committee", "committeeMember", "committeeMembers", "committees", "conference", "conferenceMember", "conferenceMembers", "conferenceUser", "conferenceUsers", "conferences", "instanceLink", "instanceLinks", "observerConversion", "observerConversions", "observerSeat", "observerSeats", "operativeClauseVote", "operativeClauseVotes", "paperContentSnapshot", "paperContentSnapshots", "paperEditor", "paperEditors", "paperShareCode", "paperShareCodes", "paperSponsor", "paperSponsors", "presenceEvent", "presenceEvents", "representation", "representations", "request", "requestType", "requestTypes", "requests", "resolutionComment", "resolutionComments", "resolutionPaper", "resolutionPapers", "rollCallSession", "rollCallSessions", "speakerOnList", "speakerOnLists", "speakersList", "speakersLists", "user", "users", "votingSession", "votingSessions", "votingVote", "votingVotes"]),
 		schema,
   }),
   /**

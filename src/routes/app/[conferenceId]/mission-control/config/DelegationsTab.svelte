@@ -9,6 +9,9 @@
 	import { getTranslatedCountryNameFromAlpha3Code } from '#lib/utils/nationTranslationHelper.svelte';
 	import AddCountriesModal from '#lib/components/AddCountriesModal.svelte';
 	import EditDelegationModal from './EditDelegationModal.svelte';
+	import ObserverSeatsModal from './ObserverSeatsModal.svelte';
+	import ObserverConversionBadges from './ObserverConversionBadges.svelte';
+	import ObserverConversionActions from './ObserverConversionActions.svelte';
 	import RowActions from './RowActions.svelte';
 	import { committeesSeating, type Committee, type Representation } from './delegations';
 	import { isSeatedState } from '#lib/helpers/seatRights';
@@ -37,6 +40,19 @@
 	function openEditModal(delegation: Representation) {
 		editingDelegation = delegation;
 		editModalOpen = true;
+	}
+
+	// Observer states made of a DELEGATOR NSA: CHASE seats their people and may turn them back
+	let seatsModalOpen = $state(false);
+	let seatsOf = $state<{ id: string; title: string } | null>(null);
+
+	function delegationTitle(delegation: Representation) {
+		return delegation.name || getTranslatedCountryNameFromAlpha3Code(delegation.alpha3Code);
+	}
+
+	function openSeatsModal(delegation: Representation) {
+		seatsOf = { id: delegation.id, title: delegationTitle(delegation) };
+		seatsModalOpen = true;
 	}
 
 	function getCommitteesForDelegation(representationId: string): string {
@@ -103,10 +119,11 @@
 								<Flag representation={delegation} size="xs" />
 							</td>
 							<td>
-								{delegation.name || getTranslatedCountryNameFromAlpha3Code(delegation.alpha3Code)}
+								{delegationTitle(delegation)}
 								{#if delegation.type === 'OBSERVER'}
 									<span class="badge badge-info badge-sm ml-2">{m.observerState()}</span>
 								{/if}
+								<ObserverConversionBadges conversion={delegation.observerConversion} />
 							</td>
 							<td class="font-mono">
 								{delegation.alpha3Code?.toUpperCase() ?? '—'}
@@ -114,7 +131,12 @@
 							<td>
 								{getCommitteesForDelegation(delegation.id) || '—'}
 							</td>
-							<td>
+							<td class="flex gap-1">
+								<ObserverConversionActions
+									conversion={delegation.observerConversion}
+									managedByDelegator={!!delegation.managedByDelegator}
+									onSeats={() => openSeatsModal(delegation)}
+								/>
 								<RowActions
 									onEdit={() => openEditModal(delegation)}
 									onDelete={() => deleteDelegation(delegation.id)}
@@ -147,3 +169,5 @@
 />
 
 <EditDelegationModal bind:open={editModalOpen} delegation={editingDelegation} {committees} />
+
+<ObserverSeatsModal bind:open={seatsModalOpen} {conferenceId} observer={seatsOf} {committees} />

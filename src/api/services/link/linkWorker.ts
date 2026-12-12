@@ -18,6 +18,7 @@ import { linkAccessToken, linkConfig } from './linkAuth';
 import { syncLinkRow } from './linkState';
 import { createGate, handled } from './liveTable';
 import { mirrorConference } from './mirror';
+import { skippedConversionsWarning } from './observerConversions';
 import { reconcileConference, releaseConference } from './reconcile';
 import { syncWorkingPapers } from './workingPaperSync';
 
@@ -140,10 +141,16 @@ function runWorker() {
 			'source' | 'papers' | 'missing'
 		>) => {
 			try {
-				await reconcileConference(mirrorConference(source));
+				const { skippedConversions } = await reconcileConference(mirrorConference(source));
 				// after the mirror: a draft needs its committee, agenda item and seat in place
 				await syncWorkingPapers({ remote, conferenceId, papers });
-				const warning = leftOutWarning({ title: source.conference.title, missing });
+				const warning = joinWarnings(
+					leftOutWarning({ title: source.conference.title, missing }),
+					skippedConversionsWarning({
+						title: source.conference.title,
+						skipped: skippedConversions
+					})
+				);
 				if (warning) console.warn('[link]', warning);
 				leftOut.note({ conferenceId, warning });
 				await db
@@ -239,6 +246,16 @@ function runWorker() {
 		reconnected = readAll;
 		watchConferences();
 		cleanups.push(() => unwatchConferences?.());
+		// An observer state changed in CHASE (on whichever instance): the mirror is written again
+		// from the tables in memory, nothing is asked of DELEGATOR
+		cleanups.push(
+			followSignal({
+				signals: instanceSignals.subscribe('observerConversionChanged'),
+				onSignal: ({ conferenceId }) => {
+					if (!stopped && watches.has(conferenceId)) schedule(conferenceId);
+				}
+			})
+		);
 		// "Sync now", asked on whichever instance (`requestLinkSync`), reaches this one as a signal
 		cleanups.push(
 			followSyncRequests({
@@ -303,6 +320,25 @@ async function storeIdentityKey({ remote, linkId }: { remote: DelegatorClient; l
 	} catch (error) {
 		await recordError({ linkId, error });
 	}
+}
+
+/** Follows an instance signal until the worker stops. */
+function followSignal<T>({
+	signals,
+	onSignal
+}: {
+	signals: AsyncIterableIterator<T>;
+	onSignal: (signal: T) => void;
+}) {
+	void (async () => {
+		for await (const signal of signals) onSignal(signal);
+	})().catch((error) => console.warn('[link] following a signal stopped', error));
+	return () => void signals.return?.();
+}
+
+function joinWarnings(...warnings: (string | undefined)[]) {
+	const text = warnings.filter(Boolean).join(' ');
+	return text.length > 0 ? text : undefined;
 }
 
 async function recordError({ linkId, error }: { linkId: string; error: unknown }) {

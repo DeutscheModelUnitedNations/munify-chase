@@ -169,6 +169,32 @@ conference's emblem and the committee's resolution headline. Chase's `/api/pdf` 
   the `typst` dependency's platform package, which every `bun install` (the image's included)
   puts into `node_modules`; the compile runs that binary directly.
 
+## Observer states
+
+DELEGATOR has no observer states: they reach CHASE as non-state actors. CHASE converts them
+itself and keeps the conversion, so DELEGATOR stays unchanged.
+
+- **Kept in CHASE:** `observerConversion` (id = the NSA's role id, the country) and `observerSeat`
+  (id = a person's conference user, the committee picked or none). The sync never writes them.
+  `convertNsaToObserver` writes them for a synced NSA, `setObserverSeat` seats a person,
+  `revertObserverConversion` drops the conversion.
+- **Applied to every mirror** (`applyObserverConversions`, pure, inside the reconcile's
+  transaction): the representation becomes the `OBSERVER` country, the NSA's conference member
+  goes, each person is a `DELEGATE` on `committeeMemberId(roleId, committeeId)` (a spectator
+  without a committee), so a sync finds the converted rows in place. A conversion whose NSA is gone,
+  or whose country DELEGATOR seats as a nation since, is skipped and noted on the link's status.
+  The reconcile keeps a seat row per person of the NSA: new people get one without a committee,
+  people who left lose theirs.
+- **People keep their rows:** the reconcile first lets go of the old seat of anybody moving
+  between a conference seat and a committee seat (`seatKindChanges`), since removing the seat
+  would delete them, with their presence, speeches and requests.
+- **Changes in CHASE** reach the worker as the instance signal `observerConversionChanged`, which
+  writes the conference's mirror again from the tables in memory.
+- **Back to DELEGATOR:** its presence import knows the types `DELEGATION`, `NSA` and `UN` and
+  refuses the whole answer for another, so the link reads an observer state's type as
+  `DELEGATION` (`representationTypeForDelegator`). Converted people are delegates with roll-call
+  presence; DELEGATOR applies attendance by e-mail, whatever list they came in.
+
 ## NSA nametags and cards
 
 ### Codes

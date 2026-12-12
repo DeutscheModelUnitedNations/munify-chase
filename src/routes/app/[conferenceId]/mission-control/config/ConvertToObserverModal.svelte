@@ -2,6 +2,7 @@
 	import { m } from '#lib/paraglide/messages';
 	import Modal from '#lib/components/Modal.svelte';
 	import CountryBadge from '#lib/components/CountryBadge.svelte';
+	import PersonCommitteeSelect from './PersonCommitteeSelect.svelte';
 	import { parseCountryCodes } from '#lib/components/parseCountryCodes';
 	import { client } from '#lib/api/rumbleClient/client';
 	import toast from 'svelte-french-toast';
@@ -10,7 +11,7 @@
 	interface Props {
 		open: boolean;
 		conferenceId: string;
-		actor: { id: string; name: string | null } | null;
+		actor: { id: string; name: string | null; managedByDelegator?: boolean } | null;
 		committees: { id: string; name: string; abbreviation: string }[];
 	}
 
@@ -65,6 +66,12 @@
 <Modal bind:open>
 	<h3 class="mb-2 text-lg font-bold">{m.convertToObserver()}: {actor?.name ?? ''}</h3>
 	<p class="mb-4 text-sm">{m.convertToObserverDescription()}</p>
+	{#if actor?.managedByDelegator}
+		<div class="alert alert-info mb-4 text-sm">
+			<i aria-hidden="true" class="ph-fill ph-arrows-clockwise"></i>
+			<span>{m.convertToObserverSyncedHint()}</span>
+		</div>
+	{/if}
 
 	<fieldset class="fieldset w-full">
 		<legend class="fieldset-legend">{m.country()}</legend>
@@ -82,15 +89,12 @@
 		<fieldset class="fieldset w-full">
 			<legend class="fieldset-legend">{m.committees()}</legend>
 			{#each actorUsers as user (user.id)}
-				<label class="flex items-center justify-between gap-4">
-					<span>{user.name || user.userEmail}</span>
-					<select class="select select-bordered select-sm" bind:value={committeeOf[user.id]}>
-						<option value={undefined} disabled>{m.committee()}</option>
-						{#each committees as committee (committee.id)}
-							<option value={committee.id}>{committee.abbreviation}: {committee.name}</option>
-						{/each}
-					</select>
-				</label>
+				<PersonCommitteeSelect
+					person={user.name || user.userEmail}
+					bind:value={committeeOf[user.id]}
+					{committees}
+					none={{ label: m.committee(), selectable: false }}
+				/>
 			{/each}
 		</fieldset>
 	{/if}

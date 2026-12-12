@@ -23,9 +23,11 @@
 	interface Props {
 		conference: ConferenceData;
 		environment?: 'SPECTATOR' | 'TEAM' | 'PARTICIPANT';
+		/** IANA zone deadlines are shown in, as a display's clock is; the browser's own without one */
+		timezone?: string;
 	}
 
-	let { conference, environment = 'SPECTATOR' }: Props = $props();
+	let { conference, environment = 'SPECTATOR', timezone }: Props = $props();
 
 	const getHref = (committeeId: string) => {
 		if (environment === 'TEAM') {
@@ -74,6 +76,7 @@
 					icon={getCommitteeStatusIcon(committee.status)}
 					committeeStatus={committee.status}
 					until={new Date(committee.statusUntil)}
+					timeZone={timezone}
 				/>
 			</div>
 		</a>

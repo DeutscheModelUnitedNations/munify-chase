@@ -4,6 +4,7 @@ import {
 	assignArgs,
 	canClaim,
 	conferenceOptionsFor,
+	followLive,
 	setShows,
 	showsOf,
 	type Draft,
@@ -158,5 +159,23 @@ describe('showsOf and setShows', () => {
 
 		setShows(shows, '');
 		expect(shows).toEqual({ committeeId: '', view: 'COMMITTEE_GRID' });
+	});
+});
+
+describe('followLive', () => {
+	test('untouched fields follow what someone else saved, edited ones stay', () => {
+		const seeded = { ...draft };
+		const form = { ...draft, name: 'Hall' };
+		followLive(form, seeded, { ...draft, name: 'Lobby', timezone: 'Europe/Berlin' });
+		expect(form).toEqual({ ...draft, name: 'Hall', timezone: 'Europe/Berlin' });
+		expect(seeded).toEqual({ ...draft, name: ' Room 1 ', timezone: 'Europe/Berlin' });
+	});
+
+	test('the followed setting can then be cleared', () => {
+		const seeded = { ...draft };
+		const form = { ...draft };
+		followLive(form, seeded, { ...draft, timezone: 'Europe/Berlin' });
+		form.timezone = '';
+		expect(assignArgs(admin, assigned, 'd', form, seeded)).toEqual({ id: 'd', timezone: null });
 	});
 });

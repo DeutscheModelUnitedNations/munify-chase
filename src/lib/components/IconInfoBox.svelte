@@ -24,6 +24,8 @@
 		textClass?: string;
 		/** Tailwind font-size class for the "until HH:MM" line — defaults to text-sm. */
 		subTextClass?: string;
+		/** IANA zone the "until" time is shown in, the browser's own without one */
+		timeZone?: string;
 	}
 
 	let {
@@ -36,7 +38,8 @@
 		fullHeight = false,
 		hideCountdown = false,
 		textClass = 'text-lg',
-		subTextClass = 'text-sm'
+		subTextClass = 'text-sm',
+		timeZone
 	}: Props = $props();
 
 	const overflow = createOverflowCheck();
@@ -45,7 +48,8 @@
 		committeeStatus ? getCommitteeStatusBackground(committeeStatus) : ''
 	);
 	const untilTime = $derived(
-		until?.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) ?? m.unknown()
+		until?.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', timeZone }) ??
+			m.unknown()
 	);
 
 	let countdownDelta = $state<duration.Duration>();

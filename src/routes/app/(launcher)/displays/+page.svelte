@@ -10,12 +10,14 @@
 		assignArgs,
 		canClaim as canClaimFor,
 		conferenceOptionsFor as optionsFor,
+		followLive,
 		type Draft,
 		type Viewer
 	} from './displays';
 	import DisplayShows from './DisplayShows.svelte';
 	import DisplayStatus from './DisplayStatus.svelte';
 	import { storedTileSelection } from '#lib/components/missionControl/tileKinds';
+	import { untrack } from 'svelte';
 
 	const user = await getCurrentUser();
 	// Any staff member — including a global/conference admin — can end up
@@ -97,13 +99,20 @@
 	// Not supported in some very old browsers; the select just shows the
 	// current/empty option then, since staff use this page on their own
 	// up-to-date browser, not the kiosk appliance.
-	const timezones: string[] = (() => {
+	// The list leaves UTC out, though every browser formats with it.
+	const supportedTimezones: string[] = (() => {
 		try {
-			return Intl.supportedValuesOf('timeZone');
+			return ['UTC', ...Intl.supportedValuesOf('timeZone')];
 		} catch {
-			return [];
+			return ['UTC'];
 		}
 	})();
+	/** The zones to offer for a display: also one it has that this browser doesn't list */
+	function timezonesFor(current: string): string[] {
+		return current && !supportedTimezones.includes(current)
+			? [current, ...supportedTimezones]
+			: supportedTimezones;
+	}
 
 	// Only ever queried for an authorized (admin/team) ctx — never for the
 	// kiosk account, whose ability filters take a different, kiosk-scoped
@@ -147,22 +156,29 @@
 	// What each draft was seeded with, so a save sends only the fields edited since.
 	const seeded = $state<Record<string, Draft<(typeof locales)[number]>>>({});
 
-	// Seed an editable draft for every device id once it appears. Done in an
-	// effect (not during render) so we never mutate $state while deriving.
+	// Seed an editable draft for every device id once it appears, and keep the
+	// fields nobody edited in step with what others save (followLive). Done in
+	// an effect (not during render) so we never mutate $state while deriving;
+	// only the live rows are tracked, not the forms being typed into.
 	$effect(() => {
 		for (const d of devices ?? []) {
-			if (!drafts[d.id]) {
-				seeded[d.id] = {
-					name: d.name ?? '',
-					conferenceId: d.conferenceId ?? '',
-					committeeId: d.committeeId ?? '',
-					locale: d.locale ?? '',
-					timezone: d.timezone ?? '',
-					view: d.view,
-					missionControlTiles: storedTileSelection(d.missionControlTiles)
-				};
-				drafts[d.id] = { ...seeded[d.id] };
-			}
+			const live = {
+				name: d.name ?? '',
+				conferenceId: d.conferenceId ?? '',
+				committeeId: d.committeeId ?? '',
+				locale: (d.locale ?? '') as Draft<(typeof locales)[number]>['locale'],
+				timezone: d.timezone ?? '',
+				view: d.view,
+				missionControlTiles: storedTileSelection(d.missionControlTiles)
+			};
+			untrack(() => {
+				if (!drafts[d.id]) {
+					seeded[d.id] = live;
+					drafts[d.id] = { ...live };
+				} else {
+					followLive(drafts[d.id], seeded[d.id], live);
+				}
+			});
 		}
 	});
 
@@ -369,7 +385,7 @@
 													bind:value={draft.timezone}
 												>
 													<option value="">{m.displaysDefaultTimezone()}</option>
-													{#each timezones as tz (tz)}
+													{#each timezonesFor(draft.timezone) as tz (tz)}
 														<option value={tz}>{tz}</option>
 													{/each}
 												</select>

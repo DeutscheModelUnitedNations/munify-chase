@@ -103,3 +103,19 @@ export function assignArgs<L extends string>(
 		...(edited('missionControlTiles') ? { missionControlTiles: draft.missionControlTiles } : {})
 	};
 }
+
+/**
+ * Brings a form up to date with the display's live settings: every field not edited since the
+ * form was seeded (still equal to `seeded`) takes the live value, and so does its seed. Fields
+ * with unsaved edits stay as they are. Without this, a setting someone else saved meanwhile would
+ * neither show nor be clearable: picking the old value again would count as no edit.
+ */
+export function followLive<L extends string>(draft: Draft<L>, seeded: Draft<L>, live: Draft<L>) {
+	const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+	for (const key of Object.keys(live) as (keyof Draft<L>)[]) {
+		if (same(draft[key], seeded[key]) && !same(live[key], seeded[key])) {
+			Object.assign(draft, { [key]: live[key] });
+			Object.assign(seeded, { [key]: live[key] });
+		}
+	}
+}

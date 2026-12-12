@@ -27,7 +27,12 @@
 		try {
 			await client.mutate.registerDisplayDevice({ __args: { id }, id: true });
 		} catch {
-			setTimeout(() => register(id), 15_000);
+			// Not once the live query below shows the row: it only does when the row holds this
+			// display's secret, so registration landed (only its read-back failed). Retrying then
+			// would recreate a row an organizer deleted meanwhile.
+			setTimeout(() => {
+				if (!devices[0]) register(id);
+			}, 15_000);
 		}
 	}
 	if (browser && deviceId) await register(deviceId);
@@ -173,6 +178,7 @@
 		<CommitteeGrid
 			conference={assignedConference as unknown as ConferenceData}
 			environment="SPECTATOR"
+			timezone={device?.timezone ?? undefined}
 		/>
 	</KioskFrame>
 {:else}

@@ -282,6 +282,15 @@ def captive_portal_likely() -> bool:
     return False
 
 
+def internet_reachable() -> bool:
+    """Whether the open internet answers, judged by the OS vendors' probes
+    rather than PROVISION_PROBE_URL: at least one came back clean and none
+    was intercepted. Tells "the identity service is down" (WiFi fine, keep
+    it) apart from "this network is gone" (re-provision)."""
+    results = [_probe_clean(url, status, body) for url, status, body in _CAPTIVE_PORTAL_PROBES]
+    return any(r is True for r in results) and not any(r is False for r in results)
+
+
 def mac_address() -> str:
     """WLAN hardware address — handed to venue IT to whitelist a device
     stuck behind a captive portal this script can't click through itself."""
@@ -383,7 +392,9 @@ def supports_concurrent_ap_sta() -> bool:
             groups.append((types, int(m.group(2))))
 
         relevant = [g for g in groups if g[0] & {"managed", "AP"}]
-        if not relevant:
+        # Both types have to appear in this one combination: one that only
+        # lists `managed` (next to, say, P2P-device) can't run an AP at all.
+        if not {"managed", "AP"} <= set().union(*(types for types, _ in relevant)):
             continue
         if not all(cap >= len(types & {"managed", "AP"}) for types, cap in relevant):
             continue
@@ -579,11 +590,19 @@ def hotspot_up(
     # `device wifi hotspot` has no flag for this — WPS comes up enabled by
     # default, which makes Windows/Android show a WPS-PIN prompt instead of
     # the password field. Disable it post-creation and reactivate.
-    _nmcli(
+    mod = _nmcli(
         "connection", "modify", connection_name,
         "802-11-wireless-security.wps-method", "disabled",
         timeout=15,
     )
+    if mod.returncode != 0:
+        # An AP that prompts phones for a WPS PIN is no use to the operator:
+        # take the half-made hotspot down so the caller's retry starts clean.
+        hotspot_down(connection_name)
+        raise RuntimeError(
+            f"nmcli could not disable WPS (exit {mod.returncode}): "
+            f"{(mod.stderr or mod.stdout or '').strip()}"
+        )
     res2 = _nmcli("connection", "up", connection_name, timeout=30)
     if res2.returncode != 0:
         raise RuntimeError(
@@ -674,18 +693,19 @@ def has_saved_wifi_profile() -> bool:
 
 def forget_active_wifi() -> None:
     """Delete any non-hotspot WLAN connection so the next loop re-provisions."""
+    # NAME last: an SSID may hold (escaped) colons, UUID, TYPE and DEVICE never do
     res = _nmcli(
-        "-t", "-f", "NAME,TYPE,DEVICE",
+        "-t", "-f", "UUID,TYPE,DEVICE,NAME",
         "connection", "show", "--active",
         timeout=10,
     )
     for line in res.stdout.splitlines():
-        parts = line.split(":")
-        if len(parts) < 3:
+        parts = line.split(":", 3)
+        if len(parts) < 4:
             continue
-        name, ctype, device = parts[0], parts[1], parts[2]
+        uuid, ctype, device, name = parts[0], parts[1], parts[2], _nm_unescape(parts[3])
         if ctype == "802-11-wireless" and name != HOTSPOT_CONNECTION and device == WLAN_IFACE:
-            _nmcli("connection", "delete", name, timeout=10)
+            _nmcli("connection", "delete", "uuid", uuid, timeout=10)
 
 
 # --- Page rendering ---------------------------------------------------------
@@ -1023,8 +1043,11 @@ class PortalHandler(http.server.BaseHTTPRequestHandler):
 
     server_version = "CHASEKiosk/1"
 
-    # Credentials submitted via /connect; the main loop pops it.
+    # Credentials submitted via /connect; the main loop pops it. One at a
+    # time: a second phone submitting before the loop took the first gets
+    # "busy" instead of silently replacing it.
     pending: "dict | None" = None
+    pending_lock = threading.Lock()
     last_error: str = ""
     networks_cache: list = []
     networks_cache_at: float = 0.0
@@ -1091,18 +1114,27 @@ class PortalHandler(http.server.BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0") or "0")
         raw = self.rfile.read(length).decode("utf-8", "replace")
         form = urllib.parse.parse_qs(raw)
-        ssid = (form.get("ssid", [""])[0] or "").strip()
+        # The SSID exactly as sent: "Venue " and "Venue" are different networks
+        ssid = form.get("ssid", [""])[0] or ""
         hidden = ssid == _MANUAL_SSID_VALUE
         if hidden:
-            ssid = (form.get("manualSsid", [""])[0] or "").strip()
+            ssid = form.get("manualSsid", [""])[0] or ""
         psk = (form.get("psk", [""])[0] or "")
-        if not ssid:
+        if not ssid.strip():
             PortalHandler.last_error = "Pick a network or enter its name."
             self._redirect("/")
             return
-        PortalHandler.pending = {"ssid": ssid, "psk": psk, "hidden": hidden}
-        _provision_event.set()
-        self._html(200, portal_testing_page(f"Testing {ssid}…"))
+        with PortalHandler.pending_lock:
+            if PortalHandler.pending is None:
+                PortalHandler.pending = {"ssid": ssid, "psk": psk, "hidden": hidden}
+                set_provision_status("testing", f"Testing {ssid}…")
+                _provision_event.set()
+        # Either way the phone follows /status: a GET its reload can repeat
+        # without sending the credentials again
+        self.send_response(303)
+        self.send_header("Location", "/status")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
 
 class _ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
@@ -1191,9 +1223,13 @@ def try_captive_portal_bridge(
         print("chase-kiosk-helper:", reason, flush=True)
         return False, reason
 
+    # Only an interface this attempt created is this attempt's to delete
+    created_iface = not _iface_exists(AP_BRIDGE_IFACE)
     if not ensure_ap_bridge_iface():
         reason = "could not create the second WiFi interface needed to bridge this portal"
         print("chase-kiosk-helper:", reason, flush=True)
+        if created_iface:
+            delete_ap_bridge_iface()
         return False, reason
 
     try:
@@ -1212,6 +1248,11 @@ def try_captive_portal_bridge(
         )
     except Exception as e:
         print("chase-kiosk-helper: bridge hotspot_up failed:", repr(e), flush=True)
+        # hotspot_up can fail after saving the profile (on reactivation)
+        try:
+            hotspot_down(connection_name=BRIDGE_HOTSPOT_CONNECTION)
+        except Exception:
+            pass
         delete_ap_bridge_iface()
         return False, f"this WiFi hardware couldn't run a bridge network alongside {upstream_ssid} ({e})"
 
@@ -1302,8 +1343,9 @@ def run_provisioning(state: dict, device_id: str) -> None:
                     # which interface it went out over.
                     _provision_event.wait(timeout=PROVISION_PROBE_INTERVAL)
                     _provision_event.clear()
-                    pending = PortalHandler.pending
-                    PortalHandler.pending = None
+                    with PortalHandler.pending_lock:
+                        pending = PortalHandler.pending
+                        PortalHandler.pending = None
                     if not pending:
                         if connectivity_ok():
                             set_provision_status("success", "Connected")
@@ -1458,13 +1500,19 @@ def device_authorization(meta: dict) -> dict:
                 },
             )
         except urllib.error.HTTPError as e:
-            err = json.loads(e.read().decode()).get("error", "")
+            err = (_parse_oauth_error(e) or {}).get("error", "")
             if err == "authorization_pending":
                 continue
             if err == "slow_down":
                 interval += 5
                 continue
             raise
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            # The operator may be signing in right now: keep this code and
+            # poll it less often (RFC 8628 3.5) instead of starting a new one
+            print("chase-kiosk-helper: device token poll failed:", repr(e), flush=True)
+            interval = min(interval * 2, 60)
+            continue
         return tokens
     raise TimeoutError("device authorization expired")
 
@@ -1483,15 +1531,19 @@ def refresh(meta: dict, refresh_token: str) -> dict:
 def _parse_oauth_error(exc: BaseException) -> "dict | None":
     """Parse an HTTPError's RFC 6749 JSON error body ({error, error_description}).
 
-    The response stream can only be read once, so callers must do this a
-    single time and share the result rather than each calling exc.read().
+    The response stream can only be read once, so the result is kept on the
+    exception: every caller gets the same parsed body. None for anything but
+    a JSON object.
     """
     if not isinstance(exc, urllib.error.HTTPError):
         return None
-    try:
-        return json.loads(exc.read().decode())
-    except Exception:
-        return None
+    if not hasattr(exc, "_chase_oauth_error"):
+        try:
+            parsed = json.loads(exc.read().decode())
+        except Exception:
+            parsed = None
+        exc._chase_oauth_error = parsed if isinstance(parsed, dict) else None
+    return exc._chase_oauth_error
 
 
 def _error_summary(exc: BaseException, oauth_error: "dict | None") -> str:
@@ -1547,6 +1599,30 @@ def main() -> None:
                     # jumping to the setup AP while still holding a
                     # perfectly good saved connection).
                     print("chase-kiosk-helper: has_saved_wifi_profile:", repr(e), flush=True)
+            # Only the sign-in service (PROVISION_PROBE_URL) failing while the
+            # internet answers is an outage there, not a dead network: keep
+            # the saved WiFi and keep waiting, or a Logto outage would wipe
+            # every display's network and need each set up again on site.
+            identity_outage = (
+                not no_saved_network
+                and consecutive_failures >= PROVISION_FAILURE_THRESHOLD
+                and internet_reachable()
+            )
+            if identity_outage:
+                print(
+                    "chase-kiosk-helper: internet reachable but not the sign-in "
+                    "service, keeping the saved WiFi",
+                    flush=True,
+                )
+                write_page(
+                    reconnecting_page(
+                        consecutive_failures,
+                        PROVISION_PROBE_INTERVAL,
+                        "the sign-in service isn't answering, the WiFi works",
+                    )
+                )
+                time.sleep(PROVISION_PROBE_INTERVAL)
+                continue
             if no_saved_network or consecutive_failures >= PROVISION_FAILURE_THRESHOLD:
                 # Sustained loss → re-provision. forget_active_wifi() drops
                 # the saved NM connection so the radio is free for AP mode.
@@ -1589,7 +1665,23 @@ def main() -> None:
         try:
             if meta is None:
                 meta = discover()
+            # Before handing tokens to Chromium: CHASE has to answer (else the
+            # session form would land on an error page until the next
+            # refresh), and a display deleted while it was off must start a
+            # fresh grant here, before its browser registers the id again.
+            status = device_status(device_id)
+            if status is None:
+                raise RuntimeError(f"CHASE ({BASE_URL}) is not reachable")
+            if status == "absent" and state.get("registered") and state.get("refresh_token"):
+                print("chase-kiosk-helper: device deleted while offline, dropping refresh token", flush=True)
+                state.pop("refresh_token", None)
+                state.pop("registered", None)
+                save_state(state)
             if not state.get("refresh_token"):
+                # A deliberate new pairing: whether an earlier one registered
+                # says nothing about this one
+                state.pop("registered", None)
+                save_state(state)
                 tokens = device_authorization(meta)
             else:
                 tokens = refresh(meta, state["refresh_token"])

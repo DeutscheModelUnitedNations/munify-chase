@@ -4,6 +4,8 @@ import type { schemaBuilder } from '#api/rumble';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { assertAuthorsPapers } from './paperRules';
 
+export type RepresentationType = typeof schema.representation.$inferSelect.type;
+
 /** The context every resolver gets, abilities included. */
 export type HandlerContext = typeof schemaBuilder.$inferSchemaTypes.Context;
 
@@ -49,6 +51,11 @@ export function findOwnConferenceUser(ctx: HandlerContext, conferenceId: string)
  * General Assembly (`observersVoteOnProcedure`) the observer states.
  */
 export function countPresentVoters(committeeId: string, { observers = false } = {}) {
+	return countPresentSeats(committeeId, observers ? ['DELEGATION', 'OBSERVER'] : ['DELEGATION']);
+}
+
+/** How many seats of these representation types are present in a committee, in one query. */
+export function countPresentSeats(committeeId: string, types: RepresentationType[]) {
 	return db
 		.select({ count: count() })
 		.from(schema.committeeMember)
@@ -60,7 +67,7 @@ export function countPresentVoters(committeeId: string, { observers = false } = 
 			and(
 				eq(schema.committeeMember.committeeId, committeeId),
 				eq(schema.committeeMember.present, true),
-				inArray(schema.representation.type, observers ? ['DELEGATION', 'OBSERVER'] : ['DELEGATION'])
+				inArray(schema.representation.type, types)
 			)
 		)
 		.then(([r]) => r?.count ?? 0);

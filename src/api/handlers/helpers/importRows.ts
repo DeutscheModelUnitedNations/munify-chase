@@ -36,8 +36,9 @@ export function importRows({ data, creatorEmail }: { data: ImportData; creatorEm
 		representations: data.representations.map((representation) => ({
 			id: representation.id,
 			name: representation.name,
-			alpha2Code: representation.alpha2Code,
-			alpha3Code: representation.alpha3Code,
+			// stored lowercase like every other country, so the duplicate country checks match
+			alpha2Code: representation.alpha2Code?.toLowerCase(),
+			alpha3Code: representation.alpha3Code?.toLowerCase(),
 			type: representation.representationType,
 			icon: representation.icon,
 			regionalGroup: representation.regionalGroup,

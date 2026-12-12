@@ -1846,14 +1846,18 @@ function recomputeCommitteeMajoritiesForMembers(
 			)
 			.map((id) => memberRepresentationType(cache, id));
 		const totalPresent = presentTypes.filter((type) => type === 'DELEGATION').length;
-		// In the General Assembly observer states also vote on procedure
-		const observersVote = !!cache.resolve(
+		// In the General Assembly observer states also vote on procedure. A page that didn't load
+		// the flag leaves the procedural counts alone rather than guess it false.
+		const observersVote = cache.resolve(
 			{ __typename: 'Committee', id: committeeId },
 			'observersVoteOnProcedure'
 		);
-		const proceduralPresent = observersVote
-			? presentTypes.filter((type) => isSeatedState(type as string | null)).length
-			: totalPresent;
+		const proceduralPresent =
+			typeof observersVote !== 'boolean'
+				? null
+				: observersVote
+					? presentTypes.filter((type) => isSeatedState(type as string | null)).length
+					: totalPresent;
 		const observersPresent = presentTypes.filter((type) => type === 'OBSERVER').length;
 		writeCommitteeMajorities({
 			cache,
@@ -1907,7 +1911,8 @@ function writeCommitteeMajorities({
 	cache: Cache;
 	committeeId: string;
 	totalPresent: number;
-	proceduralPresent: number;
+	/** null when unknown: the cached procedural counts stay */
+	proceduralPresent: number | null;
 	observersPresent: number;
 }) {
 	const committee = { __typename: 'Committee', id: committeeId };
@@ -1920,9 +1925,6 @@ function writeCommitteeMajorities({
 				totalPresent
 				simpleMajority
 				twoThirdsMajority
-				proceduralPresent
-				proceduralSimpleMajority
-				proceduralTwoThirdsMajority
 				observersPresent
 			}
 		`,
@@ -1935,8 +1937,22 @@ function writeCommitteeMajorities({
 				typeof customTwoThirds === 'number'
 					? customTwoThirds
 					: calculateMajority(totalPresent, 'twoThirds'),
+			observersPresent
+		} as Record<string, unknown>
+	);
+	if (proceduralPresent === null) return;
+	cache.writeFragment(
+		gql`
+			fragment CommitteeProceduralMajorityWrite on Committee {
+				id
+				proceduralPresent
+				proceduralSimpleMajority
+				proceduralTwoThirdsMajority
+			}
+		`,
+		{
+			...committee,
 			proceduralPresent,
-			observersPresent,
 			proceduralSimpleMajority:
 				typeof customSimple === 'number'
 					? customSimple
@@ -2455,7 +2471,15 @@ export const updates: UpdatesConfig = {
 				mode: args.mode,
 				voteName: (args.voteName as string | null | undefined) ?? null,
 				majority: args.majority,
-				substantive: (args.substantive as boolean | null | undefined) ?? true,
+				// A resumed session keeps its kind (the server ignores the argument then)
+				substantive:
+					(created.substantive as boolean | null | undefined) ??
+					(cache.resolve(
+						{ __typename: 'Votingsession', id: created.id as string },
+						'substantive'
+					) as boolean | null | undefined) ??
+					(args.substantive as boolean | null | undefined) ??
+					true,
 				withAbstentions: args.withAbstentions,
 				// Use the server's own values here (this handler runs post-resolution, unlike
 				// `optimistic` above) rather than guessing "now" — a resumed session's window

@@ -5,6 +5,7 @@
 	} from '#lib/components/missionControl/MissionControlGrid.svelte';
 	import type { InsightPulse } from '#lib/components/missionControl/insights';
 	import CurrentTime from '#lib/components/CurrentTime.svelte';
+	import MissionControlTileSettings from '#lib/components/missionControl/MissionControlTileSettings.svelte';
 	import * as m from '#lib/paraglide/messages';
 	import ConferenceNavbar from '../ConferenceNavbar.svelte';
 	import { client } from '#lib/api/rumbleClient/client';
@@ -101,7 +102,7 @@
 	});
 
 	// Aggregate conference-wide "pulse" stats — not a live-subscribed field,
-	// so we poll it on the same cadence as the insight-tile rotation. A
+	// so we poll it every minute. A
 	// failure here (e.g. a stats materialized view migration not applied)
 	// must not leave `pulse` silently stuck at null forever with nothing in
 	// the UI to explain why most tiles are missing — log it so it's at least
@@ -190,6 +191,11 @@
 				committeeAbbreviation: true,
 				committeeName: true,
 				paperCount: true
+			},
+			speakingByListType: {
+				listType: true,
+				totalSeconds: true,
+				speechCount: true
 			}
 		})) as unknown as InsightPulse | null;
 	}
@@ -238,7 +244,10 @@
 	isGlobalAdmin={!!isGlobalAdmin}
 	user={currentUser}
 >
-	<CurrentTime />
+	<div class="flex items-center">
+		<CurrentTime />
+		<MissionControlTileSettings />
+	</div>
 </ConferenceNavbar>
 
 <AdoptionConfetti

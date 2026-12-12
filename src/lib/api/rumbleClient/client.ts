@@ -1197,6 +1197,12 @@ export type JSONWhereInputArgument = {
   notIn?: JSON[] | undefined    
 };
 		
+export type ListTypeSpeakingEntry = {
+  listType: String,
+  speechCount: Int,
+  totalSeconds: Int    
+};
+		
 export type Locale = string;
 		
 export type LongestSpeechToday = {
@@ -1227,6 +1233,7 @@ export type MissionControlPulse = {
   papersPerCommittee: () => CommitteePaperCountEntry[],
   recentAdoptions: () => RecentAdoption[],
   resolutionFunnel: () => ResolutionFunnelEntry[],
+  speakingByListType: () => ListTypeSpeakingEntry[],
   speakingByRegion: () => MissionControlRegionSpeakingEntry[],
   speakingByRepresentationType: () => RepresentationTypeSpeakingEntry[],
   voteOutcomesToday: () => VoteOutcomeEntry[]    

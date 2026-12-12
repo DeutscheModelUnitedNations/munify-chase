@@ -39,11 +39,13 @@ const MISSION_CONTROL_VIEWS = [
 ];
 
 if (!building) {
-	setInterval(() => {
+	const refresh = () =>
 		refreshMaterializedViewsWithLock('refresh_mission_control_pulse', MISSION_CONTROL_VIEWS).catch(
 			(err) => logger.error('Refreshing the mission control materialized views failed', err)
 		);
-	}, MISSION_CONTROL_REFRESH_INTERVAL_MS);
+	// once on start too, a restart would otherwise leave the views stale for a whole interval
+	void refresh();
+	setInterval(refresh, MISSION_CONTROL_REFRESH_INTERVAL_MS);
 }
 
 // ─── Result interfaces ─────────────────────────────────────────────────────
@@ -85,6 +87,12 @@ interface VoteOutcomeEntry {
 	count: number;
 }
 
+interface ListTypeSpeakingEntry {
+	listType: string;
+	totalSeconds: number;
+	speechCount: number;
+}
+
 interface CommitteePaperCountEntry {
 	committeeId: string;
 	committeeName: string;
@@ -107,6 +115,7 @@ interface MissionControlPulseResult {
 	voteOutcomesToday: VoteOutcomeEntry[];
 	papersAwaitingVote: number;
 	papersPerCommittee: CommitteePaperCountEntry[];
+	speakingByListType: ListTypeSpeakingEntry[];
 }
 
 // ─── GraphQL types ──────────────────────────────────────────────────────────
@@ -243,6 +252,16 @@ schemaBuilder.objectType(CommitteePaperCountEntryRef, {
 	})
 });
 
+const ListTypeSpeakingEntryRef =
+	schemaBuilder.objectRef<ListTypeSpeakingEntry>('ListTypeSpeakingEntry');
+schemaBuilder.objectType(ListTypeSpeakingEntryRef, {
+	fields: (t) => ({
+		listType: t.exposeString('listType'),
+		totalSeconds: t.exposeInt('totalSeconds'),
+		speechCount: t.exposeInt('speechCount')
+	})
+});
+
 const MissionControlPulseRef =
 	schemaBuilder.objectRef<MissionControlPulseResult>('MissionControlPulse');
 schemaBuilder.objectType(MissionControlPulseRef, {
@@ -292,6 +311,10 @@ schemaBuilder.objectType(MissionControlPulseRef, {
 		papersPerCommittee: t.field({
 			type: [CommitteePaperCountEntryRef],
 			resolve: (p) => p.papersPerCommittee
+		}),
+		speakingByListType: t.field({
+			type: [ListTypeSpeakingEntryRef],
+			resolve: (p) => p.speakingByListType
 		})
 	})
 });
@@ -301,6 +324,11 @@ schemaBuilder.objectType(MissionControlPulseRef, {
 const durationExpr = sql<number>`EXTRACT(EPOCH FROM (${schema.spokenTimePeriod.endTimestamp} - ${schema.spokenTimePeriod.startTimestamp}))`;
 
 const paperCommittee = eq(schema.resolutionPaper.committeeId, schema.committee.id);
+
+// a speech, its list, the list's agenda item and that item's committee
+const spokenOnList = eq(schema.spokenTimePeriod.speakersListId, schema.speakersList.id);
+const listOfAgendaItem = eq(schema.speakersList.agendaItemId, schema.agendaItem.id);
+const agendaItemOfCommittee = eq(schema.agendaItem.committeeId, schema.committee.id);
 
 /** Everything the pulse shows, read off the mission control views and the live tables. */
 function loadPulseRows(conferenceId: string) {
@@ -368,12 +396,9 @@ function loadPulseRows(conferenceId: string) {
 				duration: durationExpr
 			})
 			.from(schema.spokenTimePeriod)
-			.innerJoin(
-				schema.speakersList,
-				eq(schema.spokenTimePeriod.speakersListId, schema.speakersList.id)
-			)
-			.innerJoin(schema.agendaItem, eq(schema.speakersList.agendaItemId, schema.agendaItem.id))
-			.innerJoin(schema.committee, eq(schema.agendaItem.committeeId, schema.committee.id))
+			.innerJoin(schema.speakersList, spokenOnList)
+			.innerJoin(schema.agendaItem, listOfAgendaItem)
+			.innerJoin(schema.committee, agendaItemOfCommittee)
 			.where(and(inConference, gte(schema.spokenTimePeriod.startTimestamp, todayStart)))
 			.orderBy(desc(durationExpr))
 			.limit(1),
@@ -411,7 +436,20 @@ function loadPulseRows(conferenceId: string) {
 			.where(inConference)
 			.groupBy(schema.committee.id, schema.committee.name, schema.committee.abbreviation)
 			.orderBy(desc(count()))
-			.limit(5)
+			.limit(5),
+		// speeches against questions and comments, over the whole conference
+		db
+			.select({
+				listType: schema.speakersList.type,
+				totalSeconds: sql<number>`coalesce(round(sum(${durationExpr})), 0)::int`,
+				cnt: count()
+			})
+			.from(schema.spokenTimePeriod)
+			.innerJoin(schema.speakersList, spokenOnList)
+			.innerJoin(schema.agendaItem, listOfAgendaItem)
+			.innerJoin(schema.committee, agendaItemOfCommittee)
+			.where(inConference)
+			.groupBy(schema.speakersList.type)
 	]);
 }
 
@@ -430,7 +468,8 @@ async function pulseOf(conferenceId: string): Promise<MissionControlPulseResult>
 		longestSpeechRows,
 		amendmentActivityRows,
 		voteOutcomeRows,
-		papersPerCommitteeRows
+		papersPerCommitteeRows,
+		listTypeRows
 	] = await loadPulseRows(conferenceId);
 
 	// Aggregated by regional group and representation type (delegation/NSA/UN), not by
@@ -472,7 +511,10 @@ async function pulseOf(conferenceId: string): Promise<MissionControlPulseResult>
 			committeeName: r.committeeName,
 			committeeAbbreviation: r.committeeAbbreviation,
 			paperCount: r.cnt
-		}))
+		})),
+		speakingByListType: listTypeRows
+			.map((r) => ({ listType: r.listType, totalSeconds: r.totalSeconds, speechCount: r.cnt }))
+			.filter(spoken)
 	};
 
 	return result;

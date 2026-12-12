@@ -415,6 +415,74 @@ test('reset pairing hands a display to its re-flashed Pi, settings and all', asy
 	await expect(row).not.toContainText('Waiting to pair');
 });
 
+/** Every committee in a suspension until two hours from now; that time, as `timeZone` shows it */
+async function suspendCommittees(timeZone: string) {
+	const until = new Date(Date.now() + 2 * 60 * 60 * 1000);
+	const db = new pg.Client({ connectionString: DATABASE_URL });
+	await db.connect();
+	try {
+		// The column has no zone and holds UTC: pg would send a Date in the machine's own zone
+		await db.query("update committee set status = 'SUSPENSION', status_until = $1", [
+			until.toISOString()
+		]);
+	} finally {
+		await db.end();
+	}
+	return until.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', timeZone });
+}
+
+/** As the organizer, sets the display's timezone */
+async function setTimezone(admin: Page, id: string, timezone: string) {
+	return (
+		await admin.request.post('/api/graphql', {
+			data: {
+				query: `mutation { assignDisplayDevice(id: "${id}", timezone: "${timezone}") { id } }`
+			}
+		})
+	).json();
+}
+
+// A far away zone, neither the browser's nor UTC: its times stand out
+const ZONE = 'Pacific/Kiritimati';
+
+for (const shows of ['GV — General Assembly', 'Mission Control']) {
+	test(`a display set to ${shows} shows deadlines in its own timezone`, async ({
+		browser,
+		baseURL
+	}) => {
+		test.setTimeout(120_000);
+		const until = await suspendCommittees(ZONE);
+		const { kiosk, admin, display } = await pairDisplay(browser, baseURL!, shows);
+		expect((await setTimezone(admin, display.id, ZONE)).errors).toBeUndefined();
+		await expect(kiosk.getByText(until).first()).toBeVisible({ timeout: 30_000 });
+	});
+}
+
+test('an unknown timezone is refused, and one stored anyway does not take a display down', async ({
+	browser,
+	baseURL
+}) => {
+	test.setTimeout(120_000);
+	const { kiosk, admin, display } = await pairDisplay(browser, baseURL!, 'All committees');
+	const refused = await setTimezone(admin, display.id, 'Europe/Berln');
+	expect(refused.errors?.[0]?.message).toMatch(/Unknown timezone/);
+
+	// As from before the check, or a name only another browser knows
+	const db = new pg.Client({ connectionString: DATABASE_URL });
+	await db.connect();
+	try {
+		await db.query("update display_device set timezone = 'Europe/Berln' where id = $1", [
+			display.id
+		]);
+	} finally {
+		await db.end();
+	}
+	await kiosk.reload();
+	await expect(kiosk.getByRole('heading', { name: 'GV', exact: true })).toBeVisible({
+		timeout: 30_000
+	});
+});
+
 test('a display session cannot write', async ({ browser, baseURL }) => {
 	const kiosk = await kioskContext(browser, baseURL!);
 	const response = await kiosk.request.post('/api/graphql', { data: { query: HIJACK } });

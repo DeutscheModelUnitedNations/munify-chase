@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { getServerTime } from '#lib/state/serverTime.svelte';
 	import { Confetti } from 'svelte-confetti';
 	import Marquee from 'svelte-fast-marquee';
 	import { cubicInOut } from 'svelte/easing';
@@ -142,7 +143,10 @@
 		const key = lastAdoptionDate ? lastAdoptionDate.getTime() : null;
 		if (key === observedKey) return;
 		observedKey = key;
-		observedAt = key != null && (Date.now() - key) / 1000 < confettiDurationSec ? Date.now() : null;
+		// Fresh by the server's clock, which the adoption date comes from: the
+		// Pi's own may be off by minutes right after boot
+		const age = (untrack(() => getServerTime().valueOf()) - (key ?? 0)) / 1000;
+		observedAt = key != null && age < confettiDurationSec ? Date.now() : null;
 	});
 
 	let lastPlayedKey = $state<number | null>(null);

@@ -30,9 +30,11 @@
 		// prop for why it's off elsewhere (mission-control, a chair's own
 		// presentation tab).
 		playAdoptionSound?: boolean;
+		/** IANA zone its times are shown in: a display's own, the browser's without one */
+		timezone?: string;
 	}
 
-	let { committeeId, playAdoptionSound = false }: Props = $props();
+	let { committeeId, playAdoptionSound = false, timezone }: Props = $props();
 
 	const committee = await client.liveQuery.committee({
 		__args: { id: committeeId },
@@ -242,6 +244,7 @@
 				{committee}
 				agendaItemTitle={activeAgendaItem?.title}
 				{minAmendmentSponsors}
+				{timezone}
 			/>
 
 			{#if layout.speakersList}

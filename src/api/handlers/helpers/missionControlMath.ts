@@ -1,3 +1,4 @@
+import { isKnownTimezone } from '#lib/helpers/timezone';
 /** Pure shaping of the mission control pulse from its query rows. */
 
 interface CommitteeNamed {
@@ -72,16 +73,6 @@ export function longestSpeechOf(
 /** Vote outcomes with their counts; a vote without an outcome is left out. */
 export function voteOutcomes(rows: { outcome: string | null; cnt: number }[]) {
 	return rows.flatMap((r) => (r.outcome == null ? [] : [{ outcome: r.outcome, count: r.cnt }]));
-}
-
-/** Whether `timezone` is an IANA name this runtime knows */
-export function isKnownTimezone(timezone: string): boolean {
-	try {
-		new Intl.DateTimeFormat('en', { timeZone: timezone });
-		return true;
-	} catch {
-		return false;
-	}
 }
 
 /** How far `timezone`'s wall clock is ahead of UTC at `at`, in milliseconds */

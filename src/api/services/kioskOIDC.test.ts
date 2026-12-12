@@ -169,4 +169,23 @@ describe('kioskOIDCHandle', () => {
 		await handled(cookie(token));
 		expect(upsertUserFromClaims).toHaveBeenCalledTimes(2);
 	});
+
+	test('signs a request out when it cannot check its token, instead of keeping its session', async () => {
+		const token = await accessToken(WEB_APP);
+		vi.resetModules();
+		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')));
+		try {
+			const { kioskOIDCHandle: fresh } = await import('./kioskOIDC');
+			const event = {
+				cookies: { get: (name: string) => (name === 'auth_oidc_access_token' ? token : undefined) },
+				request: new Request('http://localhost/api/graphql'),
+				locals: { oidc: { user: { sub: 'user' } } }
+			} as unknown as RequestEvent;
+			await fresh({ event, resolve: () => Promise.resolve(new Response()) });
+			expect(event.locals.oidc).toBeUndefined();
+			expect(event.locals.isKioskSession).toBeUndefined();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });

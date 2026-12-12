@@ -2,7 +2,7 @@ import { building } from '$app/env';
 import { OIDC_KIOSK_CLIENT_IDS } from '$app/env/private';
 import { PUBLIC_OIDC_AUTHORITY } from '$app/env/public';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
+import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload } from 'jose';
 import { upsertUserFromClaims } from './OIDC';
 import { logger } from '#lib/logger';
 import { DISPLAY_COOKIE, displayClaimOf } from './displaySecret';
@@ -97,7 +97,11 @@ function getJwksAndIssuer() {
 	return jwksAndIssuer;
 }
 
-/** The token's claims while it is signed by the provider and issued to a display, else none */
+/**
+ * The token's claims while it is signed by the provider and issued to a display, else none.
+ * Throws when it can't tell, as the provider's keys can't be fetched: that must not read as "not
+ * a display".
+ */
 async function verify(
 	token: string,
 	kind: 'access' | 'id',
@@ -107,8 +111,10 @@ async function verify(
 		const { payload } = await jwtVerify(token, jwks, { issuer });
 		const party = authorizedParty(payload, kind);
 		return party && displayClientIds.includes(party) ? payload : undefined;
-	} catch {
-		return undefined;
+	} catch (e) {
+		// A token jose judged (bad signature, other issuer, expired, unknown key) is no display's
+		if (e instanceof errors.JOSEError && !(e instanceof errors.JWKSTimeout)) return undefined;
+		throw e;
 	}
 }
 
@@ -200,10 +206,15 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 				}
 			}
 		}
-	} catch {
-		// Not a kiosk-audience token (or discovery/verification genuinely
-		// failed) — leave whatever OIDC.handle already decided (if anything)
-		// untouched and fall through.
+	} catch (e) {
+		// The provider's discovery or keys could not be fetched, so nobody can
+		// tell whether these tokens are a display's. Fail closed: what
+		// OIDC.handle decided must not stand for a token that may be one (the
+		// point of this handle is not to rest on OIDC.handle refusing them),
+		// so the request goes on signed out. Only while the provider is
+		// unreachable: discovery is cached once it worked.
+		logger.error('Checking for a display token failed, going on signed out', e);
+		event.locals.oidc = undefined;
 	}
 
 	return resolve(event);

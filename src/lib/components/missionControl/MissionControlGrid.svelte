@@ -17,6 +17,7 @@
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages';
 	import IconInfoBox from '../IconInfoBox.svelte';
+	import CommitteeStatusBox from '../CommitteeStatusBox.svelte';
 	import MissionControlListTile from './MissionControlListTile.svelte';
 	import MissionControlChartTile from './MissionControlChartTile.svelte';
 	import MissionControlStatTile from './MissionControlStatTile.svelte';
@@ -24,7 +25,6 @@
 	import { chartTypeIn, type TileSelection } from './tileKinds';
 	import { setFillLayout } from './fillLayout';
 	import { fillGridShape } from './fillGrid';
-	import { getCommitteeStatusIcon, getCommitteeStatusText } from '#lib/utils/committeeStatus';
 	import { getServerTime } from '#lib/state/serverTime.svelte';
 	import {
 		buildInsightTiles,
@@ -47,9 +47,11 @@
 		 * or click: tiles share the height, committee cards are no links, nothing moves around.
 		 */
 		fill?: boolean;
+		/** IANA zone deadlines are shown in, as a display's clock is; the browser's own without one */
+		timezone?: string;
 	}
 
-	let { conference, pulse, selection, fill = false }: Props = $props();
+	let { conference, pulse, selection, fill = false, timezone }: Props = $props();
 
 	setFillLayout(() => fill);
 
@@ -170,12 +172,10 @@
 				textClass="text-2xl"
 			/>
 			<IconInfoBox text={committee.stateOfDebate || '—'} icon="steps" textClass="text-2xl" />
-			<!-- Same text as the presentation view: the chairs' own headline when set -->
-			<IconInfoBox
-				text={committee.statusHeadline || getCommitteeStatusText(committee.status)}
-				icon={getCommitteeStatusIcon(committee.status)}
-				committeeStatus={committee.status}
-				until={new Date(committee.statusUntil)}
+			<!-- Same as the presentation view: the chairs' own headline when set -->
+			<CommitteeStatusBox
+				{committee}
+				timeZone={timezone}
 				textClass="text-2xl"
 				subTextClass="text-base"
 			/>

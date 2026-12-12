@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { knownTimezone } from '#lib/helpers/timezone';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
 	import { getCommitteeStatusBackground } from '#lib/utils/committeeStatus';
@@ -48,8 +49,11 @@
 		committeeStatus ? getCommitteeStatusBackground(committeeStatus) : ''
 	);
 	const untilTime = $derived(
-		until?.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', timeZone }) ??
-			m.unknown()
+		until?.toLocaleTimeString(getLocale(), {
+			hour: '2-digit',
+			minute: '2-digit',
+			timeZone: knownTimezone(timeZone)
+		}) ?? m.unknown()
 	);
 
 	let countdownDelta = $state<duration.Duration>();

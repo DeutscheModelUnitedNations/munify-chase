@@ -46,10 +46,12 @@ function rateLimited(key: string, max: number): boolean {
  * refresh token before it necessarily has one worth authenticating with.
  *
  * No auth, deliberately: this only ever answers "does this specific id
- * exist", nothing else — no different a disclosure than the id itself,
- * which is already shown on-screen as a pairing QR code, and device ids are
- * unguessable 30-char nanoids (see helpers/nanoid.ts), so there's nothing
- * to enumerate. Bypasses the GraphQL/ability layer entirely on purpose —
+ * exist", nothing else. Ids are not secret: the helper derives them from the
+ * Pi's board serial (hardware_device_id), and serials come from a small,
+ * structured space, so someone hashing candidates can learn which displays
+ * exist, no more. What proves a display is its secret (displaySecret.ts),
+ * never its id. The rate limits bound such probing. Bypasses the
+ * GraphQL/ability layer entirely on purpose —
  * same reasoning as /api/kiosk/session, which also does its own thing
  * outside a normal session.
  *

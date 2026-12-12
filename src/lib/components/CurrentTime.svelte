@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getLocale } from '#lib/paraglide/runtime';
 	import { getServerTime } from '#lib/state/serverTime.svelte';
+	import { knownTimezone } from '#lib/helpers/timezone';
 
 	// Defaults to the browser/OS timezone (previous behavior) when unset —
 	// only the kiosk currently passes an explicit one (its display's assigned
@@ -12,16 +13,7 @@
 	// server-side) — an unrecognized string throws inside toLocaleTimeString
 	// and would take the whole display down, so fall back to the
 	// browser/OS default rather than trust it blindly.
-	function isValidTimezone(tz: string): boolean {
-		try {
-			new Intl.DateTimeFormat('en-US', { timeZone: tz });
-			return true;
-		} catch {
-			return false;
-		}
-	}
-
-	let validTimezone = $derived(timezone && isValidTimezone(timezone) ? timezone : undefined);
+	let validTimezone = $derived(knownTimezone(timezone));
 </script>
 
 <h2 class="mr-4 font-mono text-3xl font-bold">

@@ -3,7 +3,6 @@ import {
 	busiestOf,
 	closestVoteOf,
 	heartbeatOf,
-	isKnownTimezone,
 	longestSpeechOf,
 	startOfDayIn,
 	voteOutcomes
@@ -75,7 +74,5 @@ describe('startOfDayIn', () => {
 		server.setHours(0, 0, 0, 0);
 		expect(startOfDayIn('Mars/Olympus', now)).toEqual(server);
 		expect(startOfDayIn(undefined, now)).toEqual(server);
-		expect(isKnownTimezone('Mars/Olympus')).toBe(false);
-		expect(isKnownTimezone('Europe/Berlin')).toBe(true);
 	});
 });

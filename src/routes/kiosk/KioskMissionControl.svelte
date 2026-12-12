@@ -41,6 +41,7 @@
 				pulse={pulse.current}
 				{selection}
 				fill
+				timezone={timezone ?? undefined}
 			/>
 		{/if}
 	</main>

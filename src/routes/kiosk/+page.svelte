@@ -23,15 +23,19 @@
 	//
 	// Client-only: `client.mutate.*` is a SvelteKit remote-function `command`,
 	// which throws if invoked during SSR of a GET request (this page load).
+	//
+	// Not once the live query below has shown the row: it only does when the
+	// row holds this display's secret, so registration landed (only its
+	// read-back failed). Retrying then would recreate a row an organizer
+	// deleted meanwhile. A flag, not a read of `devices`: that const only
+	// exists once its query resolved, and the timer may fire before.
+	let registrationConfirmed = false;
 	async function register(id: string) {
 		try {
 			await client.mutate.registerDisplayDevice({ __args: { id }, id: true });
 		} catch {
-			// Not once the live query below shows the row: it only does when the row holds this
-			// display's secret, so registration landed (only its read-back failed). Retrying then
-			// would recreate a row an organizer deleted meanwhile.
 			setTimeout(() => {
-				if (!devices[0]) register(id);
+				if (!registrationConfirmed) register(id);
 			}, 15_000);
 		}
 	}
@@ -93,6 +97,9 @@
 	// getter (indexed access included), so this stays reactive to live
 	// pushes exactly like reading a property directly would.
 	let device = $derived(devices[0] ?? null);
+	$effect(() => {
+		if (device) registrationConfirmed = true;
+	});
 
 	// Kiosk has no UI to pick a language — apply whatever the organizer
 	// assigned in /app/displays. setLocale() writes the paraglide cookie and
@@ -157,7 +164,11 @@
 	     above), so switching the assignment to a different committee needs a
 	     fresh instance rather than an in-place prop update. -->
 	{#key presentationCommitteeId}
-		<CommitteePresentation committeeId={presentationCommitteeId} playAdoptionSound />
+		<CommitteePresentation
+			committeeId={presentationCommitteeId}
+			playAdoptionSound
+			timezone={device?.timezone ?? undefined}
+		/>
 	{/key}
 {:else if missionControlConferenceId}
 	<!-- Remount for another conference or timezone: the live query and the "today" of the

@@ -20,6 +20,7 @@ import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
 import { eq, getTableColumns, isNull, or } from 'drizzle-orm';
 import { assertMayClaim, assignmentChanges } from './helpers/displayDeviceRules';
+import { isKnownTimezone } from '#lib/helpers/timezone';
 
 const displayDeviceLocaleEnum = enum_({
 	tsName: 'displayDeviceLocale'
@@ -128,6 +129,29 @@ const pubsub = rumblePubsub({ table: 'displayDevice' });
 
 /* global PothosSchemaTypes -- Pothos's ambient type namespace */
 /** A resolver's context, abilities included */
+/**
+ * Throws unless the settings fit: a timezone the runtime knows (a display formats its times with
+ * it, and one its browser doesn't know throws), and a committee of the conference the display ends
+ * up in.
+ */
+async function assertValidSettings(
+	args: { timezone?: string | null; committeeId?: string | null; conferenceId?: string | null },
+	currentConferenceId: string | null
+) {
+	if (args.timezone && !isKnownTimezone(args.timezone)) {
+		throw new GraphQLError(`Unknown timezone: ${args.timezone}`);
+	}
+	if (!args.committeeId) return;
+	const committee = await db.query.committee.findFirst({ where: { id: args.committeeId } });
+	if (!committee) {
+		throw new GraphQLError('Committee not found');
+	}
+	const conferenceId = args.conferenceId !== undefined ? args.conferenceId : currentConferenceId;
+	if (committee.conferenceId !== conferenceId) {
+		throw new GraphQLError('Committee does not belong to the assigned conference');
+	}
+}
+
 type Ctx =
 	typeof schemaBuilder extends PothosSchemaTypes.SchemaBuilder<infer T> ? T['Context'] : never;
 
@@ -272,19 +296,7 @@ schemaBuilder.mutationFields((t) => ({
 				}
 			}
 
-			if (args.committeeId) {
-				const committee = await db.query.committee.findFirst({
-					where: { id: args.committeeId }
-				});
-				if (!committee) {
-					throw new GraphQLError('Committee not found');
-				}
-				const effectiveConferenceId =
-					args.conferenceId !== undefined ? args.conferenceId : device.conferenceId;
-				if (committee.conferenceId !== effectiveConferenceId) {
-					throw new GraphQLError('Committee does not belong to the assigned conference');
-				}
-			}
+			await assertValidSettings(args, device.conferenceId);
 
 			// Only while the device still sits in the conference checked above: a concurrent
 			// reassignment must not leave it with a committee of its old conference.

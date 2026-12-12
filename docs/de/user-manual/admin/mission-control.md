@@ -25,13 +25,12 @@ Jedes Gremium bekommt eine Karte mit Abkürzung, Name, aktivem Tagesordnungspunk
 
 ## Kacheln mit Einblicken
 
-Neben den Gremien zeigen Kacheln, was auf der Konferenz los ist. Eine Kachel erscheint nur, wenn sie Daten hat.
+Neben den Gremien zeigen Kacheln, was auf der Konferenz los ist. Eine Kachel erscheint nur, wenn sie Daten hat und für diesen Bildschirm ausgewählt ist.
 
 **Gerade jetzt**
 
 - **Abstimmungen laufen**: Gremien mit einer offenen Abstimmung.
 - **Spricht gerade**: wer in welchem Gremium das Wort hat.
-- **Redeliste**: die Warteschlange eines Gremiums mit offener, nicht leerer Redeliste.
 - **Anwesenheit**: Anteil der anwesenden Delegierten, zum Beispiel „42 von 56 Delegierten anwesend“.
 
 **Heute**
@@ -44,10 +43,15 @@ Neben den Gremien zeigen Kacheln, was auf der Konferenz los ist. Eine Kachel ers
 - **Kürzlich verabschiedet**: die zuletzt verabschiedeten Resolutionen.
 - **Gremienaktivität**: Redezeit pro Gremium.
 - **Redezeit nach Region** und **Redezeit nach Typ**.
+- **Reden und FuK**: Redezeit auf der Redeliste gegenüber Fragen und Kurzbemerkungen (FuK).
 - **Resolutionsstatus** und **Änderungsanträge**.
 - **Abstimmungsbereite Papiere** und **Papiere pro Gremium**.
 - **Konferenz im Überblick**: **Delegierte**, **Gremien**, **Reden (gesamt)** und **Resolutionen (gesamt)**.
 
-Gremiendaten aktualisieren sich live. Die Statistiken werden jede Minute neu geladen, und die Kacheln mischen sich alle 45 Sekunden neu, damit ein Wandbildschirm interessant bleibt. Diagramme können dabei den Diagrammtyp wechseln.
+Gremiendaten aktualisieren sich live, die Statistiken werden jede Minute neu geladen. Die Kacheln behalten ihren Platz, so findet man jede mit einem Blick quer durch den Raum dort, wo sie zuletzt war.
+
+## Kacheln auswählen
+
+Standardmäßig zeigt Mission Control die Kacheln unter **Gerade jetzt** sowie **Bisher heute**, **Kürzlich verabschiedet**, **Knappste Abstimmung heute** und **Längste Rede heute**. Klicke auf den Regler-Knopf neben der Uhr und hake die Kacheln an, die dieser Bildschirm zeigen soll. Diagramme wie **Redezeit nach Region** bieten unter ihrem Haken einen Diagrammtyp zur Auswahl. Die Auswahl wird im Browser gespeichert, richte sie also einmal auf dem Rechner am Beamer ein.
 
 Verabschiedet ein Gremium eine Resolution, feiert Mission Control 45 Sekunden lang mit Konfetti und einem Banner.

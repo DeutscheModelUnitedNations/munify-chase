@@ -32,6 +32,8 @@ const seatPubsub = rumblePubsub({ table: 'observerSeat' });
 const conversionPubsub = rumblePubsub({ table: 'observerConversion' });
 const committeeMemberPubsub = rumblePubsub({ table: 'committeeMember' });
 const conferenceUserPubsub = rumblePubsub({ table: 'conferenceUser' });
+const speakerOnListPubsub = rumblePubsub({ table: 'speakerOnList' });
+const requestPubsub = rumblePubsub({ table: 'request' });
 
 schemaBuilder.mutationFields((t) => ({
 	/**
@@ -70,7 +72,7 @@ schemaBuilder.mutationFields((t) => ({
 				throw new GraphQLError('This observer state is not in effect, see the link warning');
 			}
 
-			await db.transaction(async (tx) => {
+			const removed = await db.transaction(async (tx) => {
 				await tx
 					.update(schema.observerSeat)
 					.set({ committeeId })
@@ -129,10 +131,15 @@ schemaBuilder.mutationFields((t) => ({
 					await tx
 						.delete(schema.committeeMember)
 						.where(inArray(schema.committeeMember.id, unusedIds));
+					return { speakers: queued.length > 0, seats: true };
 				}
+				return { speakers: false, seats: false };
 			});
 
 			seatPubsub.updated(seat.id);
+			// open speakers lists and request queues drop what went with a removed seat
+			if (removed.speakers) speakerOnListPubsub.removed();
+			if (removed.seats) requestPubsub.removed();
 			committeeMemberPubsub.created();
 			committeeMemberPubsub.removed();
 			conferenceUserPubsub.updated(seat.id);

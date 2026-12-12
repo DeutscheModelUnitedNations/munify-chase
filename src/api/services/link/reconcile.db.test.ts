@@ -54,6 +54,22 @@ const nsaMember = (name: string) => ({
 
 /** What DELEGATOR has: the Holy See as an NSA with its people, and Germany in the GA. */
 function source(members = [nsaMember('anna'), nsaMember('ben')]): MirrorSource {
+	return sourceWith({ members });
+}
+
+/** The same, optionally with the Holy See seated in the GA as a nation as well, listed first. */
+function sourceWith({
+	members = [nsaMember('anna'), nsaMember('ben')],
+	holySeeNation = false
+}: {
+	members?: ReturnType<typeof nsaMember>[];
+	holySeeNation?: boolean;
+}): MirrorSource {
+	const nation = {
+		id: id('role-holy-see-nation'),
+		kind: 'NATION' as const,
+		nation: { alpha2Code: 'va' }
+	};
 	return {
 		conference: {
 			id: CONFERENCE,
@@ -62,10 +78,19 @@ function source(members = [nsaMember('anna'), nsaMember('ben')]): MirrorSource {
 			endConference: new Date('2027-03-04')
 		},
 		committees: [
-			{ id: GA, name: 'General Assembly', abbreviation: 'GA', agendaItems: [], roles: [] },
+			{
+				id: GA,
+				name: 'General Assembly',
+				abbreviation: 'GA',
+				agendaItems: [],
+				roles: holySeeNation ? [{ id: nation.id }] : []
+			},
 			{ id: HRC, name: 'Human Rights Council', abbreviation: 'HRC', agendaItems: [], roles: [] }
 		],
-		roles: [{ id: VATICAN, kind: 'NON_STATE_ACTOR', name: 'Holy See', icon: 'church' }],
+		roles: [
+			...(holySeeNation ? [nation] : []),
+			{ id: VATICAN, kind: 'NON_STATE_ACTOR', name: 'Holy See', icon: 'church' }
+		],
 		teamMembers: [],
 		supervisors: [],
 		delegationMembers: members,
@@ -165,6 +190,28 @@ describe.skipIf(!url)('reconcile with an observer state made of a DELEGATOR NSA'
 		await sync();
 		expect(await userRow('carl')).toBeUndefined();
 		expect(await db.query.observerSeat.findFirst({ where: { id: id('dm-carl') } })).toBeUndefined();
+	});
+
+	it('leaves the NSA as it is while DELEGATOR seats its country as a nation', async () => {
+		// the nation row comes first: it takes the codes the observer state still holds
+		const { skippedConversions } = await reconcileConference(
+			mirrorConference(sourceWith({ holySeeNation: true }))
+		);
+		expect(skippedConversions).toEqual([{ id: VATICAN, reason: 'countryTaken' }]);
+		expect(
+			await db.query.representation.findFirst({ where: { id: id('role-holy-see-nation') } })
+		).toMatchObject({ type: 'DELEGATION', alpha2Code: 'va', alpha3Code: 'vat' });
+		expect(await db.query.representation.findFirst({ where: { id: VATICAN } })).toMatchObject({
+			type: 'NSA',
+			alpha2Code: null,
+			alpha3Code: null
+		});
+		// the conversion is kept and applies again once the nation is gone
+		await sync();
+		expect(await db.query.representation.findFirst({ where: { id: VATICAN } })).toMatchObject({
+			type: 'OBSERVER',
+			alpha3Code: 'vat'
+		});
 	});
 
 	it('brings the NSA back when the conversion goes, the people with their presence', async () => {

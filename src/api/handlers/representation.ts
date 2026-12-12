@@ -19,7 +19,7 @@ import {
 	assertFirstEntryExists,
 	mapNullFieldsToUndefined
 } from '@m1212e/rumble';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { findUpdatableConference, type Transaction } from './helpers/scopedLookups';
 import { observerSeatPlan } from './helpers/observerConversion';
@@ -65,6 +65,8 @@ const pubsub = rumblePubsub({ table: 'representation' });
 const committeeMemberPubsub = rumblePubsub({ table: 'committeeMember' });
 const conferenceMemberPubsub = rumblePubsub({ table: 'conferenceMember' });
 const conferenceUserPubsub = rumblePubsub({ table: 'conferenceUser' });
+const speakerOnListPubsub = rumblePubsub({ table: 'speakerOnList' });
+const requestPubsub = rumblePubsub({ table: 'request' });
 
 const ObserverSeatInput = schemaBuilder.inputType('ObserverSeatInput', {
 	fields: (t) => ({
@@ -210,7 +212,7 @@ schemaBuilder.mutationFields((t) => ({
 				throw new GraphQLError('Every committee must belong to the conference');
 			}
 
-			await db.transaction(async (tx) => {
+			const removed = await db.transaction(async (tx) => {
 				// Only while it is still an NSA: a second conversion running at once waits for this
 				// one, then matches no row and stops here instead of adding a second set of seats
 				const converted = await tx
@@ -244,17 +246,32 @@ schemaBuilder.mutationFields((t) => ({
 				if (people.length !== planned.size || people.some((person) => !planned.has(person.id))) {
 					throw new GraphQLError('The people of this NSA changed meanwhile, please try again');
 				}
-				// Nobody with the NSA: the observer state is seated later, in the delegations tab
-				const seats =
-					committeeIds.length === 0
-						? []
-						: await tx
-								.insert(schema.committeeMember)
-								.values(
-									committeeIds.map((committeeId) => ({ committeeId, representationId: rep.id }))
-								)
-								.returning();
-				const seatIn = new Map(seats.map((seat) => [seat.committeeId, seat.id]));
+				// The committee seats the NSA held become the observer state's: the picked committees
+				// keep theirs, the others go. Nobody with the NSA: it is seated later, in the delegations tab
+				const held = await tx
+					.select({
+						id: schema.committeeMember.id,
+						committeeId: schema.committeeMember.committeeId
+					})
+					.from(schema.committeeMember)
+					.where(eq(schema.committeeMember.representationId, rep.id));
+				const seatIn = new Map<string, string>();
+				const unpicked: string[] = [];
+				for (const seat of held) {
+					if (committeeIds.includes(seat.committeeId) && !seatIn.has(seat.committeeId)) {
+						seatIn.set(seat.committeeId, seat.id);
+					} else {
+						unpicked.push(seat.id);
+					}
+				}
+				const missing = committeeIds.filter((committeeId) => !seatIn.has(committeeId));
+				if (missing.length > 0) {
+					const seats = await tx
+						.insert(schema.committeeMember)
+						.values(missing.map((committeeId) => ({ committeeId, representationId: rep.id })))
+						.returning();
+					for (const seat of seats) seatIn.set(seat.committeeId, seat.id);
+				}
 				// Move the people first: deleting the conference seat would delete them with it
 				for (const { conferenceUserId, committeeId } of plan) {
 					await tx
@@ -266,26 +283,45 @@ schemaBuilder.mutationFields((t) => ({
 						})
 						.where(eq(schema.conferenceUser.id, conferenceUserId));
 				}
-				// The NSA's places on speakers lists go with its seat: close the gaps they leave first
+				// The places of the seats that go on speakers lists go with them: close the gaps first.
+				// Their requests go with the seats.
+				const speakerSeats = [
+					...(seatIds.length > 0
+						? [inArray(schema.speakerOnList.conferenceMemberId, seatIds)]
+						: []),
+					...(unpicked.length > 0
+						? [inArray(schema.speakerOnList.committeeMemberId, unpicked)]
+						: [])
+				];
 				const queued =
-					seatIds.length === 0
+					speakerSeats.length === 0
 						? []
 						: await tx
 								.select({ id: schema.speakerOnList.id })
 								.from(schema.speakerOnList)
-								.where(inArray(schema.speakerOnList.conferenceMemberId, seatIds));
+								.where(or(...speakerSeats));
 				for (const entry of queued) {
 					await deleteSpeakerAndCloseGap(tx, eq(schema.speakerOnList.id, entry.id));
+				}
+				if (unpicked.length > 0) {
+					await tx
+						.delete(schema.committeeMember)
+						.where(inArray(schema.committeeMember.id, unpicked));
 				}
 				await tx
 					.delete(schema.conferenceMember)
 					.where(eq(schema.conferenceMember.representationId, rep.id));
+				return { speakers: queued.length > 0, seats: seatIds.length + unpicked.length > 0 };
 			});
 
 			pubsub.updated(rep.id);
 			committeeMemberPubsub.created();
+			committeeMemberPubsub.removed();
 			conferenceMemberPubsub.removed();
 			for (const { conferenceUserId } of plan) conferenceUserPubsub.updated(conferenceUserId);
+			// open speakers lists and request queues drop what went with the NSA's seats
+			if (removed.speakers) speakerOnListPubsub.removed();
+			if (removed.seats) requestPubsub.removed();
 			return true;
 		}
 	}),

@@ -16,6 +16,17 @@ describe('assertRequestTypeFor', () => {
 			'only available to delegates'
 		);
 	});
+	it('names who is refused', () => {
+		const refuse = (refused: string) => () =>
+			assertRequestTypeFor({
+				requestType: { delegatesOnly: true },
+				filesDelegateMotions: false,
+				refused
+			});
+		expect(refuse('NSA')).toThrow('Non-state actors cannot file this request type');
+		expect(refuse('OBSERVER')).toThrow('Observer states file this request type only');
+		expect(refuse('SPECTATOR')).toThrow('only available to delegates');
+	});
 	it('lets anybody use other types', () => {
 		expect(() =>
 			assertRequestTypeFor({ requestType: { delegatesOnly: false }, filesDelegateMotions: false })
@@ -37,7 +48,9 @@ describe('filesDelegateMotions', () => {
 		expect(delegate('OBSERVER', false)).toBe(false);
 	});
 
-	it('NSAs never do', () => {
+	it('an NSA in its conference seat never does, its committee seat does as always', () => {
+		expect(delegate('NSA', false)).toBe(true);
+		expect(delegate('UN', false)).toBe(true);
 		expect(
 			filesDelegateMotions({
 				conferenceUserType: 'NON_STATE_ACTOR',

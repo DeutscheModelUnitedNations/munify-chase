@@ -2,7 +2,7 @@
  * What a seat may do, by its representation type. Observer states (rules of procedure, observer
  * status (1)-(4)) speak like delegations but never vote on substance, never author or sponsor a
  * paper, and only in the General Assembly (`observersVoteOnProcedure`) vote on procedure and file
- * the delegates-only motions; elsewhere they have the rights of a non-state actor.
+ * the delegates-only motions. NSA and UN seats never vote but keep everything else they always had.
  */
 export type SeatRights = {
 	votesProcedural: boolean;
@@ -23,6 +23,15 @@ export function seatRights({
 		return {
 			votesProcedural: true,
 			votesSubstantive: true,
+			filesDelegateMotions: true,
+			authorsPapers: true,
+			sponsors: true
+		};
+	}
+	if (representationType === 'NSA' || representationType === 'UN') {
+		return {
+			votesProcedural: false,
+			votesSubstantive: false,
 			filesDelegateMotions: true,
 			authorsPapers: true,
 			sponsors: true

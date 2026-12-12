@@ -21,14 +21,22 @@ describe('seatRights', () => {
 		});
 	});
 
-	test('an observer elsewhere has the rights of an NSA', () => {
-		expect(rights('OBSERVER', false)).toEqual(rights('NSA', false));
+	test('an observer elsewhere neither votes nor files the delegates-only motions', () => {
 		expect(Object.values(rights('OBSERVER', false)).some(Boolean)).toBe(false);
 	});
 
-	test('NSA and UN seats never vote, even in the General Assembly', () => {
-		expect(Object.values(rights('NSA', true)).some(Boolean)).toBe(false);
-		expect(Object.values(rights('UN', true)).some(Boolean)).toBe(false);
+	test('NSA and UN seats never vote, but author, sponsor and file every request type', () => {
+		for (const type of ['NSA', 'UN']) {
+			for (const ga of [true, false]) {
+				expect(rights(type, ga)).toEqual({
+					votesProcedural: false,
+					votesSubstantive: false,
+					filesDelegateMotions: true,
+					authorsPapers: true,
+					sponsors: true
+				});
+			}
+		}
 	});
 });
 

@@ -108,9 +108,10 @@ function sameCode(a: string | undefined, b: string) {
 }
 
 /**
- * The country's representation of the given type, created when the conference has none yet. One
- * seated nowhere takes the type (every UN member starts as an unseated delegation). Returns its
- * id, or null when the country already sits somewhere as the other type.
+ * The country's representation of the given type, created when the conference has none yet. A
+ * state seated nowhere takes the type (every UN member starts as an unseated delegation). Returns
+ * its id, or null when the country already sits somewhere as the other type, or its code belongs
+ * to an NSA or the UN, whose people and seats a type switch would not move.
  */
 function ensureRepresentation(
 	data: ImportData,
@@ -121,6 +122,12 @@ function ensureRepresentation(
 	const existing = data.representations.find((x) => sameCode(x.alpha2Code, country.alpha2Code));
 	if (existing) {
 		if (existing.representationType === type) return existing.id;
+		if (
+			existing.representationType !== 'DELEGATION' &&
+			existing.representationType !== 'OBSERVER'
+		) {
+			return null;
+		}
 		const seated = (data.committeeMembers ?? []).some((cm) => cm.representationId === existing.id);
 		if (seated) return null;
 		existing.representationType = type;

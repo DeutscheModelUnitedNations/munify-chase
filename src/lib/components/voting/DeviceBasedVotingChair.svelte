@@ -65,6 +65,7 @@
 		id: true,
 		activeVotingSession: {
 			id: true,
+			substantive: true,
 			currentStage: true,
 			deviceVotingStartedAt: true,
 			deviceVotingWindowSeconds: true,
@@ -85,8 +86,11 @@
 	let deviceVotingStartedAt = $derived(liveSession?.deviceVotingStartedAt ?? null);
 	let windowSeconds = $derived(liveSession?.deviceVotingWindowSeconds ?? deviceVotingWindowSeconds);
 	let votes = $derived(liveSession?.votes ?? []);
+	// A session someone else started (and this chair resumed) keeps its own kind: the one asked
+	// for here only counts until the session is known
+	let sessionSubstantive = $derived(liveSession?.substantive ?? substantive);
 
-	let members = $derived(presentVoters(committee?.members ?? [], committee, substantive));
+	let members = $derived(presentVoters(committee?.members ?? [], committee, sessionSubstantive));
 
 	let votedIds = $derived(votes.map((v) => v.committeeMemberId));
 	let nonVoters = $derived(members.filter((member) => !votedIds.includes(member.id)));
@@ -95,7 +99,12 @@
 	let votesAbstain = $derived(votes.filter((v) => v.vote === 'ABSTAIN').length);
 
 	let majorityAmount = $derived(
-		committeeMajorityAmount({ majority, committee, substantive, abstainCount: votesAbstain })
+		committeeMajorityAmount({
+			majority,
+			committee,
+			substantive: sessionSubstantive,
+			abstainCount: votesAbstain
+		})
 	);
 	let evaluationDue = $derived(
 		timerExpired && !!sessionId && !serverEvaluationStage && !evaluationRequested

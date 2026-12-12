@@ -8,6 +8,7 @@
 	import toast from 'svelte-french-toast';
 	import { promiseToastStrings } from '#lib/utils/toast';
 	import ConvertToObserverModal from './ConvertToObserverModal.svelte';
+	import { isLocalConferenceActive } from '#lib/state/localDemo.svelte';
 
 	interface Representation {
 		id: string;
@@ -112,7 +113,8 @@
 								</span>
 							</td>
 							<td class="flex gap-1">
-								{#if actor.type === 'NSA'}
+								<!-- the offline demo has no conversion of its own: it would report success and change nothing -->
+								{#if actor.type === 'NSA' && !isLocalConferenceActive()}
 									<button
 										class="btn btn-ghost btn-sm"
 										onclick={() => openConvert(actor)}

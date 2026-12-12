@@ -63,12 +63,23 @@
 		);
 	}
 
-	// The General Assembly: observer states vote on procedure and file every motion there
-	async function setObserversVoteOnProcedure(id: string, observersVoteOnProcedure: boolean) {
-		await toast.promise(
-			client.mutate.updateCommittee({ __args: { id, observersVoteOnProcedure }, id: true }),
-			promiseToastStrings(m.committee(), 'update')
-		);
+	// The General Assembly: observer states vote on procedure and file every motion there. One
+	// change at a time per committee, so two quick clicks cannot be saved in the wrong order.
+	let savingObservers = $state<string[]>([]);
+	async function setObserversVoteOnProcedure(id: string, toggle: HTMLInputElement) {
+		const observersVoteOnProcedure = toggle.checked;
+		savingObservers = [...savingObservers, id];
+		try {
+			await toast.promise(
+				client.mutate.updateCommittee({ __args: { id, observersVoteOnProcedure }, id: true }),
+				promiseToastStrings(m.committee(), 'update')
+			);
+		} catch {
+			// the toast told why: show the stored value again
+			toggle.checked = !observersVoteOnProcedure;
+		} finally {
+			savingObservers = savingObservers.filter((saving) => saving !== id);
+		}
 	}
 
 	function startEdit(committee: Committee) {
@@ -161,8 +172,8 @@
 										aria-label="{m.observersVoteOnProcedure()}: {committee.name}"
 										title={m.observersVoteOnProcedureHint()}
 										checked={committee.observersVoteOnProcedure}
-										onchange={(e) =>
-											setObserversVoteOnProcedure(committee.id, e.currentTarget.checked)}
+										disabled={savingObservers.includes(committee.id)}
+										onchange={(e) => setObserversVoteOnProcedure(committee.id, e.currentTarget)}
 									/>
 								</td>
 								<td>

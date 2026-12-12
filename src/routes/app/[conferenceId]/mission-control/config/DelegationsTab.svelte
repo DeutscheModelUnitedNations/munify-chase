@@ -48,13 +48,15 @@
 	async function handleAddCountries(
 		countries: { alpha2Code: string; alpha3Code: string; name: string }[]
 	) {
+		// the dialog may open again for the other kind before this batch is through
+		const type = addingType;
 		for (const country of countries) {
 			await toast.promise(
 				client.mutate.createRepresentation({
 					__args: {
 						id: nanoid(),
 						conferenceId,
-						type: addingType,
+						type,
 						alpha2Code: country.alpha2Code,
 						alpha3Code: country.alpha3Code,
 						name: country.name

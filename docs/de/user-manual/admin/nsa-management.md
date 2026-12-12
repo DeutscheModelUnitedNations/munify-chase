@@ -30,4 +30,4 @@ Kommt eine Konferenz aus einem verbundenen MUNify DELEGATOR, druckt DELEGATOR di
 
 ## In Beobachterstaat umwandeln {#convert-to-observer-state}
 
-Stellt sich ein NA als Beobachterstaat heraus, klicke auf das Augen-Symbol in seiner Zeile. Gib den Ländercode ein, wähle für jede Person des NA ein Gremium und bestätige. Der NA wird zu dem Staat mit einem Sitz in jedem gewählten Gremium, seine Personen werden dort Delegierte. Seine Reden, Anfragen und Anwesenheiten werden gelöscht. NAs aus einem verknüpften DELEGATOR änderst du stattdessen in DELEGATOR.
+Stellt sich ein NA als Beobachterstaat heraus, klicke auf das Augen-Symbol in seiner Zeile. Gib den Ländercode ein, wähle für jede Person des NA ein Gremium und bestätige. Der NA wird zu dem Staat mit einem Sitz in jedem gewählten Gremium, seine Personen werden dort Delegierte. Seine Reden und Anfragen werden gelöscht, seine Personen behalten ihre Anwesenheit. NAs aus einem verknüpften DELEGATOR änderst du stattdessen in DELEGATOR.

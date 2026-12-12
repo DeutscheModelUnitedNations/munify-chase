@@ -50,6 +50,15 @@ describe('resumeVoteOptions', () => {
 		});
 	});
 
+	it('keeps the kind of a running procedural session', () => {
+		expect(
+			resumeVoteOptions({
+				session: { mode: 'ROLL_CALL', substantive: false },
+				fallbackName: 'Paper'
+			}).substantive
+		).toBe(false);
+	});
+
 	it('falls back to the paper title, an absolute majority and abstentions', () => {
 		expect(resumeVoteOptions({ session: { mode: 'ROLL_CALL' }, fallbackName: 'Paper' })).toEqual({
 			voteType: 'ROLL_CALL',

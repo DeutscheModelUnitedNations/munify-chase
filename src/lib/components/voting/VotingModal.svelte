@@ -97,6 +97,7 @@
 	};
 
 	const startVote = () => {
+		kind.freeze();
 		setupOpen = false;
 		phase = 'EXECUTING';
 		executingOpen = true;

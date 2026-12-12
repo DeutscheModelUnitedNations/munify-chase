@@ -179,6 +179,31 @@ describe('addCountriesToCommittee', () => {
 		]);
 	});
 
+	test('leaves out a code that belongs to an NSA, which a type switch would not move', () => {
+		const data = emptyData({
+			representations: [
+				{
+					id: 'holy',
+					representationType: 'NSA',
+					alpha2Code: 'va',
+					name: 'Holy See',
+					icon: 'church'
+				}
+			]
+		});
+		const holySee = { alpha2Code: 'VA', alpha3Code: 'VAT', name: 'Holy See' };
+		const conflicts = addCountriesToCommittee({
+			data,
+			committeeId: 'ga',
+			countries: [holySee],
+			makeId: counter(),
+			type: 'OBSERVER'
+		});
+		expect(conflicts).toEqual([holySee]);
+		expect(data.representations[0].representationType).toBe('NSA');
+		expect(data.committeeMembers ?? []).toHaveLength(0);
+	});
+
 	test('leaves out a country seated elsewhere as the other type', () => {
 		const data = emptyData({
 			representations: [

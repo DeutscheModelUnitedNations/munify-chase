@@ -43,6 +43,7 @@
 
 	function startVote() {
 		if (!activeVotingSession) kind.fixed = undefined;
+		kind.freeze();
 		openModal[voteType]();
 	}
 

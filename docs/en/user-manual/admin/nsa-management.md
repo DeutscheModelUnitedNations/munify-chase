@@ -30,4 +30,4 @@ For a conference that comes from a linked MUNify DELEGATOR, DELEGATOR prints the
 
 ## Convert to observer state {#convert-to-observer-state}
 
-When an NSA turns out to be an observer state, click the eye icon in its row. Enter the country code and pick a committee for each person of the NSA, then confirm. The NSA becomes the country with a seat in each picked committee and its people become Delegates there. Its speeches, requests and attendance are deleted. NSAs from a linked DELEGATOR are changed in DELEGATOR instead.
+When an NSA turns out to be an observer state, click the eye icon in its row. Enter the country code and pick a committee for each person of the NSA, then confirm. The NSA becomes the country with a seat in each picked committee and its people become Delegates there. Its speeches and requests are deleted, its people keep their attendance. NSAs from a linked DELEGATOR are changed in DELEGATOR instead.

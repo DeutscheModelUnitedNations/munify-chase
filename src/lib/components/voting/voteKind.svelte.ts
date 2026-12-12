@@ -20,4 +20,12 @@ export class VoteKind {
 	get substantive() {
 		return voteIsSubstantive({ fixed: this.fixed, chosen: this.chosen, asked: this.asked });
 	}
+
+	/**
+	 * Fixes the kind as it is now, when a vote starts: an observer marked present meanwhile must
+	 * not turn a running substantive vote into a procedural one.
+	 */
+	freeze() {
+		this.fixed = this.substantive;
+	}
 }

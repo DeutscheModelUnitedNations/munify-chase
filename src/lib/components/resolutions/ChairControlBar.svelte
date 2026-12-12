@@ -21,6 +21,7 @@
 				voteName?: string | null;
 				majority?: string | null;
 				withAbstentions?: boolean | null;
+				substantive?: boolean | null;
 			} | null;
 		};
 		currentClauseId?: string | null;

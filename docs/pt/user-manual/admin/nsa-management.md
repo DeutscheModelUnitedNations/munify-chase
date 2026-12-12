@@ -30,4 +30,4 @@ Numa conferência vinda de um MUNify DELEGATOR ligado, é o DELEGATOR que imprim
 
 ## Converter em Estado observador {#convert-to-observer-state}
 
-Se um ANE for afinal um Estado observador, clique no ícone do olho na sua linha. Introduza o código do país, escolha um comité para cada pessoa do ANE e confirme. O ANE passa a ser o país, com um lugar em cada comité escolhido, e as suas pessoas passam a ser Delegados aí. Os seus discursos, pedidos e presenças são eliminados. Os ANE de um DELEGATOR ligado são alterados no DELEGATOR.
+Se um ANE for afinal um Estado observador, clique no ícone do olho na sua linha. Introduza o código do país, escolha um comité para cada pessoa do ANE e confirme. O ANE passa a ser o país, com um lugar em cada comité escolhido, e as suas pessoas passam a ser Delegados aí. Os seus discursos e pedidos são eliminados, as suas pessoas mantêm as presenças. Os ANE de um DELEGATOR ligado são alterados no DELEGATOR.

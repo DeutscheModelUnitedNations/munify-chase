@@ -26,15 +26,22 @@
 	});
 	let seats = $derived((allSeats ?? []).filter((row) => row.conversionId === observer?.id));
 
+	/** Bumped on a failed save: the pickers start over from the committees the server holds */
+	let failedSaves = $state(0);
+
 	async function seat(conferenceUserId: string, committeeId: string) {
-		await toast.promise(
-			(async () => {
-				await client.mutate.setObserverSeat({
-					__args: { conferenceUserId, committeeId: committeeId || null }
-				});
-			})(),
-			promiseToastStrings(m.observerState(), 'update')
-		);
+		try {
+			await toast.promise(
+				(async () => {
+					await client.mutate.setObserverSeat({
+						__args: { conferenceUserId, committeeId: committeeId || null }
+					});
+				})(),
+				promiseToastStrings(m.observerState(), 'update')
+			);
+		} catch {
+			failedSaves++;
+		}
 	}
 </script>
 
@@ -47,7 +54,7 @@
 	{:else}
 		<fieldset class="fieldset w-full">
 			<legend class="fieldset-legend">{m.committees()}</legend>
-			{#each seats as row (row.id)}
+			{#each seats as row (`${row.id}:${failedSaves}`)}
 				<PersonCommitteeSelect
 					person={row.conferenceUser.name || row.conferenceUser.userEmail}
 					value={row.committeeId ?? ''}

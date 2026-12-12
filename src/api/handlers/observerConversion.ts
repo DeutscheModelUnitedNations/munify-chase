@@ -4,9 +4,10 @@ import { isTeamInConference } from '#api/services/authHelper';
 import { observerConversionChanged } from '#api/services/link/linkSync';
 import { committeeMemberId } from '#api/services/link/mirror';
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { and, eq, isNotNull, notInArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, notInArray } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { findUpdatableConference } from './helpers/scopedLookups';
+import { deleteSpeakerAndCloseGap } from './helpers/speakerQueue';
 
 /**
  * Observer states made of a linked DELEGATOR's non-state actors (`applyObserverConversions`): the
@@ -58,8 +59,16 @@ schemaBuilder.mutationFields((t) => ({
 				if (!committee) throw new GraphQLError('The committee must belong to the conference');
 			}
 			const representation = await db.query.representation
-				.findFirst({ where: { id: representationId }, columns: { managedByDelegator: true } })
+				.findFirst({
+					where: { id: representationId },
+					columns: { managedByDelegator: true, type: true }
+				})
 				.then(assertFindFirstExists);
+			// a conversion the sync skips (its country takes part as a delegation) leaves an NSA:
+			// moving someone would only last until the next sync
+			if (representation.type !== 'OBSERVER') {
+				throw new GraphQLError('This observer state is not in effect, see the link warning');
+			}
 
 			await db.transaction(async (tx) => {
 				await tx
@@ -98,14 +107,29 @@ schemaBuilder.mutationFields((t) => ({
 							isNotNull(schema.conferenceUser.committeeMemberId)
 						)
 					);
-				await tx
-					.delete(schema.committeeMember)
+				const unused = await tx
+					.select({ id: schema.committeeMember.id })
+					.from(schema.committeeMember)
 					.where(
 						and(
 							eq(schema.committeeMember.representationId, representationId),
 							notInArray(schema.committeeMember.id, stillSeated)
 						)
 					);
+				if (unused.length > 0) {
+					const unusedIds = unused.map((member) => member.id);
+					// its places on speakers lists go with it: close the gaps they leave first
+					const queued = await tx
+						.select({ id: schema.speakerOnList.id })
+						.from(schema.speakerOnList)
+						.where(inArray(schema.speakerOnList.committeeMemberId, unusedIds));
+					for (const entry of queued) {
+						await deleteSpeakerAndCloseGap(tx, eq(schema.speakerOnList.id, entry.id));
+					}
+					await tx
+						.delete(schema.committeeMember)
+						.where(inArray(schema.committeeMember.id, unusedIds));
+				}
 			});
 
 			seatPubsub.updated(seat.id);

@@ -132,6 +132,7 @@
 							<td class="flex gap-1">
 								<ObserverConversionActions
 									conversion={delegation.observerConversion}
+									managedByDelegator={!!delegation.managedByDelegator}
 									onSeats={() => openSeatsModal(delegation)}
 								/>
 								<RowActions

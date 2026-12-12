@@ -235,6 +235,24 @@ export async function reconcileConference(delegatorMirror: Mirror) {
 					set: { title: excluded(t.title), committeeId: excluded(t.committeeId), ...MANAGED }
 				});
 		});
+		// Codes first let go of: one upsert could give a country to a nation before the row that held
+		// it (an observer state whose conversion the sync skips now) gives it up, against the unique
+		// country of a conference. The upsert writes them back.
+		await inChunks(c.representations.write, (rows) => {
+			const t = schema.representation;
+			return tx
+				.update(t)
+				.set({ alpha2Code: null, alpha3Code: null })
+				.where(
+					and(
+						eq(t.conferenceId, conferenceId),
+						inArray(
+							t.id,
+							rows.map((row) => row.id)
+						)
+					)
+				);
+		});
 		await inChunks(c.representations.write, (rows) => {
 			const t = schema.representation;
 			return tx
@@ -303,6 +321,8 @@ export async function reconcileConference(delegatorMirror: Mirror) {
 
 		// the people of each observer state: a seat for every one of them (none picked for someone
 		// new), none for anybody who left it
+		// every outdated seat goes before any is created: someone moving from one converted NSA to
+		// another keeps their id, and the new seat would otherwise meet the old one
 		const seats = { created: false, removed: false };
 		for (const [conversionId, ids] of people) {
 			const t = schema.observerSeat;
@@ -315,6 +335,9 @@ export async function reconcileConference(delegatorMirror: Mirror) {
 				)
 				.returning({ id: t.id });
 			if (removed.length > 0) seats.removed = true;
+		}
+		for (const [conversionId, ids] of people) {
+			const t = schema.observerSeat;
 			await inChunks(ids, async (chunk) => {
 				const created = await tx
 					.insert(t)

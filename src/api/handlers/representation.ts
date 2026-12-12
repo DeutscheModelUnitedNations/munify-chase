@@ -78,6 +78,8 @@ const pubsub = rumblePubsub({ table: 'representation' });
 const committeeMemberPubsub = rumblePubsub({ table: 'committeeMember' });
 const conferenceMemberPubsub = rumblePubsub({ table: 'conferenceMember' });
 const conferenceUserPubsub = rumblePubsub({ table: 'conferenceUser' });
+const observerConversionPubsub = rumblePubsub({ table: 'observerConversion' });
+const observerSeatPubsub = rumblePubsub({ table: 'observerSeat' });
 
 const ObserverSeatInput = schemaBuilder.inputType('ObserverSeatInput', {
 	fields: (t) => ({
@@ -184,9 +186,10 @@ schemaBuilder.mutationFields((t) => ({
 	/**
 	 * Turns a non-state actor into an observer state: the representation becomes the country, each
 	 * of its people gets a seat in the committee picked for them, and the NSA's conference seat goes,
-	 * with its speeches, requests and presence. An NSA synced from DELEGATOR, which knows observer
-	 * states only as NSAs, is converted the same way and the conversion is kept
-	 * (`observerConversion`), so every later sync applies it again (`applyObserverConversions`).
+	 * with its speeches and requests (the people keep their presence). An NSA synced from
+	 * DELEGATOR, which knows observer states only as NSAs, is converted the same way and the
+	 * conversion is kept (`observerConversion`), so every later sync applies it again
+	 * (`applyObserverConversions`).
 	 */
 	convertNsaToObserver: t.field({
 		type: 'Boolean',
@@ -319,7 +322,12 @@ schemaBuilder.mutationFields((t) => ({
 			committeeMemberPubsub.created();
 			conferenceMemberPubsub.removed();
 			for (const { conferenceUserId } of plan) conferenceUserPubsub.updated(conferenceUserId);
-			if (managed) observerConversionChanged(rep.conferenceId);
+			if (managed) {
+				// an open seats dialog lists the new rows right away; the sync finds them in place
+				observerConversionPubsub.created();
+				if (plan.length > 0) observerSeatPubsub.created();
+				observerConversionChanged(rep.conferenceId);
+			}
 			return true;
 		}
 	}),

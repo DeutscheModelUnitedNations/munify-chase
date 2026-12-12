@@ -25,13 +25,12 @@ Cada comité tem um cartão com a abreviatura, o nome, o item da agenda ativo e 
 
 ## Mosaicos de indicadores
 
-Ao lado dos comités, há mosaicos que mostram o que se passa na conferência. Um mosaico só aparece quando tem dados para mostrar.
+Ao lado dos comités, há mosaicos que mostram o que se passa na conferência. Um mosaico só aparece quando tem dados para mostrar e está escolhido para este ecrã.
 
 **Neste momento**
 
 - **Votações em curso**: comités com uma votação aberta.
 - **A falar agora**: quem tem a palavra em cada comité.
-- **Lista de oradores**: a fila de um comité com uma lista de oradores aberta e não vazia.
 - **Presença**: proporção de delegados presentes, por exemplo "42 de 56 delegados presentes".
 
 **Hoje**
@@ -44,10 +43,15 @@ Ao lado dos comités, há mosaicos que mostram o que se passa na conferência. U
 - **Recentemente adotada**: as últimas resoluções adotadas.
 - **Atividade das comissões**: tempo de fala por comité.
 - **Tempo de fala por região** e **Tempo de fala por tipo**.
+- **Discursos e pontos de informação**: tempo de fala na lista de oradores face aos pontos de informação.
 - **Estado das resoluções** e **Atividade de emendas**.
 - **Papéis a aguardar votação** e **Papéis por comissão**.
 - **Conferência em resumo**: **Delegados**, **Comissões**, **Discursos (total)** e **Resoluções (total)**.
 
-Os dados dos comités atualizam-se em tempo real. As estatísticas são atualizadas a cada minuto, e os mosaicos trocam de posição a cada 45 segundos para que um ecrã de parede se mantenha interessante. Ao mudarem de posição, os gráficos podem alternar entre tipos de gráfico.
+Os dados dos comités atualizam-se em tempo real e as estatísticas são atualizadas a cada minuto. Os mosaicos mantêm o seu lugar, por isso um olhar do outro lado da sala encontra cada um onde estava.
+
+## Escolher mosaicos
+
+Por predefinição, o Controlo de Missão mostra os mosaicos em **Neste momento** e ainda **Até agora hoje**, **Recentemente adotada**, **Votação mais renhida de hoje** e **Discurso mais longo de hoje**. Clique no botão de controlos deslizantes ao lado do relógio e marque os mosaicos que este ecrã deve mostrar. Gráficos como **Tempo de fala por região** oferecem um tipo de gráfico por baixo da caixa. A escolha fica guardada no navegador, por isso configure-a uma vez no computador ligado ao projetor.
 
 Quando um comité adota uma resolução, o Controlo de Missão celebra com confetes e uma faixa durante 45 segundos.

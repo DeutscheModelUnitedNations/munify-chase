@@ -5,7 +5,6 @@
 	import MissionControlBarList from './MissionControlBarList.svelte';
 	import MissionControlVotesTile from './MissionControlVotesTile.svelte';
 	import MissionControlAdoptionsTile from './MissionControlAdoptionsTile.svelte';
-	import MissionControlSpeakersTile from './MissionControlSpeakersTile.svelte';
 	import type { ListTile } from './insights';
 	import { fmtDuration } from './missionControlFormat';
 
@@ -28,8 +27,6 @@
 	</MissionControlTile>
 {:else if tile.kind === 'adoptions'}
 	<MissionControlAdoptionsTile {tile} />
-{:else if tile.kind === 'speakersListSpotlight'}
-	<MissionControlSpeakersTile {tile} />
 {:else if tile.kind === 'committeeActivity'}
 	<MissionControlTile title={m.missionControlCommitteeActivity()}>
 		<MissionControlBarList

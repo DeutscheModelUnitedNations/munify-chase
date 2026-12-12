@@ -26,10 +26,11 @@ import { GraphQLError } from 'graphql';
 import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
 import { assertNotManagedByDelegator } from '#api/services/link/managedRows';
 import {
-	countPresentVoters,
+	countPresentSeats,
 	findCommittee,
 	findUpdatableConference,
-	type HandlerContext
+	type HandlerContext,
+	type RepresentationType
 } from './helpers/scopedLookups';
 
 // The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
@@ -67,18 +68,23 @@ type CommitteeParentWithOptionalMembers = InferSelectModel<typeof schema.committ
  * Present seats that vote: the delegations, plus the observer states when `observers` (a
  * procedural vote in a committee with `observersVoteOnProcedure`).
  */
-const getTotalPresentCount = async (
+const getTotalPresentCount = (
 	parent: CommitteeParentWithOptionalMembers,
 	{ observers = false } = {}
+) => countPresent(parent, observers ? ['DELEGATION', 'OBSERVER'] : ['DELEGATION']);
+
+/** Present seats of these types, from the loaded members or else in one query */
+const countPresent = async (
+	parent: CommitteeParentWithOptionalMembers,
+	types: RepresentationType[]
 ) => {
-	const types = observers ? ['DELEGATION', 'OBSERVER'] : ['DELEGATION'];
 	if (
 		typeof parent.members?.at(0)?.present === 'boolean' &&
 		parent.members?.at(0)?.representation.type
 	) {
 		return parent.members.filter((x) => x.present && types.includes(x.representation.type)).length;
 	}
-	return await countPresentVoters(parent.id, { observers });
+	return await countPresentSeats(parent.id, types);
 };
 
 /** The present voters of a procedural vote: observer states count only in the General Assembly. */
@@ -137,12 +143,7 @@ const ref = object({
 		// Present observer states, in any committee: the cards show them next to the delegations
 		observersPresent: t.field({
 			type: 'Int',
-			resolve: async (parent) => {
-				const p = parent as CommitteeParentWithOptionalMembers;
-				return (
-					(await getTotalPresentCount(p, { observers: true })) - (await getTotalPresentCount(p))
-				);
-			}
+			resolve: (parent) => countPresent(parent as CommitteeParentWithOptionalMembers, ['OBSERVER'])
 		}),
 		paperSupportThreshold: t.field({
 			type: 'Int',

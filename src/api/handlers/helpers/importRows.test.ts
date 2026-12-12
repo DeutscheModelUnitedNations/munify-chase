@@ -29,6 +29,19 @@ describe('importRows', () => {
 		expect(rows.representations[0].type).toBe('OBSERVER');
 	});
 
+	it('stores country codes lowercase, as the duplicate country checks compare them', () => {
+		const rows = importRows({
+			data: {
+				...base,
+				representations: [
+					{ id: 'r', representationType: 'OBSERVER' as const, alpha2Code: 'VA', alpha3Code: 'VAT' }
+				]
+			},
+			creatorEmail: 'a@x'
+		});
+		expect(rows.representations[0]).toMatchObject({ alpha2Code: 'va', alpha3Code: 'vat' });
+	});
+
 	it('anchors every row in the conference', () => {
 		const rows = importRows({ data: base, creatorEmail: 'a@x' });
 		expect(rows.conference).toMatchObject({ id: 'conf', title: 'Conf' });

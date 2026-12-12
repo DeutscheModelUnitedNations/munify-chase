@@ -29,7 +29,9 @@
 		author: {
 			id: true,
 			name: true,
-			userEmail: true,
+			// Only the team may read the email of others: for anybody else it resolves to null, which
+			// the non-null field turns into an error that takes the whole page down
+			...(isTeam(viewer) ? { userEmail: true } : {}),
 			conferenceUserType: true,
 			user: {
 				givenName: true,

@@ -1,20 +1,30 @@
 import { GraphQLError } from 'graphql';
 
-const DELEGATES_ONLY = 'This request type is only available to delegates.';
+/** Why a delegates-only request type is refused, in the words of whoever is refused */
+const DELEGATES_ONLY = {
+	NSA: 'Non-state actors cannot file this request type, it is only for delegations.',
+	OBSERVER:
+		'Observer states file this request type only in a committee where they vote on procedure.',
+	other: 'This request type is only available to delegates.'
+};
 
 /**
  * A delegates-only request type (the motions of §§ 14 and 15) is refused to a seat that may not
- * file them: NSAs, and observer states outside the General Assembly.
+ * file them: an NSA's conference seat, observer states outside the General Assembly, and anybody
+ * not seated as a delegate. `refused` names who asks, for the message.
  */
 export function assertRequestTypeFor({
 	requestType,
-	filesDelegateMotions
+	filesDelegateMotions,
+	refused
 }: {
 	requestType: { delegatesOnly: boolean };
 	filesDelegateMotions: boolean;
+	refused?: 'NSA' | 'OBSERVER' | string | null;
 }) {
 	if (requestType.delegatesOnly && !filesDelegateMotions) {
-		throw new GraphQLError(DELEGATES_ONLY);
+		const message = refused === 'NSA' || refused === 'OBSERVER' ? DELEGATES_ONLY[refused] : null;
+		throw new GraphQLError(message ?? DELEGATES_ONLY.other);
 	}
 }
 

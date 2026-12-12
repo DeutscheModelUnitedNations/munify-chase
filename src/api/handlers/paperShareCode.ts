@@ -122,13 +122,13 @@ schemaBuilder.mutationFields((t) => ({
 					with: { committeeMember: { with: { representation: true } } }
 				})
 				.then(assertFindFirstExists);
-			// Observer states may edit with a code, but never count as sponsors
+			// Observer states may edit with a code, but never count as sponsors. Without a committee
+			// seat a sponsor code changes nothing, as always.
+			const seat = conferenceUser.committeeMember;
 			const sponsors =
-				!!conferenceUser.committeeMember &&
-				seatRights({ representationType: conferenceUser.committeeMember.representation.type })
-					.sponsors;
-			if (shareCode.permission !== 'EDIT' && !sponsors) {
-				throw new GraphQLError('This seat cannot sponsor papers');
+				!!seat && seatRights({ representationType: seat.representation.type }).sponsors;
+			if (shareCode.permission !== 'EDIT' && seat && !sponsors) {
+				throw new GraphQLError('Observer states cannot sponsor papers');
 			}
 
 			await db.transaction(async (tx) => {

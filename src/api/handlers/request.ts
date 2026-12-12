@@ -139,14 +139,15 @@ async function assertManualSeat({
 				with: { representation: true }
 			})
 			.then(assertFindFirstExists);
-		// Observer states outside the General Assembly get the NSA types only
+		// Observer states outside the General Assembly get no delegates-only types
 		assertRequestTypeFor({
 			requestType: { delegatesOnly },
 			filesDelegateMotions: filesDelegateMotions({
 				conferenceUserType: 'DELEGATE',
 				representationType: member.representation.type,
 				observersVoteOnProcedure: committee.observersVoteOnProcedure
-			})
+			}),
+			refused: member.representation.type
 		});
 		return;
 	}
@@ -154,7 +155,11 @@ async function assertManualSeat({
 		.findFirst({ where: { id: seat.conferenceMemberId, conferenceId: committee.conferenceId } })
 		.then(assertFindFirstExists);
 	// Conference members are the NSAs, who never get delegates-only types
-	assertRequestTypeFor({ requestType: { delegatesOnly }, filesDelegateMotions: false });
+	assertRequestTypeFor({
+		requestType: { delegatesOnly },
+		filesDelegateMotions: false,
+		refused: 'NSA'
+	});
 }
 
 /** A pending request the caller may resolve (`update`) or withdraw (`delete`). */
@@ -228,7 +233,9 @@ schemaBuilder.mutationFields((t) => ({
 					conferenceUserType: self.conferenceUserType,
 					representationType: ownSeat?.representation.type,
 					observersVoteOnProcedure: committee.observersVoteOnProcedure
-				})
+				}),
+				refused:
+					self.conferenceUserType === 'NON_STATE_ACTOR' ? 'NSA' : ownSeat?.representation.type
 			});
 
 			// The chairs may already have queued this type for the delegate's seat

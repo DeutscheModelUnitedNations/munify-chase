@@ -169,16 +169,13 @@ test.describe('Mission Control', () => {
 		await expect(page.getByRole('row', { name: /PSE/ })).toContainText('Beobachterstaat');
 	});
 
-	test('a non-state actor can be turned into an observer state', async ({ page }) => {
+	test('offers no conversion of a non-state actor, the demo has no server for it', async ({
+		page
+	}) => {
 		await open(page, CONFIG);
 		await page.getByRole('tab', { name: 'Nichtstaatliche Akteure' }).click();
-		await page.getByRole('button', { name: 'In Beobachterstaat umwandeln' }).click();
-		const dialog = page.getByRole('dialog', { name: 'In Beobachterstaat umwandeln: ICRC' });
-		const convert = dialog.getByRole('button', { name: 'In Beobachterstaat umwandeln' });
-		// a state has to be chosen first
-		await expect(convert).toBeDisabled();
-		await dialog.getByRole('textbox').fill('PS');
-		await expect(convert).toBeEnabled();
+		await expect(page.getByRole('row', { name: /ICRC/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'In Beobachterstaat umwandeln' })).toHaveCount(0);
 	});
 });
 

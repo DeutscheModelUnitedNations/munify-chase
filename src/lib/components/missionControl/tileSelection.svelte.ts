@@ -2,8 +2,19 @@ import { browser } from '$app/env';
 import { m } from '#lib/paraglide/messages';
 import type { InsightTile } from './insights';
 import type { MissionControlChartKind } from './chartConfig';
+import {
+	DEFAULT_TILES,
+	chartTypesOf,
+	tilesOf,
+	type ChartTypes,
+	type TileKind,
+	type TileSelection
+} from './tileKinds';
 
-type TileKind = InsightTile['kind'];
+// every insight tile has an entry in TILE_KINDS, and nothing else does
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const tileKindsMatch: Same<TileKind, InsightTile['kind']> = true;
+void tileKindsMatch;
 
 /** Every insight tile, grouped as the settings dialog lists them */
 export const TILE_GROUPS: {
@@ -45,26 +56,6 @@ export const TILE_GROUPS: {
 	}
 ];
 
-/** A calm default for the wall display: what's happening now and today */
-const DEFAULT_TILES: readonly TileKind[] = [
-	'votingSessions',
-	'speakingPulse',
-	'attendance',
-	'heartbeat',
-	'adoptions',
-	'closestVote',
-	'longestSpeechToday'
-];
-
-/** Chart types that suit each chart tile's data, the first is the default */
-export const CHART_TYPE_OPTIONS: Partial<Record<TileKind, readonly MissionControlChartKind[]>> = {
-	resolutionFunnel: ['bar', 'doughnut', 'polarArea'],
-	speakingByRegion: ['doughnut', 'pie', 'polarArea', 'bar'],
-	speakingByRepresentationType: ['pie', 'doughnut', 'polarArea', 'bar'],
-	speakingByListType: ['doughnut', 'pie', 'bar'],
-	amendmentActivity: ['polarArea', 'bar', 'doughnut']
-};
-
 export const CHART_TYPE_LABELS: Record<MissionControlChartKind, () => string> = {
 	bar: m.missionControlChartBar,
 	doughnut: m.missionControlChartDoughnut,
@@ -72,38 +63,26 @@ export const CHART_TYPE_LABELS: Record<MissionControlChartKind, () => string> = 
 	polarArea: m.missionControlChartPolarArea
 };
 
-type ChartTypes = Partial<Record<TileKind, MissionControlChartKind>>;
-
 // ponytail: kept per browser (the room's projector), a per-conference setting if teams want to share it
 const STORAGE_KEY = 'chase:mission-control:tiles';
 const CHARTS_STORAGE_KEY = 'chase:mission-control:charts';
 
 /** The stored selection, or the default when there is none or it is unreadable */
 export function parseTileSelection(raw: string | null): readonly TileKind[] {
-	const known = TILE_GROUPS.flatMap((group) => group.tiles.map((tile) => tile.kind));
-	try {
-		const stored: unknown = JSON.parse(raw ?? 'null');
-		if (Array.isArray(stored)) return known.filter((kind) => stored.includes(kind));
-	} catch {
-		// unreadable, fall back to the default
-	}
-	return DEFAULT_TILES;
+	return tilesOf(parseStored(raw));
 }
 
 /** The stored chart types a tile offers, anything else is dropped */
 export function parseChartTypes(raw: string | null): ChartTypes {
-	let stored: Record<string, unknown> = {};
+	return chartTypesOf(parseStored(raw));
+}
+
+function parseStored(raw: string | null): unknown {
 	try {
-		stored = JSON.parse(raw ?? '{}') ?? {};
+		return JSON.parse(raw ?? 'null');
 	} catch {
-		// unreadable, every chart keeps its default
+		return null; // unreadable, fall back to the default
 	}
-	const chosen: ChartTypes = {};
-	for (const [kind, options] of Object.entries(CHART_TYPE_OPTIONS)) {
-		const type = options.find((option) => option === stored[kind]);
-		if (type) chosen[kind as TileKind] = type;
-	}
-	return chosen;
 }
 
 /** Storage can be missing or refuse access (private mode, full quota): read null then */
@@ -134,17 +113,14 @@ export function initTileSelection() {
 	chartTypes = parseChartTypes(readStored(CHARTS_STORAGE_KEY));
 }
 
-export const isTileShown = (kind: TileKind) => shown.includes(kind);
+/** This browser's choice, as the grid takes it */
+export const browserTileSelection = (): TileSelection => ({ tiles: shown, chartTypes });
 
-export function setTileShown(kind: TileKind, on: boolean) {
-	shown = on ? [...shown.filter((k) => k !== kind), kind] : shown.filter((k) => k !== kind);
-	if (browser) writeStored(STORAGE_KEY, shown);
-}
-
-export const chartTypeOf = (kind: TileKind): MissionControlChartKind =>
-	chartTypes[kind] ?? CHART_TYPE_OPTIONS[kind]?.[0] ?? 'doughnut';
-
-export function setChartType(kind: TileKind, type: MissionControlChartKind) {
-	chartTypes = { ...chartTypes, [kind]: type };
-	if (browser) writeStored(CHARTS_STORAGE_KEY, chartTypes);
+/** Takes a whole choice at once, as the tile chooser hands it over */
+export function setTileSelection(selection: TileSelection) {
+	shown = selection.tiles;
+	chartTypes = selection.chartTypes;
+	if (!browser) return;
+	writeStored(STORAGE_KEY, shown);
+	writeStored(CHARTS_STORAGE_KEY, chartTypes);
 }

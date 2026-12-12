@@ -1,4 +1,5 @@
 CREATE TYPE "display_device_locale" AS ENUM('en', 'de', 'pt');--> statement-breakpoint
+CREATE TYPE "display_device_view" AS ENUM('COMMITTEE_GRID', 'MISSION_CONTROL');--> statement-breakpoint
 CREATE TABLE "display_device" (
 	"id" text PRIMARY KEY,
 	"created_at" timestamp DEFAULT now() NOT NULL,
@@ -10,6 +11,8 @@ CREATE TABLE "display_device" (
 	"last_seen_at" timestamp,
 	"locale" "display_device_locale",
 	"timezone" text,
+	"view" "display_device_view" DEFAULT 'COMMITTEE_GRID'::"display_device_view" NOT NULL,
+	"mission_control_tiles" jsonb,
 	"provisioned_by_user_id" text
 );
 --> statement-breakpoint

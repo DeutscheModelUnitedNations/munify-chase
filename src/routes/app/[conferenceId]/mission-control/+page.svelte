@@ -1,9 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import MissionControlGrid, {
 		type MissionControlConference
 	} from '#lib/components/missionControl/MissionControlGrid.svelte';
-	import type { InsightPulse } from '#lib/components/missionControl/insights';
 	import CurrentTime from '#lib/components/CurrentTime.svelte';
 	import MissionControlTileSettings from '#lib/components/missionControl/MissionControlTileSettings.svelte';
 	import * as m from '#lib/paraglide/messages';
@@ -11,6 +9,12 @@
 	import { client } from '#lib/api/rumbleClient/client';
 	import { page } from '$app/state';
 	import AdoptionConfetti from '#lib/components/AdoptionConfetti.svelte';
+	import { adoptingCommitteeOf } from '#lib/components/missionControl/insights';
+	import {
+		browserTimezone,
+		livePulse,
+		missionControlConference
+	} from '#lib/components/missionControl/missionControlData.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 
@@ -43,178 +47,10 @@
 		);
 	}
 
-	const conference = await client.liveQuery.conference({
-		__args: { id: page.params.conferenceId! },
-		id: true,
-		title: true,
-		committees: {
-			id: true,
-			name: true,
-			abbreviation: true,
-			activeAgendaItem: {
-				id: true,
-				title: true,
-				speakersList: {
-					isClosed: true,
-					startTimestamp: true,
-					speakers: {
-						id: true,
-						position: true,
-						overwriteName: true,
-						committeeMember: {
-							id: true,
-							representation: {
-								name: true,
-								alpha2Code: true,
-								alpha3Code: true,
-								icon: true,
-								type: true
-							}
-						},
-						conferenceMember: {
-							id: true,
-							representation: {
-								name: true,
-								alpha2Code: true,
-								alpha3Code: true,
-								icon: true,
-								type: true
-							}
-						}
-					}
-				}
-			},
-			status: true,
-			statusHeadline: true,
-			statusUntil: true,
-			stateOfDebate: true,
-			lastResolutionAdoptionDate: true,
-			totalPresent: true,
-			members: { id: true, present: true, representation: { type: true } },
-			votingSessions: {
-				__args: { where: { completedAt: { isNull: true } } },
-				id: true,
-				mode: true,
-				voteName: true,
-				createdAt: true
-			}
-		}
-	});
+	const conference = await missionControlConference(page.params.conferenceId!);
 
-	// Aggregate conference-wide "pulse" stats — not a live-subscribed field,
-	// so we poll it every minute. A
-	// failure here (e.g. a stats materialized view migration not applied)
-	// must not leave `pulse` silently stuck at null forever with nothing in
-	// the UI to explain why most tiles are missing — log it so it's at least
-	// diagnosable, and keep the last successful value rather than clearing it.
-	let pulse = $state<InsightPulse | null>(null);
-	async function refreshPulse() {
-		try {
-			pulse = await fetchPulse();
-		} catch (error) {
-			console.error('Failed to refresh mission control pulse', error);
-		}
-	}
-	async function fetchPulse() {
-		return (await client.query.missionControlPulse({
-			__args: { conferenceId: page.params.conferenceId! },
-			heartbeat: {
-				speechesToday: true,
-				votesHeldToday: true,
-				resolutionsAdoptedToday: true,
-				debateSecondsToday: true
-			},
-			busiestCommittee: {
-				committeeAbbreviation: true,
-				committeeName: true,
-				interventionCount: true
-			},
-			closestVote: {
-				committeeAbbreviation: true,
-				committeeName: true,
-				voteName: true,
-				votesPro: true,
-				votesCon: true,
-				margin: true
-			},
-			recentAdoptions: {
-				committeeAbbreviation: true,
-				committeeName: true,
-				paperTitle: true,
-				documentNumber: true,
-				agendaItemTitle: true,
-				adoptedAt: true
-			},
-			committeeActivityLeaderboard: {
-				committeeAbbreviation: true,
-				committeeName: true,
-				totalSpeakingSeconds: true,
-				speechCount: true,
-				voteCount: true
-			},
-			speakingByRegion: {
-				group: true,
-				totalSeconds: true,
-				delegationCount: true,
-				speechCount: true
-			},
-			conferenceOverview: {
-				totalDelegates: true,
-				totalCommittees: true,
-				totalSpeechesAllTime: true,
-				totalResolutionsAdoptedAllTime: true
-			},
-			resolutionFunnel: {
-				status: true,
-				count: true
-			},
-			speakingByRepresentationType: {
-				representationType: true,
-				totalSeconds: true,
-				delegationCount: true
-			},
-			longestSpeechToday: {
-				committeeAbbreviation: true,
-				committeeName: true,
-				durationSeconds: true
-			},
-			amendmentActivity: {
-				status: true,
-				count: true
-			},
-			voteOutcomesToday: {
-				outcome: true,
-				count: true
-			},
-			papersAwaitingVote: true,
-			papersPerCommittee: {
-				committeeAbbreviation: true,
-				committeeName: true,
-				paperCount: true
-			},
-			speakingByListType: {
-				listType: true,
-				totalSeconds: true,
-				speechCount: true
-			}
-		})) as unknown as InsightPulse | null;
-	}
-	onMount(() => {
-		refreshPulse();
-		const id = setInterval(refreshPulse, 60_000);
-		return () => clearInterval(id);
-	});
-
-	const adoptingCommittee = $derived(
-		(conference?.committees ?? [])
-			.filter((c) => c.lastResolutionAdoptionDate != null)
-			.sort(
-				(a, b) =>
-					new Date(b.lastResolutionAdoptionDate!).getTime() -
-					new Date(a.lastResolutionAdoptionDate!).getTime()
-			)[0] ?? null
-	);
-	const mostRecentAdoption = $derived(adoptingCommittee?.lastResolutionAdoptionDate ?? null);
+	const pulse = livePulse(page.params.conferenceId!, browserTimezone());
+	const adoptingCommittee = $derived(adoptingCommitteeOf(conference?.committees ?? []));
 
 	const conferenceUsers = await client.liveQuery.conferenceUsers({
 		__args: {
@@ -251,7 +87,7 @@
 </ConferenceNavbar>
 
 <AdoptionConfetti
-	lastAdoptionDate={mostRecentAdoption}
+	lastAdoptionDate={adoptingCommittee?.lastResolutionAdoptionDate ?? null}
 	confettiDurationSec={45}
 	showBanner
 	committeeName={adoptingCommittee?.name ?? adoptingCommittee?.abbreviation ?? ''}
@@ -260,6 +96,9 @@
 
 <main id="main-content" tabindex="-1">
 	{#if conference}
-		<MissionControlGrid conference={conference as unknown as MissionControlConference} {pulse} />
+		<MissionControlGrid
+			conference={conference as unknown as MissionControlConference}
+			pulse={pulse.current}
+		/>
 	{/if}
 </main>

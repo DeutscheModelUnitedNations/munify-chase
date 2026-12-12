@@ -923,6 +923,7 @@ type Displaydevice {
   id: ID!
   lastSeenAt: DateTime
   locale: DisplaydevicelocaleEnum
+  missionControlTiles: JSON
   name: String
 
   """Get the users related to this displayDevice"""
@@ -931,6 +932,7 @@ type Displaydevice {
   revoked: Boolean!
   timezone: String
   updatedAt: DateTime
+  view: DisplaydeviceviewEnum!
 }
 
 input DisplaydeviceOrderInputArgument {
@@ -940,11 +942,13 @@ input DisplaydeviceOrderInputArgument {
   id: SortingParameter
   lastSeenAt: SortingParameter
   locale: SortingParameter
+  missionControlTiles: SortingParameter
   name: SortingParameter
   provisionedByUserId: SortingParameter
   revoked: SortingParameter
   timezone: SortingParameter
   updatedAt: SortingParameter
+  view: SortingParameter
 }
 
 input DisplaydeviceWhereInputArgument {
@@ -959,18 +963,25 @@ input DisplaydeviceWhereInputArgument {
   id: IDWhereInputArgument
   lastSeenAt: DateTimeWhereInputArgument
   locale: DisplaydevicelocaleEnum
+  missionControlTiles: JSONWhereInputArgument
   name: StringWhereInputArgument
   provisionedBy: UserWhereInputArgument
   provisionedByUserId: IDWhereInputArgument
   revoked: BooleanWhereInputArgument
   timezone: StringWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
+  view: DisplaydeviceviewEnum
 }
 
 enum DisplaydevicelocaleEnum {
   de
   en
   pt
+}
+
+enum DisplaydeviceviewEnum {
+  COMMITTEE_GRID
+  MISSION_CONTROL
 }
 
 """
@@ -1243,7 +1254,7 @@ type Mutation {
   addPaperEditor(conferenceUserId: ID!, id: ID, paperId: ID!): Papereditor!
   addPaperSponsor(committeeMemberId: ID, id: ID, paperId: ID!): Papersponsor!
   addSpeakerOnList(committeeMemberId: ID, conferenceMemberId: ID, id: ID, position: Int, speakersListId: ID!): Speakeronlist!
-  assignDisplayDevice(committeeId: ID, conferenceId: ID, id: ID!, locale: DisplaydevicelocaleEnum, name: String, timezone: String): Displaydevice!
+  assignDisplayDevice(committeeId: ID, conferenceId: ID, id: ID!, locale: DisplaydevicelocaleEnum, missionControlTiles: JSON, name: String, timezone: String, view: DisplaydeviceviewEnum): Displaydevice!
   castDeviceVote(committeeMemberId: ID, id: ID, sessionId: ID!, vote: VotechoiceEnum!): Votingvote!
   clearSpeakersList(id: ID!): Speakerslist!
   completeRollCallSession(id: ID!): Boolean!
@@ -1735,7 +1746,7 @@ type Query {
   instanceLinks(limit: Int, offset: Int, orderBy: InstancelinkOrderInputArgument, where: InstancelinkWhereInputArgument): [Instancelink!]!
   isDisplayKiosk: Boolean!
   isGlobalAdmin: Boolean!
-  missionControlPulse(conferenceId: ID!): MissionControlPulse
+  missionControlPulse(conferenceId: ID!, timezone: String): MissionControlPulse
   myStats(conferenceId: ID!): PersonalStats
 
   """Get a single operativeClauseVote by ID"""

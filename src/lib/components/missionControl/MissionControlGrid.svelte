@@ -20,7 +20,10 @@
 	import MissionControlListTile from './MissionControlListTile.svelte';
 	import MissionControlChartTile from './MissionControlChartTile.svelte';
 	import MissionControlStatTile from './MissionControlStatTile.svelte';
-	import { initTileSelection, isTileShown } from './tileSelection.svelte';
+	import { browserTileSelection, initTileSelection } from './tileSelection.svelte';
+	import { chartTypeIn, type TileSelection } from './tileKinds';
+	import { setFillLayout } from './fillLayout';
+	import { fillGridShape } from './fillGrid';
 	import { getCommitteeStatusIcon, getCommitteeStatusText } from '#lib/utils/committeeStatus';
 	import { getServerTime } from '#lib/state/serverTime.svelte';
 	import {
@@ -37,9 +40,18 @@
 	interface Props {
 		conference: MissionControlConference;
 		pulse: InsightPulse | null;
+		/** The tiles to show, this browser's own choice when left out */
+		selection?: TileSelection;
+		/**
+		 * Fits everything on the screen without scrolling, for the display kiosk nobody can scroll
+		 * or click: tiles share the height, committee cards are no links, nothing moves around.
+		 */
+		fill?: boolean;
 	}
 
-	let { conference, pulse }: Props = $props();
+	let { conference, pulse, selection, fill = false }: Props = $props();
+
+	setFillLayout(() => fill);
 
 	const running = $derived(committeesRunning(conference.committees));
 	const onBreak = $derived(committeesOnBreak(conference.committees));
@@ -63,9 +75,14 @@
 	// A tile exists only while it has data (see buildInsightTiles) and the room
 	// chose to show it. The order is fixed, so a glance from across the room
 	// finds each tile where it was last time.
-	onMount(initTileSelection);
+	onMount(() => {
+		if (!selection) initTileSelection();
+	});
+	const shown = $derived(selection ?? browserTileSelection());
 	const tiles = $derived(
-		buildInsightTiles(conference.committees, pulse).filter((tile) => isTileShown(tile.kind))
+		buildInsightTiles(conference.committees, pulse).filter((tile) =>
+			shown.tiles.includes(tile.kind)
+		)
 	);
 
 	// ─── Masonry entries ────────────────────────────────────────────────────
@@ -94,6 +111,8 @@
 		})),
 		...tiles.map((tile): MasonryEntry => ({ id: `tile-${tile.key}`, kind: 'tile', tile }))
 	]);
+
+	const fillShape = $derived(fillGridShape(masonryEntries.length));
 </script>
 
 <!--
@@ -104,81 +123,111 @@
 	the navigation-critical info); stats follow.
 -->
 {#snippet committeeCard(committee: InsightCommittee, dueSoon: boolean)}
-	<!-- A primary border and an explicit Open button mark the card as the way into the
-	     committee, the hover lift alone was too subtle -->
-	<a
-		class="card bg-base-100 border-primary/40 hover:border-primary group relative flex w-full cursor-pointer flex-col border-2 shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg {dueSoon
-			? 'mission-control-due-soon'
-			: ''}"
-		href={getHref(committee.id)}
-	>
-		<span
-			class="btn btn-primary btn-sm pointer-events-none absolute top-4 right-4 gap-2 transition-transform group-hover:scale-105"
-			aria-hidden="true"
+	{#if fill}
+		<!-- On the kiosk nobody clicks, so the card is no link and keeps still -->
+		<div
+			class="card bg-base-100 border-primary/40 flex h-full min-h-0 w-full flex-col border-2 shadow-sm {dueSoon
+				? 'mission-control-due-soon'
+				: ''}"
 		>
-			{m.open()}
-			<i aria-hidden="true" class="ph-fill ph-sign-in"></i>
-		</span>
-		<div class="card-body flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-5">
-			<div class="mb-1 flex w-full min-w-0 shrink-0 flex-col gap-1 pr-24">
-				<h2
-					class="card-title text-5xl"
-					style="view-transition-name: committee-abbr-{committee.id};"
-				>
-					{committee.abbreviation}
-				</h2>
-				<div class="text-base-content/60 truncate text-xl">
-					{committee.name}
-				</div>
-			</div>
-			<div class="flex min-h-0 flex-1 flex-col justify-end gap-3">
-				<IconInfoBox
-					text={committee.activeAgendaItem?.title ?? '—'}
-					icon="lectern"
-					textClass="text-2xl"
-				/>
-				<IconInfoBox text={committee.stateOfDebate || '—'} icon="steps" textClass="text-2xl" />
-				<!-- Same text as the presentation view: the chairs' own headline when set -->
-				<IconInfoBox
-					text={committee.statusHeadline || getCommitteeStatusText(committee.status)}
-					icon={getCommitteeStatusIcon(committee.status)}
-					committeeStatus={committee.status}
-					until={new Date(committee.statusUntil)}
-					textClass="text-2xl"
-					subTextClass="text-base"
-				/>
+			{@render committeeBody(committee, false)}
+		</div>
+	{:else}
+		<!-- A primary border and an explicit Open button mark the card as the way into the
+		     committee, the hover lift alone was too subtle -->
+		<a
+			class="card bg-base-100 border-primary/40 hover:border-primary group relative flex w-full cursor-pointer flex-col border-2 shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-1 hover:shadow-lg {dueSoon
+				? 'mission-control-due-soon'
+				: ''}"
+			href={getHref(committee.id)}
+		>
+			<span
+				class="btn btn-primary btn-sm pointer-events-none absolute top-4 right-4 gap-2 transition-transform group-hover:scale-105"
+				aria-hidden="true"
+			>
+				{m.open()}
+				<i aria-hidden="true" class="ph-fill ph-sign-in"></i>
+			</span>
+			{@render committeeBody(committee, true)}
+		</a>
+	{/if}
+{/snippet}
+
+{#snippet committeeBody(committee: InsightCommittee, roomForButton: boolean)}
+	<div class="card-body flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-5">
+		<div class="mb-1 flex w-full min-w-0 shrink-0 flex-col gap-1 {roomForButton ? 'pr-24' : ''}">
+			<h2 class="card-title text-5xl" style="view-transition-name: committee-abbr-{committee.id};">
+				{committee.abbreviation}
+			</h2>
+			<div class="text-base-content/60 truncate text-xl">
+				{committee.name}
 			</div>
 		</div>
-	</a>
+		<div class="flex min-h-0 flex-1 flex-col justify-end gap-3">
+			<IconInfoBox
+				text={committee.activeAgendaItem?.title ?? '—'}
+				icon="lectern"
+				textClass="text-2xl"
+			/>
+			<IconInfoBox text={committee.stateOfDebate || '—'} icon="steps" textClass="text-2xl" />
+			<!-- Same text as the presentation view: the chairs' own headline when set -->
+			<IconInfoBox
+				text={committee.statusHeadline || getCommitteeStatusText(committee.status)}
+				icon={getCommitteeStatusIcon(committee.status)}
+				committeeStatus={committee.status}
+				until={new Date(committee.statusUntil)}
+				textClass="text-2xl"
+				subTextClass="text-base"
+			/>
+		</div>
+	</div>
 {/snippet}
 
 {#snippet tileCard(tile: InsightTile)}
 	{#if isListTile(tile)}
 		<MissionControlListTile {tile} />
 	{:else if isChartTile(tile)}
-		<MissionControlChartTile {tile} />
+		<MissionControlChartTile {tile} kind={chartTypeIn(shown.chartTypes, tile.kind)} />
 	{:else if isStatTile(tile)}
 		<MissionControlStatTile {tile} />
 	{/if}
 {/snippet}
 
-<Masonry
-	items={masonryEntries}
-	gap={16}
-	min_col_width={320}
-	max_col_width={420}
-	order="balanced"
-	class="p-4"
-	column_props={{ style: 'grid-template-columns: minmax(0, 1fr);' }}
->
-	{#snippet children({ item })}
-		{#if item.kind === 'committee'}
-			{@render committeeCard(item.committee, item.dueSoon)}
-		{:else}
-			{@render tileCard(item.tile)}
-		{/if}
-	{/snippet}
-</Masonry>
+{#snippet entry(item: MasonryEntry)}
+	{#if item.kind === 'committee'}
+		{@render committeeCard(item.committee, item.dueSoon)}
+	{:else}
+		{@render tileCard(item.tile)}
+	{/if}
+{/snippet}
+
+{#if fill}
+	<!-- Every entry gets an equal cell, so the whole set always fits the screen -->
+	<div
+		class="grid h-full min-h-0 gap-3 p-3"
+		style="grid-template-columns: repeat({fillShape.columns}, minmax(0, 1fr)); grid-template-rows: repeat({fillShape.rows}, minmax(0, 1fr));"
+	>
+		{#each masonryEntries as item (item.id)}
+			<div class="min-h-0 min-w-0 overflow-hidden">
+				{@render entry(item)}
+			</div>
+		{/each}
+	</div>
+{:else}
+	<Masonry
+		items={masonryEntries}
+		gap={16}
+		min_col_width={320}
+		max_col_width={420}
+		order="balanced"
+		class="p-4"
+		column_props={{ style: 'grid-template-columns: minmax(0, 1fr);' }}
+	>
+		{#snippet children({ item })}
+			{@render entry(item)}
+		{/snippet}
+	</Masonry>
+{/if}
 
 <style>
 	@keyframes mission-control-blink {

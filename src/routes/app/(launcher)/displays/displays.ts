@@ -1,3 +1,5 @@
+import type { TileSelection } from '#lib/components/missionControl/tileKinds';
+
 /** Who is looking at /app/displays, as far as assigning displays goes. */
 export type Viewer = {
 	isGlobalAdmin: boolean;
@@ -15,7 +17,35 @@ export type Draft<L extends string = string> = {
 	committeeId: string;
 	locale: L | '';
 	timezone: string;
+	/** What it shows while no committee is assigned */
+	view: DisplayView;
+	/** Its mission control tiles, null for the defaults */
+	missionControlTiles: TileSelection | null;
 };
+
+export type DisplayView = 'COMMITTEE_GRID' | 'MISSION_CONTROL';
+
+/** The value of the "shows" select standing for mission control, no committee id looks like it */
+export const MISSION_CONTROL = 'mission-control';
+
+/**
+ * What the display shows, as one select offers it: a committee, mission control, or (empty) the
+ * committee overview. An assigned committee wins over the view, as on the kiosk.
+ */
+export function showsOf(draft: Pick<Draft, 'committeeId' | 'view'>): string {
+	if (draft.committeeId) return draft.committeeId;
+	return draft.view === 'MISSION_CONTROL' ? MISSION_CONTROL : '';
+}
+
+/** Sets the draft to show `shows` (see `showsOf`); picking a committee leaves the view as it is */
+export function setShows(draft: Pick<Draft, 'committeeId' | 'view'>, shows: string) {
+	if (shows === MISSION_CONTROL || shows === '') {
+		draft.committeeId = '';
+		draft.view = shows === MISSION_CONTROL ? 'MISSION_CONTROL' : 'COMMITTEE_GRID';
+	} else {
+		draft.committeeId = shows;
+	}
+}
 
 /**
  * Whoever provisioned a still-unassigned display may claim it. Mirrors `assertMayClaim` on the
@@ -59,7 +89,8 @@ export function assignArgs<L extends string>(
 	seeded: Draft<L>
 ) {
 	const orNull = <T extends string>(value: T | '') => (value === '' ? null : value);
-	const edited = (key: keyof Draft<L>) => draft[key] !== seeded[key];
+	const edited = (key: keyof Draft<L>) =>
+		JSON.stringify(draft[key]) !== JSON.stringify(seeded[key]);
 	const mayMove = viewer.isGlobalAdmin || canClaim(viewer, device);
 	return {
 		id,
@@ -67,6 +98,8 @@ export function assignArgs<L extends string>(
 		...(mayMove && edited('conferenceId') ? { conferenceId: orNull(draft.conferenceId) } : {}),
 		...(edited('committeeId') ? { committeeId: orNull(draft.committeeId) } : {}),
 		...(edited('locale') ? { locale: orNull(draft.locale) } : {}),
-		...(edited('timezone') ? { timezone: orNull(draft.timezone) } : {})
+		...(edited('timezone') ? { timezone: orNull(draft.timezone) } : {}),
+		...(edited('view') ? { view: draft.view } : {}),
+		...(edited('missionControlTiles') ? { missionControlTiles: draft.missionControlTiles } : {})
 	};
 }

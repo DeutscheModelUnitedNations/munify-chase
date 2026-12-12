@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql';
 import { givenFields } from './givenFields';
+import { storedTileSelection } from '#lib/components/missionControl/tileKinds';
 
 /**
  * Throws unless a non-admin may make this conference change: the initial claim of a still
@@ -32,7 +33,8 @@ export function assertMayClaim({
 /**
  * The columns an assignment writes: the fields given (`null` clears one). A committee always
  * belongs to a conference, so moving the device to another conference (or none) clears the
- * committee unless a new one comes with it; the caller checks that one belongs.
+ * committee unless a new one comes with it; the caller checks that one belongs. A mission control
+ * tile choice is stored cleaned up, unknown tiles and chart types left out.
  */
 export function assignmentChanges<
 	A extends {
@@ -41,13 +43,22 @@ export function assignmentChanges<
 		name?: string | null;
 		locale?: string | null;
 		timezone?: string | null;
+		view?: string | null;
+		missionControlTiles?: unknown;
 	}
 >(args: A, currentConferenceId: string | null) {
-	const fields = givenFields({
+	const given = givenFields({
 		args,
-		keys: [],
-		clearable: ['conferenceId', 'committeeId', 'name', 'locale', 'timezone']
+		keys: ['view'],
+		clearable: ['conferenceId', 'committeeId', 'name', 'locale', 'timezone', 'missionControlTiles']
 	});
+	const { missionControlTiles, ...rest } = given;
+	const fields = {
+		...rest,
+		...(missionControlTiles !== undefined && {
+			missionControlTiles: storedTileSelection(missionControlTiles)
+		})
+	};
 	const moved = args.conferenceId !== undefined && args.conferenceId !== currentConferenceId;
 	return args.conferenceId === null || (moved && args.committeeId === undefined)
 		? { ...fields, committeeId: null }

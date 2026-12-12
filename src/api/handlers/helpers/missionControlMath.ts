@@ -73,3 +73,57 @@ export function longestSpeechOf(
 export function voteOutcomes(rows: { outcome: string | null; cnt: number }[]) {
 	return rows.flatMap((r) => (r.outcome == null ? [] : [{ outcome: r.outcome, count: r.cnt }]));
 }
+
+/** Whether `timezone` is an IANA name this runtime knows */
+export function isKnownTimezone(timezone: string): boolean {
+	try {
+		new Intl.DateTimeFormat('en', { timeZone: timezone });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** How far `timezone`'s wall clock is ahead of UTC at `at`, in milliseconds */
+function offsetAt(timezone: string, at: Date): number {
+	const parts = Object.fromEntries(
+		new Intl.DateTimeFormat('en-US', {
+			timeZone: timezone,
+			hourCycle: 'h23',
+			year: 'numeric',
+			month: 'numeric',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: 'numeric',
+			second: 'numeric'
+		})
+			.formatToParts(at)
+			.map((part) => [part.type, Number(part.value)])
+	);
+	const wall = Date.UTC(
+		parts.year,
+		parts.month - 1,
+		parts.day,
+		parts.hour,
+		parts.minute,
+		parts.second
+	);
+	return wall - Math.floor(at.getTime() / 1000) * 1000;
+}
+
+/**
+ * The moment today began in `timezone`, which is where the "today" figures start counting. An
+ * unknown or missing timezone falls back to the server's own midnight.
+ */
+export function startOfDayIn(timezone: string | null | undefined, now = new Date()): Date {
+	if (!timezone || !isKnownTimezone(timezone)) {
+		const start = new Date(now);
+		start.setHours(0, 0, 0, 0);
+		return start;
+	}
+	const local = new Date(now.getTime() + offsetAt(timezone, now));
+	const midnightWall = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+	// the offset at midnight itself, which differs from now's on a day the clocks change
+	const guess = midnightWall - offsetAt(timezone, new Date(midnightWall));
+	return new Date(midnightWall - offsetAt(timezone, new Date(guess)));
+}

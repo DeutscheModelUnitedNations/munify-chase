@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { chartConfig, type MissionControlChartKind } from './chartConfig';
+	import { fillsCell } from './fillLayout';
 
 	export interface ChartSlice {
 		key: string;
@@ -26,6 +27,7 @@
 	let { slices, kind = 'doughnut', formatValue }: Props = $props();
 
 	let canvas = $state<HTMLCanvasElement>();
+	const fill = fillsCell();
 
 	const PALETTE = [
 		'#6366f1',
@@ -135,8 +137,9 @@
 	Chart.js's responsive canvas needs a parent with an actual (non-auto) height
 	to size against — the masonry grid this tile sits in sizes columns to their
 	content, so nothing above this div provides one. A fixed height here is the
-	simplest bounded box that still leaves room for a bottom legend.
+	simplest bounded box that still leaves room for a bottom legend. A grid that fits the
+	screen gives the tile a height, so there the chart takes what is left of it.
 -->
-<div class="h-72 w-full overflow-hidden" style="position: relative">
+<div class="w-full overflow-hidden {fill ? 'min-h-0 flex-1' : 'h-72'}" style="position: relative">
 	<canvas bind:this={canvas}></canvas>
 </div>

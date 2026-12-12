@@ -1,4 +1,5 @@
 import { nanoid } from '../../lib/helpers/nanoid';
+import type { TileSelection } from '../../lib/components/missionControl/tileKinds';
 import { sql } from 'drizzle-orm';
 import {
 	snakeCase,
@@ -121,6 +122,11 @@ export const committee = snakeCase.table(
 
 // Matches src/lib/paraglide/runtime.js's locales list.
 export const displayDeviceLocale = pgEnum('display_device_locale', ['en', 'de', 'pt']);
+// What a display shows while no single committee is assigned to it
+export const displayDeviceView = pgEnum('display_device_view', [
+	'COMMITTEE_GRID',
+	'MISSION_CONTROL'
+]);
 
 export const displayDevice = snakeCase.table('display_device', {
 	// Pi-generated nanoid (the device owns its id); not server-defaulted.
@@ -135,6 +141,10 @@ export const displayDevice = snakeCase.table('display_device', {
 	locale: displayDeviceLocale(),
 	// IANA timezone name (e.g. "Europe/Berlin"); null means browser/OS default.
 	timezone: text(),
+	// An assigned committee wins over this, its presentation is shown then.
+	view: displayDeviceView().notNull().default('COMMITTEE_GRID'),
+	// The mission control tiles this display shows; null means the mission control defaults.
+	missionControlTiles: jsonb().$type<TileSelection>(),
 	// Whoever most recently completed the device flow for this device (see
 	// registerDisplayDevice) — lets that person, not just global admins,
 	// claim it for one of their own ADMIN/TEAM conferences while it's still

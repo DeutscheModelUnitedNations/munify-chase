@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'vitest';
-import { assignArgs, canClaim, conferenceOptionsFor, type Draft, type Viewer } from './displays';
+import {
+	MISSION_CONTROL,
+	assignArgs,
+	canClaim,
+	conferenceOptionsFor,
+	setShows,
+	showsOf,
+	type Draft,
+	type Viewer
+} from './displays';
 
 const admin: Viewer = { isGlobalAdmin: true, userId: 'admin', adminOrTeamConferenceIds: new Set() };
 const team: Viewer = {
@@ -25,7 +34,9 @@ const draft: Draft = {
 	conferenceId: 'a',
 	committeeId: '',
 	locale: 'de',
-	timezone: ''
+	timezone: '',
+	view: 'COMMITTEE_GRID',
+	missionControlTiles: null
 };
 
 describe('canClaim', () => {
@@ -57,7 +68,15 @@ describe('conferenceOptionsFor', () => {
 });
 
 describe('assignArgs', () => {
-	const empty: Draft = { name: '', conferenceId: '', committeeId: '', locale: '', timezone: '' };
+	const empty: Draft = {
+		name: '',
+		conferenceId: '',
+		committeeId: '',
+		locale: '',
+		timezone: '',
+		view: 'COMMITTEE_GRID',
+		missionControlTiles: null
+	};
 
 	test('sends the edited fields, trimmed, an emptied one as null', () => {
 		expect(
@@ -102,5 +121,42 @@ describe('assignArgs', () => {
 		expect(
 			assignArgs(admin, assigned, 'd1', { ...draft, conferenceId: '' }, draft).conferenceId
 		).toBe(null);
+	});
+
+	test('sends the view and a changed tile choice, comparing the tiles by content', () => {
+		const tiles = { tiles: ['heartbeat'] as const, chartTypes: {} };
+		const seeded = { ...draft, missionControlTiles: { ...tiles, tiles: [...tiles.tiles] } };
+		expect(assignArgs(admin, assigned, 'd1', { ...seeded }, seeded)).toEqual({ id: 'd1' });
+		expect(
+			assignArgs(
+				admin,
+				assigned,
+				'd1',
+				{ ...draft, view: 'MISSION_CONTROL', missionControlTiles: tiles },
+				draft
+			)
+		).toEqual({ id: 'd1', view: 'MISSION_CONTROL', missionControlTiles: tiles });
+		expect(assignArgs(admin, assigned, 'd1', draft, seeded)).toEqual({
+			id: 'd1',
+			missionControlTiles: null
+		});
+	});
+});
+
+describe('showsOf and setShows', () => {
+	test('one select covers a committee, mission control and the overview', () => {
+		const shows = { committeeId: '', view: 'COMMITTEE_GRID' as Draft['view'] };
+		expect(showsOf(shows)).toBe('');
+
+		setShows(shows, MISSION_CONTROL);
+		expect(shows).toEqual({ committeeId: '', view: 'MISSION_CONTROL' });
+		expect(showsOf(shows)).toBe(MISSION_CONTROL);
+
+		setShows(shows, 'c1');
+		expect(shows).toEqual({ committeeId: 'c1', view: 'MISSION_CONTROL' });
+		expect(showsOf(shows)).toBe('c1');
+
+		setShows(shows, '');
+		expect(shows).toEqual({ committeeId: '', view: 'COMMITTEE_GRID' });
 	});
 });

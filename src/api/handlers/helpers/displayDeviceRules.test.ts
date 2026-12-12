@@ -38,6 +38,35 @@ describe('assertMayClaim', () => {
 });
 
 describe('assignmentChanges', () => {
+	test('sets the view, which a null leaves as it is', () => {
+		expect(assignmentChanges({ view: 'MISSION_CONTROL' }, 'conf')).toEqual({
+			view: 'MISSION_CONTROL'
+		});
+		expect(assignmentChanges({ view: null }, 'conf')).toEqual({});
+	});
+
+	test('stores a mission control tile choice cleaned up, null for the defaults', () => {
+		expect(
+			assignmentChanges(
+				{
+					missionControlTiles: {
+						tiles: ['heartbeat', 'nope', 'attendance'],
+						chartTypes: { speakingByRegion: 'bar', resolutionFunnel: 'pie', nope: 'bar' }
+					}
+				},
+				'conf'
+			)
+		).toEqual({
+			missionControlTiles: {
+				tiles: ['attendance', 'heartbeat'],
+				chartTypes: { speakingByRegion: 'bar' }
+			}
+		});
+		expect(assignmentChanges({ missionControlTiles: null }, 'conf')).toEqual({
+			missionControlTiles: null
+		});
+	});
+
 	test('writes only the fields given, null clears one', () => {
 		expect(assignmentChanges({ name: 'Room 1', timezone: null }, 'conf')).toEqual({
 			name: 'Room 1',

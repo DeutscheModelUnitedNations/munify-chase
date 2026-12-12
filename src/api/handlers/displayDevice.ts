@@ -21,6 +21,9 @@ import { assertMayClaim, assignmentChanges } from './helpers/displayDeviceRules'
 const displayDeviceLocaleEnum = enum_({
 	tsName: 'displayDeviceLocale'
 });
+const displayDeviceViewEnum = enum_({
+	tsName: 'displayDeviceView'
+});
 
 abilityBuilder.displayDevice.allow('read').when((ctx) => {
 	if (isGlobalAdmin(ctx)) {
@@ -158,7 +161,8 @@ schemaBuilder.mutationFields((t) => ({
 	}),
 	/**
 	 * Organizer assigns (or re-assigns / unassigns) a device. Passing an
-	 * explicit `null` clears the field; omitting it leaves it unchanged.
+	 * explicit `null` clears the field; omitting it leaves it unchanged
+	 * (`view` can't be cleared, it always has a value).
 	 */
 	assignDisplayDevice: t.drizzleField({
 		type: DisplayDeviceRef,
@@ -168,7 +172,11 @@ schemaBuilder.mutationFields((t) => ({
 			committeeId: t.arg.id(),
 			name: t.arg.string(),
 			locale: t.arg({ type: displayDeviceLocaleEnum }),
-			timezone: t.arg.string()
+			timezone: t.arg.string(),
+			/** What the display shows while no committee is assigned */
+			view: t.arg({ type: displayDeviceViewEnum }),
+			/** `{ tiles, chartTypes }` for the mission control view, `null` for the defaults */
+			missionControlTiles: t.arg({ type: 'JSON' })
 		},
 		resolve: async (query, root, args, ctx) => {
 			// Re-assigning or unassigning an *already-claimed* device stays a

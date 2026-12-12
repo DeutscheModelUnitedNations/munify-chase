@@ -1006,6 +1006,7 @@ export type Displaydevice = {
   id: ID,
   lastSeenAt: DateTime | null,
   locale: DisplaydevicelocaleEnum | null,
+  missionControlTiles: JSON | null,
   name: String | null,
   provisionedBy: (p?: {
     orderBy?: UserOrderInputArgument | null | undefined,
@@ -1014,7 +1015,8 @@ export type Displaydevice = {
   provisionedByUserId: ID | null,
   revoked: Boolean,
   timezone: String | null,
-  updatedAt: DateTime | null    
+  updatedAt: DateTime | null,
+  view: DisplaydeviceviewEnum    
 };
 		
 export type DisplaydeviceOrderInputArgument = {
@@ -1024,11 +1026,13 @@ export type DisplaydeviceOrderInputArgument = {
   id?: SortingParameter | null | undefined,
   lastSeenAt?: SortingParameter | null | undefined,
   locale?: SortingParameter | null | undefined,
+  missionControlTiles?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
   provisionedByUserId?: SortingParameter | null | undefined,
   revoked?: SortingParameter | null | undefined,
   timezone?: SortingParameter | null | undefined,
-  updatedAt?: SortingParameter | null | undefined    
+  updatedAt?: SortingParameter | null | undefined,
+  view?: SortingParameter | null | undefined    
 };
 		
 export type DisplaydeviceWhereInputArgument = {
@@ -1043,15 +1047,19 @@ export type DisplaydeviceWhereInputArgument = {
   id?: IDWhereInputArgument | null | undefined,
   lastSeenAt?: DateTimeWhereInputArgument | null | undefined,
   locale?: DisplaydevicelocaleEnum | null | undefined,
+  missionControlTiles?: JSONWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
   provisionedBy?: UserWhereInputArgument | null | undefined,
   provisionedByUserId?: IDWhereInputArgument | null | undefined,
   revoked?: BooleanWhereInputArgument | null | undefined,
   timezone?: StringWhereInputArgument | null | undefined,
-  updatedAt?: DateTimeWhereInputArgument | null | undefined    
+  updatedAt?: DateTimeWhereInputArgument | null | undefined,
+  view?: DisplaydeviceviewEnum | null | undefined    
 };
 		
 export type DisplaydevicelocaleEnum = "de" | "en" | "pt";
+		
+export type DisplaydeviceviewEnum = "COMMITTEE_GRID" | "MISSION_CONTROL";
 		
 export type EmailAddress = string;
 		
@@ -1341,8 +1349,10 @@ export type Mutation = {
     conferenceId?: ID | null | undefined,
     id: ID,
     locale?: DisplaydevicelocaleEnum | null | undefined,
+    missionControlTiles?: JSON | null | undefined,
     name?: String | null | undefined,
-    timezone?: String | null | undefined
+    timezone?: String | null | undefined,
+    view?: DisplaydeviceviewEnum | null | undefined
   }) => Displaydevice,
   castDeviceVote: (p: {
     committeeMemberId?: ID | null | undefined,
@@ -2150,7 +2160,8 @@ export type Query = {
   isDisplayKiosk: Boolean,
   isGlobalAdmin: Boolean,
   missionControlPulse: (p: {
-    conferenceId: ID
+    conferenceId: ID,
+    timezone?: String | null | undefined
   }) => MissionControlPulse | null,
   myStats: (p: {
     conferenceId: ID

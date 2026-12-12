@@ -377,3 +377,15 @@ export type ChartTile = TileOf<(typeof CHART_KINDS)[number]>;
 /** Tiles showing one or a few big numbers */
 export const isStatTile = tileGroup(STAT_KINDS);
 export type StatTile = TileOf<(typeof STAT_KINDS)[number]>;
+
+/** The committee that adopted a resolution last, whose adoption the confetti celebrates */
+export function adoptingCommitteeOf<
+	C extends { lastResolutionAdoptionDate?: Date | string | null }
+>(committees: readonly C[]): C | null {
+	const adoptedAt = (c: C) => new Date(c.lastResolutionAdoptionDate!).getTime();
+	return (
+		committees
+			.filter((c) => c.lastResolutionAdoptionDate != null)
+			.sort((a, b) => adoptedAt(b) - adoptedAt(a))[0] ?? null
+	);
+}

@@ -2,8 +2,9 @@
 	import QRCode from 'qrcode';
 	import CommitteeGrid, { type ConferenceData } from '#lib/components/CommitteeGrid.svelte';
 	import CommitteePresentation from '../app/[conferenceId]/[committeeId]/(presentation)/CommitteePresentation.svelte';
-	import AdoptionConfetti from '#lib/components/AdoptionConfetti.svelte';
-	import CurrentTime from '#lib/components/CurrentTime.svelte';
+	import KioskMissionControl from './KioskMissionControl.svelte';
+	import KioskFrame from './KioskFrame.svelte';
+	import { tileSelectionOf } from '#lib/components/missionControl/tileKinds';
 	import { m } from '#lib/paraglide/messages';
 	import { client } from '#lib/api/rumbleClient/client';
 	import { page } from '$app/state';
@@ -60,6 +61,8 @@
 				committeeId: true,
 				locale: true,
 				timezone: true,
+				view: true,
+				missionControlTiles: true,
 				conference: {
 					id: true,
 					title: true,
@@ -124,30 +127,13 @@
 		assignedConference && device?.committeeId ? device.committeeId : null
 	);
 
-	let gridConference = $derived.by<ConferenceData | null>(() => {
-		if (!assignedConference || presentationCommitteeId) return null;
-		return {
-			id: assignedConference.id,
-			committees: assignedConference.committees ?? []
-		} as unknown as ConferenceData;
-	});
-
-	// Same "most recently adopted, across every committee" pick as
-	// mission-control's AdoptionConfetti — the multi-committee grid has no
-	// single committee's own presentation to attach it to.
-	let adoptingCommittee = $derived.by(() => {
-		const committees = assignedConference?.committees ?? [];
-		return (
-			committees
-				.filter((c) => c.lastResolutionAdoptionDate != null)
-				.sort(
-					(a, b) =>
-						new Date(b.lastResolutionAdoptionDate!).getTime() -
-						new Date(a.lastResolutionAdoptionDate!).getTime()
-				)[0] ?? null
-		);
-	});
-	let mostRecentAdoption = $derived(adoptingCommittee?.lastResolutionAdoptionDate ?? null);
+	// Without a committee the organizer picks between the committee overview and mission control
+	let missionControlConferenceId = $derived(
+		assignedConference && !presentationCommitteeId && device?.view === 'MISSION_CONTROL'
+			? assignedConference.id
+			: null
+	);
+	let missionControlSelection = $derived(tileSelectionOf(device?.missionControlTiles));
 </script>
 
 <svelte:head>
@@ -168,26 +154,27 @@
 	{#key presentationCommitteeId}
 		<CommitteePresentation committeeId={presentationCommitteeId} playAdoptionSound />
 	{/key}
-{:else if gridConference}
-	<div class="bg-base-200 flex min-h-screen flex-col">
-		<div class="navbar bg-base-100 shadow-sm">
-			<h1 class="ml-4 flex-1 truncate text-3xl font-bold">
-				{assignedConference?.title}
-			</h1>
-			<div class="flex-none pr-4">
-				<CurrentTime timezone={device?.timezone} />
-			</div>
-		</div>
-		<AdoptionConfetti
-			lastAdoptionDate={mostRecentAdoption}
-			confettiDurationSec={45}
-			showBanner
-			committeeName={adoptingCommittee?.name ?? adoptingCommittee?.abbreviation ?? ''}
-			agendaItem={adoptingCommittee?.activeAgendaItem?.title ?? ''}
-			playSound
+{:else if missionControlConferenceId}
+	<!-- Remount for another conference or timezone: the live query and the "today" of the
+	     figures bind to them once, as with CommitteePresentation above -->
+	{#key `${missionControlConferenceId}:${device?.timezone ?? ''}`}
+		<KioskMissionControl
+			conferenceId={missionControlConferenceId}
+			selection={missionControlSelection}
+			timezone={device?.timezone}
 		/>
-		<CommitteeGrid conference={gridConference} environment="SPECTATOR" />
-	</div>
+	{/key}
+{:else if assignedConference}
+	<KioskFrame
+		title={assignedConference.title}
+		timezone={device?.timezone}
+		committees={assignedConference.committees ?? []}
+	>
+		<CommitteeGrid
+			conference={assignedConference as unknown as ConferenceData}
+			environment="SPECTATOR"
+		/>
+	</KioskFrame>
 {:else}
 	<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-6 p-8">
 		{#if device?.revoked}

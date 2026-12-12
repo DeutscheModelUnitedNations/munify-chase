@@ -13,6 +13,8 @@
 		type Draft,
 		type Viewer
 	} from './displays';
+	import DisplayShows from './DisplayShows.svelte';
+	import { storedTileSelection } from '#lib/components/missionControl/tileKinds';
 
 	const user = await getCurrentUser();
 	// Any staff member — including a global/conference admin — can end up
@@ -122,6 +124,8 @@
 				lastSeenAt: true,
 				locale: true,
 				timezone: true,
+				view: true,
+				missionControlTiles: true,
 				provisionedByUserId: true,
 				provisionedBy: { id: true, givenName: true, familyName: true, preferredUsername: true },
 				conference: { id: true, title: true },
@@ -151,7 +155,9 @@
 					conferenceId: d.conferenceId ?? '',
 					committeeId: d.committeeId ?? '',
 					locale: d.locale ?? '',
-					timezone: d.timezone ?? ''
+					timezone: d.timezone ?? '',
+					view: d.view,
+					missionControlTiles: storedTileSelection(d.missionControlTiles)
 				};
 				drafts[d.id] = { ...seeded[d.id] };
 			}
@@ -329,16 +335,10 @@
 														<option value={c.id}>{c.title}</option>
 													{/each}
 												</select>
-												<select
-													class="select select-sm select-bordered w-56"
-													bind:value={draft.committeeId}
-													disabled={draft.conferenceId === ''}
-												>
-													<option value="">{m.displaysAllCommittees()}</option>
-													{#each committeesFor(draft.conferenceId) as cm (cm.id)}
-														<option value={cm.id}>{cm.abbreviation} — {cm.name}</option>
-													{/each}
-												</select>
+												<DisplayShows
+													bind:draft={drafts[d.id]}
+													committees={committeesFor(draft.conferenceId)}
+												/>
 												<select
 													class="select select-sm select-bordered w-56"
 													bind:value={draft.locale}

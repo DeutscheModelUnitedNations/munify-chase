@@ -21,10 +21,11 @@ import {
 	assertFirstEntryExists,
 	mapNullFieldsToUndefined
 } from '@m1212e/rumble';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { findUpdatableConference, type Transaction } from './helpers/scopedLookups';
 import { observerSeatPlan } from './helpers/observerConversion';
+import { deleteSpeakerAndCloseGap } from './helpers/speakerQueue';
 import { observerConversionChanged } from '#api/services/link/linkSync';
 import { committeeMemberId } from '#api/services/link/mirror';
 import { GraphQLError } from 'graphql';
@@ -85,6 +86,20 @@ const ObserverSeatInput = schemaBuilder.inputType('ObserverSeatInput', {
 	})
 });
 query({ table: 'representation' });
+
+/** The country an NSA becomes: both codes have to name the same one, stored lowercase */
+function observerCountry(alpha2: string, alpha3: string) {
+	let country: ReturnType<typeof getCountryData>;
+	try {
+		country = getCountryData(alpha2);
+	} catch {
+		throw new GraphQLError('Unknown country');
+	}
+	if (country.alpha3Code !== alpha3.toLowerCase()) {
+		throw new GraphQLError('The country codes name different countries');
+	}
+	return { alpha2Code: country.alpha2Code, alpha3Code: country.alpha3Code };
+}
 
 /** The UN regional group of a country, none for a code the country data does not know. */
 function regionalGroupOf(alpha2Code: string) {
@@ -191,12 +206,12 @@ schemaBuilder.mutationFields((t) => ({
 			await findUpdatableConference(ctx, rep.conferenceId);
 			const managed = rep.managedByDelegator;
 
-			const alpha2Code = args.alpha2Code.toLowerCase();
-			const alpha3Code = args.alpha3Code.toLowerCase();
+			const { alpha2Code, alpha3Code } = observerCountry(args.alpha2Code, args.alpha3Code);
 			const taken = await db.query.representation.findFirst({
-				where: { conferenceId: rep.conferenceId, alpha2Code, alpha3Code }
+				where: { conferenceId: rep.conferenceId, OR: [{ alpha2Code }, { alpha3Code }] }
 			});
 			if (taken) throw new GraphQLError('This country already takes part in the conference');
+			const planned = new Set(rep.conferenceMembers.flatMap((cm) => cm.users.map((u) => u.id)));
 
 			const plan = observerSeatPlan({
 				users: rep.conferenceMembers.flatMap((cm) => cm.users),
@@ -211,6 +226,39 @@ schemaBuilder.mutationFields((t) => ({
 			}
 
 			await db.transaction(async (tx) => {
+				// Only while it is still an NSA: a second conversion running at once waits for this
+				// one, then matches no row and stops here instead of adding a second set of seats
+				const converted = await tx
+					.update(schema.representation)
+					.set({
+						type: 'OBSERVER',
+						alpha2Code,
+						alpha3Code,
+						regionalGroup: regionalGroupOf(alpha2Code),
+						name: null,
+						icon: null
+					})
+					.where(and(eq(schema.representation.id, rep.id), eq(schema.representation.type, 'NSA')))
+					.returning({ id: schema.representation.id });
+				if (converted.length === 0) throw new GraphQLError('This NSA was converted already');
+				// Lock the conference seats, so nobody joins them until they are gone, and make sure
+				// the people are still the ones the plan seats: whoever is left would be deleted with them
+				const conferenceSeats = await tx
+					.select({ id: schema.conferenceMember.id })
+					.from(schema.conferenceMember)
+					.where(eq(schema.conferenceMember.representationId, rep.id))
+					.for('update');
+				const seatIds = conferenceSeats.map((seat) => seat.id);
+				const people =
+					seatIds.length === 0
+						? []
+						: await tx
+								.select({ id: schema.conferenceUser.id })
+								.from(schema.conferenceUser)
+								.where(inArray(schema.conferenceUser.conferenceMemberId, seatIds));
+				if (people.length !== planned.size || people.some((person) => !planned.has(person.id))) {
+					throw new GraphQLError('The people of this NSA changed meanwhile, please try again');
+				}
 				if (managed) {
 					await tx
 						.insert(schema.observerConversion)
@@ -225,17 +273,6 @@ schemaBuilder.mutationFields((t) => ({
 						);
 					}
 				}
-				await tx
-					.update(schema.representation)
-					.set({
-						type: 'OBSERVER',
-						alpha2Code,
-						alpha3Code,
-						regionalGroup: regionalGroupOf(alpha2Code),
-						name: null,
-						icon: null
-					})
-					.where(eq(schema.representation.id, rep.id));
 				// Nobody with the NSA: the observer state is seated later, in the delegations tab. The
 				// seats get the ids the sync gives them, so it finds them in place.
 				if (committeeIds.length > 0) {
@@ -261,6 +298,17 @@ schemaBuilder.mutationFields((t) => ({
 							conferenceUserType: 'DELEGATE'
 						})
 						.where(eq(schema.conferenceUser.id, conferenceUserId));
+				}
+				// The NSA's places on speakers lists go with its seat: close the gaps they leave first
+				const queued =
+					seatIds.length === 0
+						? []
+						: await tx
+								.select({ id: schema.speakerOnList.id })
+								.from(schema.speakerOnList)
+								.where(inArray(schema.speakerOnList.conferenceMemberId, seatIds));
+				for (const entry of queued) {
+					await deleteSpeakerAndCloseGap(tx, eq(schema.speakerOnList.id, entry.id));
 				}
 				await tx
 					.delete(schema.conferenceMember)

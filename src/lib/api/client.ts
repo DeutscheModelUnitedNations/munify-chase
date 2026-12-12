@@ -308,14 +308,46 @@ if (!browser) {
 
 exchanges.push(fetchExchange);
 
-export const urqlClient = new Client({
-	url: '/api/graphql',
-	requestPolicy: 'cache-and-network',
-	exchanges,
-	fetchOptions: {
-		credentials: 'include'
-	}
-});
+/** A client with this module's exchanges: the browser's one, or one per server request */
+export function makeUrqlClient() {
+	return new Client({
+		url: '/api/graphql',
+		requestPolicy: 'cache-and-network',
+		exchanges,
+		fetchOptions: {
+			credentials: 'include'
+		}
+	});
+}
+
+let requestClient: (() => Client | undefined) | undefined;
+
+/**
+ * Server only (`hooks.server.ts`): hands out the client of the request being rendered. A client
+ * shares an operation between everybody who asks for the same query with the same variables,
+ * results included, so one client for every request would give one visitor's render the result
+ * computed with another's permissions.
+ */
+export function useRequestClients(current: () => Client | undefined) {
+	requestClient = current;
+}
+
+const sharedClient = makeUrqlClient();
+
+/**
+ * The browser's client. On the server it stands for the client of the current request (the
+ * generated `client` calls its methods while a page renders), and only outside a request for
+ * the shared one.
+ */
+export const urqlClient: Client = browser
+	? sharedClient
+	: new Proxy(sharedClient, {
+			get(shared, prop) {
+				const target = requestClient?.() ?? shared;
+				const value = Reflect.get(target, prop, target);
+				return typeof value === 'function' ? value.bind(target) : value;
+			}
+		});
 
 if (browser) {
 	seedLocalDemoConference(urqlClient);

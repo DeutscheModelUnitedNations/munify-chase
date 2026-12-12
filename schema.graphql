@@ -1125,6 +1125,12 @@ input JSONWhereInputArgument {
   notIn: [JSON!]
 }
 
+type ListTypeSpeakingEntry {
+  listType: String!
+  speechCount: Int!
+  totalSeconds: Int!
+}
+
 """The locale in the format of a BCP 47 (RFC 5646) standard string"""
 scalar Locale
 
@@ -1156,6 +1162,7 @@ type MissionControlPulse {
   papersPerCommittee: [CommitteePaperCountEntry!]!
   recentAdoptions: [RecentAdoption!]!
   resolutionFunnel: [ResolutionFunnelEntry!]!
+  speakingByListType: [ListTypeSpeakingEntry!]!
   speakingByRegion: [MissionControlRegionSpeakingEntry!]!
   speakingByRepresentationType: [RepresentationTypeSpeakingEntry!]!
   voteOutcomesToday: [VoteOutcomeEntry!]!

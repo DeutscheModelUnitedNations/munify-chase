@@ -19,6 +19,7 @@
 	import {
 		IMPORT_STEP_COUNT,
 		addCountriesToCommittee,
+		type StateType,
 		defaultImportRequestTypes,
 		freshImportData,
 		importFileName,
@@ -107,8 +108,11 @@
 		}
 	}
 
-	function openAddCountries(committeeId: string) {
+	let addingType = $state<StateType>('DELEGATION');
+
+	function openAddCountries(committeeId: string, type: StateType) {
 		activeCommitteeId = committeeId;
+		addingType = type;
 		addCountriesModalOpen = true;
 	}
 
@@ -116,12 +120,20 @@
 		countries: Array<{ alpha2Code: string; alpha3Code: string; name: string }>
 	) {
 		if (!activeCommitteeId || !importData) return;
-		addCountriesToCommittee({
+		const conflicts = addCountriesToCommittee({
 			data: importData,
 			committeeId: activeCommitteeId,
 			countries,
-			makeId: nanoid
+			makeId: nanoid,
+			type: addingType
 		});
+		if (conflicts.length > 0) {
+			toast.error(
+				m.countriesAlreadyOtherType({
+					countries: conflicts.map((c) => c.alpha2Code.toUpperCase()).join(', ')
+				})
+			);
+		}
 		activeCommitteeId = null;
 	}
 
@@ -182,4 +194,8 @@
 	{/if}
 </div>
 
-<AddCountriesModal bind:open={addCountriesModalOpen} onSubmit={handleAddCountries} />
+<AddCountriesModal
+	bind:open={addCountriesModalOpen}
+	onSubmit={handleAddCountries}
+	title={addingType === 'OBSERVER' ? m.addObserverStates() : undefined}
+/>

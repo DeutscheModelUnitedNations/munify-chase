@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isSeatedState } from '#lib/helpers/seatRights';
 	import { m } from '#lib/paraglide/messages';
 	import Grid from 'svelte-grid-extended';
 	import {
@@ -38,6 +39,11 @@
 		totalPresent: true,
 		simpleMajority: true,
 		twoThirdsMajority: true,
+		proceduralPresent: true,
+		proceduralSimpleMajority: true,
+		proceduralTwoThirdsMajority: true,
+		observersPresent: true,
+		observersVoteOnProcedure: true,
 		whiteboardContent: true,
 		presentationLayout: true,
 		presentationRootFontSize: true,
@@ -147,10 +153,10 @@
 	// disappears, not on every queue update
 	const hasPresentationRequests = $derived(presentationRequests.length > 0);
 
-	// The delegations, in the order the roll call goes through them
+	// The delegations and observer states, in the order the roll call goes through them
 	const rollCallMembers = $derived(
 		(committee?.members ?? [])
-			.filter((x) => x.representation?.type === 'DELEGATION')
+			.filter((x) => isSeatedState(x.representation?.type))
 			.sort((a, b) => sortTranslatedCountries(a.representation!, b.representation!))
 	);
 

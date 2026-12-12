@@ -15,7 +15,9 @@ import {
 	idsByVote,
 	membersByVote,
 	nextShowOfHandsStage,
-	presentDelegations,
+	presentVoters,
+	asksSubstantive,
+	voteIsSubstantive,
 	presentationTally,
 	previousShowOfHandsStage,
 	resumeVotingConfig,
@@ -33,15 +35,46 @@ import {
 
 const committee = { totalPresent: 10, simpleMajority: 6, twoThirdsMajority: 7 };
 
-describe('presentDelegations', () => {
-	it('keeps present delegations sorted by name', () => {
-		const members = [
-			{ id: 'b', present: true, representation: { name: 'B', type: 'DELEGATION' } },
-			{ id: 'a', present: true, representation: { name: 'A', type: 'DELEGATION' } },
-			{ id: 'c', present: false, representation: { name: 'C', type: 'DELEGATION' } },
-			{ id: 'n', present: true, representation: { name: 'N', type: 'NSA' } }
-		];
-		expect(presentDelegations(members).map((m) => m.id)).toEqual(['a', 'b']);
+describe('presentVoters', () => {
+	const members = [
+		{ id: 'b', present: true, representation: { name: 'B', type: 'DELEGATION' } },
+		{ id: 'a', present: true, representation: { name: 'A', type: 'DELEGATION' } },
+		{ id: 'c', present: false, representation: { name: 'C', type: 'DELEGATION' } },
+		{ id: 'o', present: true, representation: { name: 'O', type: 'OBSERVER' } },
+		{ id: 'n', present: true, representation: { name: 'N', type: 'NSA' } }
+	];
+	const ga = { observersVoteOnProcedure: true };
+
+	it('keeps present delegations sorted by name in a substantive vote', () => {
+		expect(presentVoters(members, ga, true).map((m) => m.id)).toEqual(['a', 'b']);
+	});
+
+	it('adds present observers to a procedural vote of the General Assembly only', () => {
+		expect(presentVoters(members, ga, false).map((m) => m.id)).toEqual(['a', 'b', 'o']);
+		expect(
+			presentVoters(members, { observersVoteOnProcedure: false }, false).map((m) => m.id)
+		).toEqual(['a', 'b']);
+	});
+});
+
+describe('vote kind', () => {
+	const observer = { id: 'o', present: true, representation: { type: 'OBSERVER' } };
+
+	it('asks the chair only in the GA with an observer present', () => {
+		expect(asksSubstantive({ observersVoteOnProcedure: true, members: [observer] })).toBe(true);
+		expect(
+			asksSubstantive({
+				observersVoteOnProcedure: true,
+				members: [{ ...observer, present: false }]
+			})
+		).toBe(false);
+		expect(asksSubstantive({ observersVoteOnProcedure: false, members: [observer] })).toBe(false);
+	});
+
+	it('takes a fixed kind, else the choice when asked, else substantive', () => {
+		expect(voteIsSubstantive({ fixed: true, chosen: false, asked: true })).toBe(true);
+		expect(voteIsSubstantive({ fixed: undefined, chosen: false, asked: true })).toBe(false);
+		expect(voteIsSubstantive({ fixed: undefined, chosen: false, asked: false })).toBe(true);
 	});
 });
 
@@ -54,6 +87,30 @@ describe('committeeMajorityAmount', () => {
 		expect(committeeMajorityAmount({ majority: 'SIMPLE', committee: null, abstainCount: 0 })).toBe(
 			0
 		);
+	});
+	it('counts the procedural voters in a procedural vote', () => {
+		const ga = {
+			...committee,
+			proceduralPresent: 12,
+			proceduralSimpleMajority: 7,
+			proceduralTwoThirdsMajority: 8
+		};
+		expect(
+			committeeMajorityAmount({
+				majority: 'ABSOLUTE',
+				committee: ga,
+				substantive: false,
+				abstainCount: 0
+			})
+		).toBe(7);
+		expect(
+			committeeMajorityAmount({
+				majority: 'ABSOLUTE',
+				committee: ga,
+				substantive: true,
+				abstainCount: 0
+			})
+		).toBe(6);
 	});
 });
 
@@ -263,7 +320,8 @@ describe('voting config', () => {
 			voteName: 'Draft',
 			majority: 'TWO_THIRDS',
 			withAbstentions: true,
-			deviceVotingWindowSeconds: 30
+			deviceVotingWindowSeconds: 30,
+			substantive: true
 		});
 		expect(resumeVotingConfig({ mode: 'OTHER', majority: 'OTHER' })).toMatchObject({
 			voteType: 'DEVICE_BASED',
@@ -287,7 +345,8 @@ describe('voteSetupArgs', () => {
 			majority: 'SIMPLE',
 			majorityAmount: 0,
 			withAbstentions: false,
-			voteName: null
+			voteName: null,
+			substantive: true
 		});
 		expect(
 			voteSetupArgs({ majority: 'ABSOLUTE', withAbstentions: true, voteName: 'Draft' })
@@ -295,7 +354,8 @@ describe('voteSetupArgs', () => {
 			majority: 'ABSOLUTE',
 			majorityAmount: 0,
 			withAbstentions: true,
-			voteName: 'Draft'
+			voteName: 'Draft',
+			substantive: true
 		});
 	});
 });

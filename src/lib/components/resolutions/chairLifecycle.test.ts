@@ -45,8 +45,18 @@ describe('resumeVoteOptions', () => {
 			voteType: 'SHOW_OF_HANDS',
 			voteName: 'Clause 1',
 			majority: 'SIMPLE',
-			withAbstentions: false
+			withAbstentions: false,
+			substantive: true
 		});
+	});
+
+	it('keeps the kind of a running procedural session', () => {
+		expect(
+			resumeVoteOptions({
+				session: { mode: 'ROLL_CALL', substantive: false },
+				fallbackName: 'Paper'
+			}).substantive
+		).toBe(false);
 	});
 
 	it('falls back to the paper title, an absolute majority and abstentions', () => {
@@ -54,7 +64,8 @@ describe('resumeVoteOptions', () => {
 			voteType: 'ROLL_CALL',
 			voteName: 'Paper',
 			majority: 'ABSOLUTE',
-			withAbstentions: true
+			withAbstentions: true,
+			substantive: true
 		});
 	});
 });

@@ -66,11 +66,15 @@ export function flaggedMembersOf(data: ImportData, committeeId: string) {
 		});
 }
 
-/** How many distinct countries sit in any committee */
-export function countDelegations(data: ImportData): number {
+/** How many distinct countries sit in any committee as the type, delegations by default */
+export function countDelegations(
+	data: ImportData,
+	type: 'DELEGATION' | 'OBSERVER' = 'DELEGATION'
+): number {
 	return new Set(
 		(data.committeeMembers ?? [])
-			.map((cm) => data.representations.find((r) => r.id === cm.representationId)?.alpha2Code)
-			.filter(Boolean)
+			.map((cm) => data.representations.find((r) => r.id === cm.representationId))
+			.filter((r) => r?.alpha2Code && r.representationType === type)
+			.map((r) => r!.alpha2Code)
 	).size;
 }

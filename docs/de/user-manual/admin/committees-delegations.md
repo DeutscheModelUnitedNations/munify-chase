@@ -14,6 +14,8 @@ Ein neues Gremium startet ohne Delegationen. Tagesordnungspunkte werden hier nic
 
 ![Der Reiter Gremien mit General Assembly und Security Council samt Mitgliederzahl](shot:admin/committees-tab)
 
+Der Schalter **Beobachter stimmen über Verfahren ab** gehört zur Generalversammlung. Dort stimmen Beobachterstaaten über Verfahrensfragen ab und können alle Anträge stellen. Lass ihn überall sonst aus.
+
 ## Delegationen
 
 Der Reiter **Delegationen** listet jede Delegation (jedes Land) mit Flagge, Name, Alpha-3-Code und den Gremien, in denen sie gerade sitzt.
@@ -30,10 +32,14 @@ Neue Delegationen bekommen automatisch einen Sitz in **jedem bestehenden Gremium
 
 Klicke auf das Stift-Symbol einer Delegation, um ihren Bearbeiten-Dialog zu öffnen, eine Checkliste aller Gremien der Konferenz. Hake Gremien an oder ab, um den Sitz der Delegation hinzuzufügen oder zu entfernen, und klicke dann auf **Speichern**.
 
+### Beobachterstaaten
+
+Klicke auf **Beobachterstaaten hinzufügen** und füge ihre Ländercodes wie bei Delegationen ein. Beobachterstaaten stehen in der Liste der Delegationen und sind als **Beobachterstaat** markiert. Sie bekommen keinen Sitz von selbst: Öffne das Stift-Symbol und hake die Gremien an, in denen sie sitzen. Wie du einen bestehenden NA in einen Beobachterstaat umwandelst, steht unter [NA-Verwaltung](./nsa-management#convert-to-observer-state).
+
 ### Eine Delegation entfernen
 
 Das Papierkorb-Symbol (**Delegation entfernen**) löscht eine Delegation nach einer Rückfrage. Ihre Sitze in den Gremien werden mit entfernt.
 
 :::tip
-Bei Delegationen aus dem Import-Assistenten wird die Regionalgruppe (Afrika, Asien-Pazifik, Osteuropa, Lateinamerika und Karibik, Westeuropa und andere Staaten) automatisch aus der UN-Einordnung des Landes übernommen. Ein manuelles Feld dafür gibt es nicht.
+Bei Delegationen und Beobachterstaaten wird die Regionalgruppe (Afrika, Asien-Pazifik, Osteuropa, Lateinamerika und Karibik, Westeuropa und andere Staaten) automatisch aus der UN-Einordnung des Landes übernommen. Ein manuelles Feld dafür gibt es nicht.
 :::

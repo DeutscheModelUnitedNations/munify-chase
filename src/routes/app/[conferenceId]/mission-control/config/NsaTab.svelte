@@ -7,6 +7,8 @@
 	import { nanoid } from '#lib/helpers/nanoid';
 	import toast from 'svelte-french-toast';
 	import { promiseToastStrings } from '#lib/utils/toast';
+	import ConvertToObserverModal from './ConvertToObserverModal.svelte';
+	import { isLocalConferenceActive } from '#lib/state/localDemo.svelte';
 
 	interface Representation {
 		id: string;
@@ -20,9 +22,17 @@
 	interface Props {
 		conferenceId: string;
 		representations: Representation[];
+		committees: { id: string; name: string; abbreviation: string }[];
 	}
 
-	let { conferenceId, representations }: Props = $props();
+	let { conferenceId, representations, committees }: Props = $props();
+
+	let converting = $state<Representation | null>(null);
+	let convertOpen = $state(false);
+	function openConvert(actor: Representation) {
+		converting = actor;
+		convertOpen = true;
+	}
 
 	let nsaActors = $derived(representations.filter((r) => r.type === 'NSA' || r.type === 'UN'));
 
@@ -101,7 +111,18 @@
 									{typeLabel[actor.type]?.() ?? actor.type}
 								</span>
 							</td>
-							<td>
+							<td class="flex gap-1">
+								<!-- the offline demo has no conversion of its own: it would report success and change nothing -->
+								{#if actor.type === 'NSA' && !isLocalConferenceActive()}
+									<button
+										class="btn btn-ghost btn-sm"
+										onclick={() => openConvert(actor)}
+										aria-label={m.convertToObserver()}
+										title={m.convertToObserver()}
+									>
+										<i aria-hidden="true" class="ph-fill ph-eye text-sm"></i>
+									</button>
+								{/if}
 								<button
 									class="btn btn-ghost btn-sm text-error"
 									onclick={() => deleteActor(actor.id)}
@@ -163,3 +184,5 @@
 		</div>
 	</fieldset>
 </BasicCard>
+
+<ConvertToObserverModal bind:open={convertOpen} {conferenceId} actor={converting} {committees} />

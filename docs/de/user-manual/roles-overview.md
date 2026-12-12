@@ -24,6 +24,10 @@ Hat ein Gremium [Anträge](./chair/requests) eingeschaltet, können Delegierte u
 
 Delegierte, Beobachter:innen und NAs werden in dieser Dokumentation zusammen als **[Teilnehmende](./participant/getting-started)** behandelt, weil ihr Alltag in CHASE weitgehend gleich ist.
 
+## Beobachterstaaten
+
+Ein Delegierter kann statt einer Delegation einen **Beobachterstaat** vertreten. Beobachterstaaten sprechen in formellen und informellen Sitzungen wie Delegationen und dürfen Arbeitspapiere und Änderungsanträge vorstellen. Sie stimmen aber nie inhaltlich ab, reichen keine Papiere oder Änderungsanträge ein und zählen nicht als Unterstützer. In der Generalversammlung stimmen sie zusätzlich über Verfahrensfragen ab und können alle Anträge stellen. In anderen Gremien haben sie die Rechte eines NA. Ihre Flagge trägt ein kleines Auge.
+
 ## Eine separate, höhere Ebene: Global-Admin
 
 Über die Rollen pro Konferenz hinaus kann die Person, die eure CHASE-Instanz betreibt, zusätzlich **Global-Admin**-Zugriff vergeben. Damit kann jemand komplett neue Konferenzen anlegen und jede Konferenz auf der Instanz verwalten, nicht nur die, zu denen er oder sie ausdrücklich hinzugefügt wurde. Den Unterschied erklärt der [Leitfaden für Admins](./admin/getting-started).

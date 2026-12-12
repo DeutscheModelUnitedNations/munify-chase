@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Flag from '#lib/components/Flag.svelte';
+	import { m } from '#lib/paraglide/messages';
 	import { getTranslatedCountryNameFromAlpha3Code } from '#lib/utils/nationTranslationHelper.svelte';
 
 	interface Props {
@@ -26,6 +27,12 @@
 		{:else}
 			<Flag size="xs" placeholder />
 		{/if}
-		<span class="font-semibold">{displayName}</span>
+		<div class="flex flex-col">
+			<span class="font-semibold">{displayName}</span>
+			{#if representation?.type === 'OBSERVER'}
+				<span class="text-sm">{m.observerState()}</span>
+				<span class="text-base-content/70 text-xs">{m.observerRightsNotice()}</span>
+			{/if}
+		</div>
 	</div>
 </div>

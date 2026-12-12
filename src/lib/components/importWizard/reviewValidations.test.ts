@@ -92,4 +92,19 @@ describe('members', () => {
 	it('counts the distinct countries', () => {
 		expect(countDelegations(data)).toBe(2);
 	});
+
+	it('counts observer states apart from delegations', () => {
+		const withObserver = importData({
+			representations: [
+				de,
+				{ id: 'va', representationType: 'OBSERVER', alpha2Code: 'va', alpha3Code: 'vat' }
+			],
+			committeeMembers: [
+				{ id: '1', representationId: 'de', committeeId: 'a' },
+				{ id: '2', representationId: 'va', committeeId: 'a' }
+			]
+		});
+		expect(countDelegations(withObserver)).toBe(1);
+		expect(countDelegations(withObserver, 'OBSERVER')).toBe(1);
+	});
 });

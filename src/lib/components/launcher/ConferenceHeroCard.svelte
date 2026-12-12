@@ -46,7 +46,11 @@
 			<LauncherFlag representation={conference.representation} size={44} />
 			<StatusDot {status} />
 		</div>
-		<RoleBadge role={conference.role} detail={conference.roleDetail} />
+		<RoleBadge
+			role={conference.role}
+			detail={conference.roleDetail}
+			observer={conference.representation?.type === 'OBSERVER'}
+		/>
 	</header>
 
 	<div>

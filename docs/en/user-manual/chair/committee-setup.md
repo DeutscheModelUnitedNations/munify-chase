@@ -12,7 +12,7 @@ The **Set up** page (Alt+1) is your committee's control panel. Check it before y
 
 :::live chair/setup
 
-The left column shows the current agenda item, state of debate and status, plus a **Majorities** card. It lists how many delegations are present, the current simple and two-thirds majorities, and how many sponsors a paper needs (10% of those present, rounded up). The same cards appear on the other chair pages.
+The left column shows the current agenda item, state of debate and status, plus a **Majorities** card. It lists how many delegations are present, the current simple and two-thirds majorities, and how many sponsors a paper needs (10% of those present, rounded up). The same cards appear on the other chair pages. Present observer states show as a small line under the count. In a General Assembly the majority cards also give the procedural majority underneath (see [Voting](./voting)).
 
 ## Set Status / State of Debate
 

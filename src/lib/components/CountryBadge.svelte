@@ -5,17 +5,19 @@
 		alpha2Code: string;
 		alpha3Code?: string;
 		name?: string;
+		/** OBSERVER marks the flag as an observer state */
+		type?: string;
 		onRemove?: () => void;
 	}
 
-	let { alpha2Code, alpha3Code, name, onRemove }: Props = $props();
+	let { alpha2Code, alpha3Code, name, type, onRemove }: Props = $props();
 </script>
 
 <div
 	class="card bg-base-300 group relative flex w-12 flex-wrap items-center justify-center p-1"
 	title={name}
 >
-	<Flag representation={{ alpha2Code, alpha3Code }} size="xs" />
+	<Flag representation={{ alpha2Code, alpha3Code, type }} size="xs" />
 	<div class="mt-1 font-mono text-xs uppercase">
 		{alpha2Code}
 	</div>

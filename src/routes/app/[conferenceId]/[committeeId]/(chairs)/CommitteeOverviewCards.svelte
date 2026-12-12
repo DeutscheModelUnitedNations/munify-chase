@@ -7,6 +7,9 @@
 		totalPresent: number | null;
 		simpleMajority: number | null;
 		twoThirdsMajority: number | null;
+		observersPresent?: number | null;
+		proceduralSimpleMajority?: number | null;
+		proceduralTwoThirdsMajority?: number | null;
 	};
 </script>
 
@@ -27,6 +30,9 @@
 		totalPresent={committee.totalPresent}
 		simpleMajority={committee.simpleMajority}
 		twoThirdsMajority={committee.twoThirdsMajority}
+		observersPresent={committee.observersPresent}
+		proceduralSimpleMajority={committee.proceduralSimpleMajority}
+		proceduralTwoThirdsMajority={committee.proceduralTwoThirdsMajority}
 		{minAmendmentSponsors}
 	/>
 </BasicCard>

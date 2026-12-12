@@ -49,9 +49,9 @@ export const variables = defineEnvVars({
 		description: 'Path of the JWT claim that holds the user roles, e.g. `roles` for Logto',
 		schema: z.string().optional()
 	},
-	OIDC_KIOSK_TRUSTED_AUDIENCES: {
+	OIDC_KIOSK_CLIENT_IDS: {
 		description:
-			"Comma-separated token audiences to trust besides PUBLIC_OIDC_CLIENT_ID: the Pi display kiosk's own OIDC app (Device Authorization Grant) and/or the default API resource of the tenant. See pi-display/README.md",
+			"Comma-separated client ids of the Pi display kiosk's own OIDC app (Device Authorization Grant). A token issued to one of them (its azp or client_id claim) signs in as a read-only display. Never the normal app's client id or an API resource. See pi-display/README.md",
 		schema: z.string().default('')
 	},
 	OTEL_SERVICE_NAME: {

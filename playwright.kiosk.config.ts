@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { KIOSK_CLIENT_ID, OIDC_AUTHORITY, OIDC_PORT, PORT } from './e2e/kiosk/env';
+import { DATABASE_URL, KIOSK_CLIENT_ID, OIDC_AUTHORITY, OIDC_PORT, PORT } from './e2e/kiosk/env';
 
 /**
  * The Pi display kiosk end to end (`bun run test:e2e:kiosk`). Unlike the accessibility checks it
@@ -7,9 +7,6 @@ import { KIOSK_CLIENT_ID, OIDC_AUTHORITY, OIDC_PORT, PORT } from './e2e/kiosk/en
  * e2e/kiosk/prepare.ts on every run), its own dev server and its own mock OIDC port, and never
  * reuses a running dev server: the server has to trust the kiosk's token audience.
  */
-const DATABASE_URL =
-	process.env.E2E_KIOSK_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/chase_e2e';
-
 export default defineConfig({
 	testDir: './e2e/kiosk',
 	// One device, one database: the steps of a test build on each other
@@ -37,7 +34,7 @@ export default defineConfig({
 			OIDC_ROLE_CLAIM: 'roles',
 			// The organizer; the display's own user (user@dmun.de) stays a plain team member
 			ADMIN_EMAIL_WHITELIST: 'admin@dmun.de',
-			OIDC_KIOSK_TRUSTED_AUDIENCES: KIOSK_CLIENT_ID
+			OIDC_KIOSK_CLIENT_IDS: KIOSK_CLIENT_ID
 		}
 	}
 });

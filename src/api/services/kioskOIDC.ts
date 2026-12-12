@@ -1,14 +1,15 @@
 import { building } from '$app/env';
-import { OIDC_KIOSK_TRUSTED_AUDIENCES } from '$app/env/private';
+import { OIDC_KIOSK_CLIENT_IDS } from '$app/env/private';
 import { PUBLIC_OIDC_AUTHORITY } from '$app/env/public';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { upsertUserFromClaims } from './OIDC';
+import { logger } from '#lib/logger';
 import { normalizeOIDCClaims } from './oidcClaims';
 
 /**
  * Independently re-verifies every request's tokens against
- * OIDC_KIOSK_TRUSTED_AUDIENCES (the Pi display kiosk's own separate Logto
+ * OIDC_KIOSK_CLIENT_IDS (the Pi display kiosk's own separate Logto
  * Application — see pi-display/README.md — which any staff member can sign
  * into via the Device Authorization Grant with their own credentials, no
  * shared "display" account). On success, `locals.isKioskSession` is set —
@@ -36,15 +37,37 @@ import { normalizeOIDCClaims } from './oidcClaims';
  * normal session (can't grant anything a plain login wouldn't), so it stays
  * safe even where it turns out to be redundant.
  *
+ * A token is a display's when the display app is its *authorized party*, the
+ * client it was issued to, never by its audience alone: an access token's
+ * `aud` is the API resource it is for, which the normal web app's tokens can
+ * share, and trusting it would make every normal session read-only.
+ *
  * Cookie names ('auth_oidc_*') mirror @m1212e/sveltekit-oidc's default
  * prefix — see the same duplication note in api/kiosk/session/+server.ts.
  * They aren't part of that package's public exports, so we can't import them.
  */
 const COOKIE_PREFIX = 'auth_oidc_';
 
-const trustedAudiences = OIDC_KIOSK_TRUSTED_AUDIENCES.split(',')
-	.map((a) => a.trim())
+const displayClientIds = OIDC_KIOSK_CLIENT_IDS.split(',')
+	.map((id) => id.trim())
 	.filter(Boolean);
+
+/** Claims that name the client a token was issued to, as @m1212e/oidc reads them */
+const AUTHORIZED_PARTY_CLAIMS = ['azp', 'client_id', 'cid', 'appid'] as const;
+
+/**
+ * The client a token was issued to. An ID token's audience is always the client itself, so a
+ * single `aud` names it too. An access token's audience is the resource, so it never does.
+ */
+export function authorizedParty(claims: JWTPayload, kind: 'access' | 'id'): string | undefined {
+	for (const claim of AUTHORIZED_PARTY_CLAIMS) {
+		const value = claims[claim];
+		if (value !== undefined && value !== null) return typeof value === 'string' ? value : undefined;
+	}
+	if (kind === 'access') return undefined;
+	const aud = Array.isArray(claims.aud) && claims.aud.length === 1 ? claims.aud[0] : claims.aud;
+	return typeof aud === 'string' ? aud : undefined;
+}
 
 let jwksAndIssuer: Promise<{
 	jwks: ReturnType<typeof createRemoteJWKSet>;
@@ -73,17 +96,36 @@ function getJwksAndIssuer() {
 	return jwksAndIssuer;
 }
 
+/** The token's claims while it is signed by the provider and issued to a display, else none */
 async function verify(
 	token: string,
-	issuer: string,
-	jwks: ReturnType<typeof createRemoteJWKSet>
+	kind: 'access' | 'id',
+	{ issuer, jwks }: { issuer: string; jwks: ReturnType<typeof createRemoteJWKSet> }
 ): Promise<JWTPayload | undefined> {
 	try {
-		const { payload } = await jwtVerify(token, jwks, { issuer, audience: trustedAudiences });
-		return payload;
+		const { payload } = await jwtVerify(token, jwks, { issuer });
+		const party = authorizedParty(payload, kind);
+		return party && displayClientIds.includes(party) ? payload : undefined;
 	} catch {
 		return undefined;
 	}
+}
+
+/** When each display identity's user row was last brought up to date, by subject and token */
+const upserted = new Map<string, number>();
+
+/**
+ * Whether these claims are new since the last upsert: once per token, not once per request. A
+ * display's token lives for hours and every request of a kiosk carries it, so upserting each time
+ * wrote the user and conference user rows on every poll.
+ */
+function claimsFirstSeen(claims: JWTPayload): string | undefined {
+	const now = Date.now();
+	for (const [key, expires] of upserted) if (expires <= now) upserted.delete(key);
+	const key = `${claims.sub}:${claims.iat}`;
+	if (upserted.has(key)) return undefined;
+	upserted.set(key, claims.exp ? claims.exp * 1000 : now + 60 * 60 * 1000);
+	return key;
 }
 
 /** The token of a `Bearer …` Authorization header */
@@ -98,7 +140,7 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 	// decided, and a successful kiosk-audience verification here overrides
 	// whatever it set, since that's the more precise, freshly-verified claim
 	// set for exactly this token.
-	if (building || trustedAudiences.length === 0) {
+	if (building || displayClientIds.length === 0) {
 		return resolve(event);
 	}
 
@@ -114,10 +156,10 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 	}
 
 	try {
-		const { jwks, issuer } = await getJwksAndIssuer();
+		const provider = await getJwksAndIssuer();
 		const [idPayload, ...accessPayloads] = await Promise.all([
-			idToken ? verify(idToken, issuer, jwks) : Promise.resolve(undefined),
-			...candidates.map((token) => verify(token, issuer, jwks))
+			idToken ? verify(idToken, 'id', provider) : Promise.resolve(undefined),
+			...candidates.map((token) => verify(token, 'access', provider))
 		]);
 		const verified = accessPayloads.findIndex(Boolean);
 		const accessToken = candidates[verified] ?? candidates[0];
@@ -143,10 +185,16 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 			// DB hiccup here shouldn't take down kiosk auth, it would just mean
 			// this identity's own conference memberships aren't resolvable
 			// until the next successful refresh.
-			try {
-				await upsertUserFromClaims({ ...accessPayload, ...idPayload });
-			} catch (e) {
-				console.error('kioskOIDC: failed to upsert user for device-flow identity', e);
+			const claims = { ...accessPayload, ...idPayload };
+			const firstSeen = claimsFirstSeen(claims);
+			if (firstSeen) {
+				try {
+					await upsertUserFromClaims(claims);
+				} catch (e) {
+					// Try again on the next request
+					upserted.delete(firstSeen);
+					logger.error("Upserting a display's user failed", e);
+				}
 			}
 		}
 	} catch {

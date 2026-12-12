@@ -78,7 +78,7 @@ the access token expires.
   Device flow** on it — no Authorization Code / implicit grant. This is a
   real security requirement, not just tidiness: CHASE tells a device-flow
   session apart from a normal login purely by _which application's token it
-  is_ (`OIDC_KIOSK_TRUSTED_AUDIENCES`), so if this Application could also be
+  is_ (`OIDC_KIOSK_CLIENT_IDS`), so if this Application could also be
   used for a normal interactive login, a token obtained that way would still
   be read-only-forced (this can only ever narrow access, never grant extra),
   but it would defeat the "how did this session authenticate" signal being
@@ -86,9 +86,10 @@ the access token expires.
   stays reliable.
 - Any staff account can sign in through it — no dedicated display account
   or role to provision or rotate.
-- Set `OIDC_KIOSK_TRUSTED_AUDIENCES` (CHASE's server env) to this
-  Application's client id (and/or a Logto default API resource identifier,
-  comma-separated).
+- Set `OIDC_KIOSK_CLIENT_IDS` (CHASE's server env) to this Application's
+  client id. CHASE recognizes a display's token by the client it was issued
+  to (`azp` / `client_id`), not by its audience, so no API resource belongs
+  here: the normal web app's tokens can carry the same one.
 - Recommended: a **long access-token TTL** (hours). The kiosk briefly
   reloads when it re-seeds the session each token period; a long TTL makes
   that rare.

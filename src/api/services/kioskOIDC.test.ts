@@ -1,18 +1,24 @@
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import { exportJWK, generateKeyPair, SignJWT, type JWK, type JWTPayload } from 'jose';
 import type { RequestEvent } from '@sveltejs/kit';
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const ISSUER = 'https://idp.example/oidc';
 const DISPLAY_APP = 'chase-kiosk';
+const WEB_APP = 'chase';
+/** An API resource both apps' access tokens can name as their audience */
+const SHARED_RESOURCE = 'https://api.example';
+
+const { upsertUserFromClaims } = vi.hoisted(() => ({ upsertUserFromClaims: vi.fn() }));
 
 vi.mock('$app/env', () => ({ building: false }));
-vi.mock('$app/env/private', () => ({ OIDC_KIOSK_TRUSTED_AUDIENCES: DISPLAY_APP }));
+vi.mock('$app/env/private', () => ({ OIDC_KIOSK_CLIENT_IDS: 'chase-kiosk' }));
 vi.mock('$app/env/public', () => ({
-	PUBLIC_OIDC_AUTHORITY: `${ISSUER}/.well-known/openid-configuration`
+	PUBLIC_OIDC_AUTHORITY: 'https://idp.example/oidc/.well-known/openid-configuration'
 }));
-vi.mock('./OIDC', () => ({ upsertUserFromClaims: vi.fn() }));
+vi.mock('#lib/logger', () => ({ logger: { error: vi.fn() } }));
+vi.mock('./OIDC', () => ({ upsertUserFromClaims }));
 
-const { kioskOIDCHandle } = await import('./kioskOIDC');
+const { kioskOIDCHandle, authorizedParty } = await import('./kioskOIDC');
 
 let privateKey: CryptoKey;
 let jwk: JWK;
@@ -31,16 +37,24 @@ beforeAll(async () => {
 	});
 });
 
-/** An access token for `audience`, signed by the provider */
-const token = (audience: string) =>
-	new SignJWT({ email: 'user@dmun.de' })
+beforeEach(() => upsertUserFromClaims.mockReset());
+
+let issuedAt = Math.floor(Date.now() / 1000) - 60;
+
+/** A token signed by the provider, each one issued a second after the last */
+const signed = (claims: JWTPayload, audience: string) =>
+	new SignJWT({ email: 'user@dmun.de', ...claims })
 		.setProtectedHeader({ alg: 'RS256', kid: 'test' })
 		.setIssuer(ISSUER)
 		.setAudience(audience)
 		.setSubject('user')
-		.setIssuedAt()
+		.setIssuedAt(++issuedAt)
 		.setExpirationTime('1h')
 		.sign(privateKey);
+
+/** An access token `client` got for `resource`, as Logto issues them */
+const accessToken = (client: string, resource = SHARED_RESOURCE) =>
+	signed({ client_id: client }, resource);
 
 /** Runs the handle over a request with these cookies and headers, and its locals after */
 async function handled({
@@ -59,35 +73,78 @@ async function handled({
 	return event.locals as { isKioskSession?: boolean; oidc?: { user: { sub?: string } } };
 }
 
+const cookie = (token: string) => ({ cookies: { auth_oidc_access_token: token } });
+const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } });
+
+describe('authorizedParty', () => {
+	test('reads azp, then client_id', () => {
+		expect(authorizedParty({ azp: 'a', client_id: 'b' }, 'access')).toBe('a');
+		expect(authorizedParty({ client_id: 'b', aud: 'c' }, 'access')).toBe('b');
+	});
+
+	test("takes a single aud for an ID token's client, never for an access token's", () => {
+		expect(authorizedParty({ aud: DISPLAY_APP }, 'id')).toBe(DISPLAY_APP);
+		expect(authorizedParty({ aud: [DISPLAY_APP] }, 'id')).toBe(DISPLAY_APP);
+		expect(authorizedParty({ aud: [DISPLAY_APP, WEB_APP] }, 'id')).toBeUndefined();
+		expect(authorizedParty({ aud: DISPLAY_APP }, 'access')).toBeUndefined();
+	});
+});
+
 describe('kioskOIDCHandle', () => {
 	test("takes the display app's token from the cookie for a display's", async () => {
-		const locals = await handled({ cookies: { auth_oidc_access_token: await token(DISPLAY_APP) } });
+		const locals = await handled(cookie(await accessToken(DISPLAY_APP)));
 		expect(locals.isKioskSession).toBe(true);
 	});
 
 	test("takes the display app's token from an Authorization header for a display's", async () => {
-		const locals = await handled({
-			headers: { authorization: `Bearer ${await token(DISPLAY_APP)}` }
-		});
+		const locals = await handled(bearer(await accessToken(DISPLAY_APP)));
 		expect(locals.isKioskSession).toBe(true);
 		expect(locals.oidc?.user.sub).toBe('user');
 	});
 
-	test('narrows a normal session that also carries a display token to a display', async () => {
+	test("takes the display app's ID token for a display's by its audience", async () => {
+		const idToken = await signed({}, DISPLAY_APP);
 		const locals = await handled({
-			cookies: { auth_oidc_access_token: await token('chase') },
-			headers: { authorization: `Bearer ${await token(DISPLAY_APP)}` }
+			cookies: { auth_oidc_access_token: 'opaque', auth_oidc_id_token: idToken }
 		});
 		expect(locals.isKioskSession).toBe(true);
 	});
 
-	test("leaves CHASE's own tokens alone, in either place", async () => {
-		const own = await token('chase');
-		expect((await handled({ cookies: { auth_oidc_access_token: own } })).isKioskSession).toBe(
-			undefined
-		);
-		expect((await handled({ headers: { authorization: `Bearer ${own}` } })).isKioskSession).toBe(
-			undefined
-		);
+	test('narrows a normal session that also carries a display token to a display', async () => {
+		const locals = await handled({
+			...cookie(await accessToken(WEB_APP)),
+			...bearer(await accessToken(DISPLAY_APP))
+		});
+		expect(locals.isKioskSession).toBe(true);
+	});
+
+	test("leaves the web app's tokens alone, in either place", async () => {
+		const own = await accessToken(WEB_APP);
+		expect((await handled(cookie(own))).isKioskSession).toBeUndefined();
+		expect((await handled(bearer(own))).isKioskSession).toBeUndefined();
+	});
+
+	test("does not take a token for a display's by its audience naming the display app", async () => {
+		// Issued to the web app, whatever resource it names
+		const locals = await handled(cookie(await accessToken(WEB_APP, DISPLAY_APP)));
+		expect(locals.isKioskSession).toBeUndefined();
+	});
+
+	test('upserts the user once per token, not on every request', async () => {
+		const first = await accessToken(DISPLAY_APP);
+		await handled(cookie(first));
+		await handled(cookie(first));
+		expect(upsertUserFromClaims).toHaveBeenCalledTimes(1);
+
+		await handled(cookie(await accessToken(DISPLAY_APP)));
+		expect(upsertUserFromClaims).toHaveBeenCalledTimes(2);
+	});
+
+	test('tries the upsert again after it failed', async () => {
+		const token = await accessToken(DISPLAY_APP);
+		upsertUserFromClaims.mockRejectedValueOnce(new Error('database down'));
+		await handled(cookie(token));
+		await handled(cookie(token));
+		expect(upsertUserFromClaims).toHaveBeenCalledTimes(2);
 	});
 });

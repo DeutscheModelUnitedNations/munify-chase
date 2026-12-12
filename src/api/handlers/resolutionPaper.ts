@@ -66,6 +66,8 @@ abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
 });
 
 abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
+	// A display reads its committees' papers below, not those its signed-in person sponsors
+	if (isDisplayKiosk(ctx)) return undefined;
 	const userId = sessionUserId(ctx);
 	if (!userId) return undefined;
 	return {

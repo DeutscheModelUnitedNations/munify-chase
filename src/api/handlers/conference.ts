@@ -21,9 +21,8 @@ abilityBuilder.conference
 	);
 
 abilityBuilder.conference.allow('read').when((ctx) => {
-	// A display kiosk may read any conference that has a non-revoked device
-	// assigned; the kiosk only ever queries the single conferenceId from its
-	// own device row.
+	// Participants, and a display the conferences of the non-revoked displays its signed-in person
+	// paired (readableConference)
 	return { where: readableConference(ctx) };
 });
 

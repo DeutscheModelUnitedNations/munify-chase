@@ -33,7 +33,14 @@ export function sessionUserId(ctx: Context) {
 	return ctx.mustBeLoggedIn().sub;
 }
 
+/**
+ * A display reads only what its screens show (`readableConference`), whoever signed it in, so
+ * every grant that comes from the person, their role or their memberships grants it nothing:
+ * a stolen Pi paired by a global admin must not read every conference, nor the people in them.
+ * New read rules built on these helpers stay closed to displays without anyone thinking of it.
+ */
 export function isGlobalAdmin(ctx: Context) {
+	if (isDisplayKiosk(ctx)) return false;
 	if (ctx.hasRole('admin')) return true;
 	try {
 		const user = ctx.mustBeLoggedIn();
@@ -71,6 +78,7 @@ export function isDisplayKiosk(ctx: Context) {
 }
 
 export function isTeamInConference(ctx: Context) {
+	if (isDisplayKiosk(ctx)) return NO_ROWS;
 	if (isGlobalAdmin(ctx)) {
 		return ANY_ROW;
 	}
@@ -133,6 +141,7 @@ export function isAdminInConference(ctx: Context) {
 }
 
 export function isAdmin(ctx: Context) {
+	if (isDisplayKiosk(ctx)) return NO_ROWS;
 	if (isGlobalAdmin(ctx)) {
 		return ANY_ROW;
 	}
@@ -151,6 +160,7 @@ export function isAdmin(ctx: Context) {
 }
 
 function isParticipant(ctx: Context) {
+	if (isDisplayKiosk(ctx)) return NO_ROWS;
 	if (isGlobalAdmin(ctx)) {
 		return ANY_ROW;
 	}
@@ -204,6 +214,7 @@ export function isPaperEditor(ctx: Context, paperId: string) {
 }
 
 export function isPaperAuthor(ctx: Context) {
+	if (isDisplayKiosk(ctx)) return NO_ROWS;
 	const userId = sessionUserId(ctx);
 	if (!userId) return NO_ROWS;
 	return {

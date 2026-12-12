@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '#api/db/db';
 import {
 	isAdminInConference,
+	isDisplayKiosk,
 	isParticipantInConference,
 	isTeamInConference,
 	linkedDelegator,
@@ -79,8 +80,9 @@ abilityBuilder.conferenceUser.allow('read').when((ctx) => {
 	};
 });
 
-// Self read
+// Self read, not on a display: its signed-in person's accounts are none of its screens' business
 abilityBuilder.conferenceUser.allow('read').when((ctx) => {
+	if (isDisplayKiosk(ctx)) return undefined;
 	const sub = ctx.oidc?.user.sub;
 	if (sub) {
 		return {

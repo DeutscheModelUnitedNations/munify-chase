@@ -2,7 +2,8 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { createClient } from 'graphql-ws';
 import WebSocket from 'ws';
-import { KIOSK_CLIENT_ID, OIDC_AUTHORITY } from './env';
+import pg from 'pg';
+import { DATABASE_URL, KIOSK_CLIENT_ID, OIDC_AUTHORITY } from './env';
 
 // A Pi display from pairing to mission control: the kiosk signs in as a display (the token
 // audience the server trusts as one), an organizer assigns it on /app/displays, and the screen
@@ -98,27 +99,41 @@ const scrolls = (page: Page) =>
 		return root.scrollHeight > window.innerHeight || root.scrollWidth > window.innerWidth;
 	});
 
-test('a display pairs, shows mission control with its own tiles, and can be revoked', async ({
-	browser,
-	baseURL
-}) => {
-	test.setTimeout(180_000);
+/**
+ * A new display, paired: it registers itself and asks to be paired, then an organizer assigns it
+ * to the conference to show `shows` (an option of the Shows select). Its page, and the
+ * organizer's row of it on /app/displays.
+ */
+async function pairDisplay(browser: Browser, baseURL: string, shows: string) {
 	const deviceId = `e2e${Date.now()}`;
-
-	// The display registers itself and asks to be paired
-	const kiosk = await (await kioskContext(browser, baseURL!)).newPage();
+	const kiosk = await (await kioskContext(browser, baseURL)).newPage();
 	await kiosk.goto(`/kiosk?deviceId=${deviceId}`);
 	await expect(kiosk.getByRole('heading', { name: 'Pair this display' })).toBeVisible();
 	await expect(kiosk.getByText(deviceId)).toBeVisible();
 
-	// An organizer assigns it to the conference's mission control
 	const admin = await adminPage(browser);
 	await admin.goto(`/app/displays?focus=${deviceId}`);
 	const row = admin.locator('tr', { hasText: deviceId });
 	await expect(row).toBeVisible({ timeout: 30_000 });
 	await row.locator('select').first().selectOption({ label: CONFERENCE });
-	await row.getByLabel('Shows').selectOption({ label: 'Mission Control' });
+	await row.getByLabel('Shows').selectOption({ label: shows });
 	await row.getByRole('button', { name: 'Save' }).click();
+	return { kiosk, admin, row };
+}
+
+/** The data of a GraphQL query sent with the page's session */
+async function graphql(page: Page, query: string) {
+	const body = await (await page.request.post('/api/graphql', { data: { query } })).json();
+	expect(body.errors).toBeUndefined();
+	return body.data;
+}
+
+test('a display pairs, shows mission control with its own tiles, and can be revoked', async ({
+	browser,
+	baseURL
+}) => {
+	test.setTimeout(180_000);
+	const { kiosk, admin, row } = await pairDisplay(browser, baseURL!, 'Mission Control');
 
 	// The screen follows live: committees and the default tiles, which include attendance
 	await expect(kiosk.getByRole('heading', { name: 'GV', exact: true })).toBeVisible({
@@ -152,6 +167,59 @@ test('a display pairs, shows mission control with its own tiles, and can be revo
 		timeout: 30_000
 	});
 	await expect(kiosk.getByRole('heading', { name: 'GV', exact: true })).toHaveCount(0);
+});
+
+test("a display reads what its committee's screen shows, and nobody's account", async ({
+	browser,
+	baseURL
+}) => {
+	test.setTimeout(120_000);
+	// A delegate's pending request in the General Assembly, which the presentation shows
+	const requestId = `e2erequest${Date.now()}`;
+	const db = new pg.Client({ connectionString: DATABASE_URL });
+	await db.connect();
+	try {
+		await db.query(
+			`insert into request_type (id, conference_id, name, priority)
+			 select $1, c.conference_id, 'Point of order', 1 from committee c where c.abbreviation = 'GV'
+			 on conflict do nothing`,
+			[`e2etype${requestId}`]
+		);
+		await db.query(
+			`insert into request (id, committee_id, request_type_id, committee_member_id)
+			 select $1, c.id, $2, (select id from committee_member where committee_id = c.id limit 1)
+			 from committee c where c.abbreviation = 'GV'`,
+			[requestId, `e2etype${requestId}`]
+		);
+		// The display's own user is on the team of another conference as well, which has no display
+		await db.query(
+			`insert into conference (id, title) values ($1, 'Other Conference') on conflict do nothing`,
+			['e2eotherconference']
+		);
+		await db.query(
+			`insert into conference_user (id, conference_id, user_email, conference_user_type)
+			 values ($1, $2, 'user@dmun.de', 'TEAM') on conflict do nothing`,
+			['e2eotherteam', 'e2eotherconference']
+		);
+	} finally {
+		await db.end();
+	}
+
+	const { kiosk } = await pairDisplay(browser, baseURL!, 'GV — General Assembly');
+	await expect(kiosk.getByText('Boosting climate adaptation financing').first()).toBeVisible({
+		timeout: 30_000
+	});
+
+	const data = await graphql(
+		kiosk,
+		'{ requests { id requestType { name } } conferenceUsers { id } conferences { title } }'
+	);
+	expect(data.requests.map((request: { id: string }) => request.id)).toContain(requestId);
+	expect(data.conferences.map((conference: { title: string }) => conference.title)).toEqual([
+		CONFERENCE
+	]);
+	// The people of the conference stay off a display: it shows no account, email or name
+	expect(data.conferenceUsers).toEqual([]);
 });
 
 test('a display session cannot write', async ({ browser, baseURL }) => {

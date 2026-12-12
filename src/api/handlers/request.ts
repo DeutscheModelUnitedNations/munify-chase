@@ -1,7 +1,7 @@
 import { db, schema } from '#api/db/db';
 import type { Context } from '#api/context';
 import { abilityBuilder, schemaBuilder, object, pubsub as rumblePubsub, query } from '#api/rumble';
-import { isTeamInConference } from '#api/services/authHelper';
+import { isDisplayKiosk, isTeamInConference, readableInConference } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { eq } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
@@ -19,6 +19,15 @@ import {
 	manualRequestSeat,
 	requestSeats
 } from './helpers/requestRules';
+
+// A display shows the pending requests of its conference's committees on the presentation
+abilityBuilder.request
+	.allow('read')
+	.when((ctx) =>
+		isDisplayKiosk(ctx)
+			? { where: { committee: readableInConference(ctx), status: 'PENDING' as const } }
+			: undefined
+	);
 
 /** The team of the committee, and whoever filed the request. */
 function teamOrSubmitter(ctx: Context) {

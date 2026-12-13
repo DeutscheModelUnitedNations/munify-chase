@@ -5,9 +5,14 @@
 	import { m } from '#lib/paraglide/messages';
 
 	onMount(() => {
-		// The native app is no website, and a live demo embedded in the manual already
-		// sits on a page that asked
-		if ('__TAURI_INTERNALS__' in window || window.self !== window.top) return;
+		// The native app is no website, a live demo embedded in the manual already
+		// sits on a page that asked, and a Pi display has nobody to click it away
+		if (
+			'__TAURI_INTERNALS__' in window ||
+			window.self !== window.top ||
+			window.location.pathname.startsWith('/kiosk')
+		)
+			return;
 
 		CookieConsent.run({
 			guiOptions: {

@@ -99,9 +99,9 @@
 						disabled={!hasBackend}
 						onchange={() => (userOverride = 'backend')}
 					/>
-					<span
-						>{hasBackend ? m.aiOnboardingModeBackend() : m.aiOnboardingModeBackendDisabled()}</span
-					>
+					<span>
+						{hasBackend ? m.aiOnboardingModeBackend() : m.aiOnboardingModeBackendDisabled()}
+					</span>
 				</label>
 				<label
 					class="flex items-center gap-3 {hasWebGpu

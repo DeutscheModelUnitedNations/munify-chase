@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,8 @@ const OUT_DIR = join(ROOT, 'static/docs-assets/screenshots');
 // Shots for munify.cloud, gitignored: the Website screenshots workflow copies them over
 const MARKETING_DIR = join(ROOT, 'marketing-screenshots');
 const CLIPS_DIR = join(ROOT, 'marketing-clips');
-const VIDEO_DIR = await mkdtemp(join(tmpdir(), 'chase-clips-'));
+// Raw recordings of this run; Playwright creates the folder with the first one
+const VIDEO_DIR = join(tmpdir(), `chase-clips-${process.pid}`);
 // DOCS_LOCALES / DOCS_THEMES (comma separated) narrow a run while working on a shot
 const LOCALES = process.env.DOCS_LOCALES?.split(',') ?? ['en', 'de', 'pt'];
 const THEMES = process.env.DOCS_THEMES?.split(',') ?? SCREENSHOT_THEMES;
@@ -228,17 +229,20 @@ export async function capture(baseUrl: string, filter?: string) {
 		shots: [...SHOTS, ...MARKETING_SHOTS, ...MARKETING_CLIPS],
 		filter
 	});
-	const browser = await chromium.launch();
 	const failures: string[] = [];
 	try {
-		const states = await loginAll(browser, baseUrl);
-		for (const shot of shots) {
-			failures.push(...(await captureVariants(shot, { browser, baseUrl, states })));
-			console.info(`captured ${shot.id}`);
+		const browser = await chromium.launch();
+		try {
+			const states = await loginAll(browser, baseUrl);
+			for (const shot of shots) {
+				failures.push(...(await captureVariants(shot, { browser, baseUrl, states })));
+				console.info(`captured ${shot.id}`);
+			}
+		} finally {
+			await browser.close();
 		}
 	} finally {
-		await browser.close();
-		// The raw recordings; the encoded clips are in CLIPS_DIR
+		// The raw recordings, also after a failed launch or shutdown; the encoded clips are in CLIPS_DIR
 		await rm(VIDEO_DIR, { recursive: true, force: true });
 	}
 	return failures;

@@ -183,7 +183,7 @@
 		"pg": "^8.23.1",
 		"pino": "^10.4.0",
 		"vanilla-cookieconsent": "^3.3.0",
-		"ws": "^8.22.2"
+		"ws": "^8.23.0"
 	},
 	"version": "3.2.5",
 	"imports": {

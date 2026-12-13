@@ -141,6 +141,59 @@ function bearerToken(header: string | null): string | undefined {
 	return header.slice(7).trim() || undefined;
 }
 
+/** A display's verified tokens: the access token and its claims, and the ID token's when they agree */
+interface DisplayIdentity {
+	accessToken: string;
+	accessPayload: JWTPayload | undefined;
+	idToken: string | undefined;
+	idPayload: JWTPayload | undefined;
+}
+
+/**
+ * The display identity these tokens prove, or none when none of them was issued to a display.
+ * Throws when the provider's discovery or keys can't be fetched (see `verify`).
+ */
+async function displayIdentity(
+	candidates: string[],
+	idToken: string | undefined
+): Promise<DisplayIdentity | undefined> {
+	const provider = await getJwksAndIssuer();
+	const [idTokenPayload, ...accessPayloads] = await Promise.all([
+		idToken ? verify(idToken, 'id', provider) : Promise.resolve(undefined),
+		...candidates.map((token) => verify(token, 'access', provider))
+	]);
+	const verified = accessPayloads.findIndex(Boolean);
+	const accessPayload = accessPayloads[verified];
+	// The ID token cookie only adds to the access token's claims while it names the same person:
+	// next to someone else's bearer token, merging would take its `sub`
+	const sameSubject = !accessPayload || idTokenPayload?.sub === accessPayload.sub;
+	const idPayload = sameSubject ? idTokenPayload : undefined;
+	if (!accessPayload && !idPayload) return undefined;
+	return {
+		accessToken: candidates[verified] ?? candidates[0],
+		accessPayload,
+		idToken: idPayload ? idToken : undefined,
+		idPayload
+	};
+}
+
+/**
+ * Brings the display identity's `user` row up to date, once per token. Mirrors the primary login
+ * path's userLoggedInSuccessfully: a device-flow identity needs the same row (conferenceUser and
+ * ability lookups key off it) even if this staff member never opened the browser app. Best-effort:
+ * a transient DB hiccup shouldn't take down kiosk auth, the next request tries again.
+ */
+async function upsertOnce(claims: JWTPayload) {
+	const firstSeen = claimsFirstSeen(claims);
+	if (!firstSeen) return;
+	try {
+		await upsertUserFromClaims(claims);
+	} catch (e) {
+		upserted.delete(firstSeen);
+		logger.error("Upserting a display's user failed", e);
+	}
+}
+
 export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 	// Deliberately NOT gated on `event.locals.oidc` already being set — see
 	// the doc comment above. This has to run regardless of what OIDC.handle
@@ -153,7 +206,6 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 
 	// The Pi's cookie, and an Authorization header: OIDC.handle accepts bearer tokens too
 	// (allowBearerToken), so a display's token sent that way has to be known for one as well
-	const idToken = event.cookies.get(`${COOKIE_PREFIX}id_token`);
 	const candidates = [
 		event.cookies.get(`${COOKIE_PREFIX}access_token`),
 		bearerToken(event.request.headers.get('authorization'))
@@ -162,50 +214,9 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 		return resolve(event);
 	}
 
+	let identity: DisplayIdentity | undefined;
 	try {
-		const provider = await getJwksAndIssuer();
-		const [idPayload, ...accessPayloads] = await Promise.all([
-			idToken ? verify(idToken, 'id', provider) : Promise.resolve(undefined),
-			...candidates.map((token) => verify(token, 'access', provider))
-		]);
-		const verified = accessPayloads.findIndex(Boolean);
-		const accessToken = candidates[verified] ?? candidates[0];
-		const accessPayload = accessPayloads[verified];
-
-		if (accessPayload || idPayload) {
-			const normalized = normalizeOIDCClaims({ ...accessPayload, ...idPayload });
-			event.locals.oidc = {
-				user: normalized,
-				accessTokenClaims: accessPayload,
-				idTokenClaims: idPayload,
-				actors: [],
-				// The kiosk bridge (/api/kiosk/session) never sets a refresh-token
-				// cookie — the Pi helper stays the sole owner of it.
-				tokens: { accessToken, idToken }
-			};
-			event.locals.isKioskSession = true;
-			// Which display this is: what it reads is bound to that one display (authHelper.ts)
-			event.locals.kioskDisplay = displayClaimOf(event.cookies.get(DISPLAY_COOKIE));
-
-			// Mirrors the primary login path's userLoggedInSuccessfully — a
-			// device-flow identity needs the same `user` row (conferenceUser/
-			// ability lookups key off it) even if this staff member has never
-			// opened the normal browser app before. Best-effort: a transient
-			// DB hiccup here shouldn't take down kiosk auth, it would just mean
-			// this identity's own conference memberships aren't resolvable
-			// until the next successful refresh.
-			const claims = { ...accessPayload, ...idPayload };
-			const firstSeen = claimsFirstSeen(claims);
-			if (firstSeen) {
-				try {
-					await upsertUserFromClaims(claims);
-				} catch (e) {
-					// Try again on the next request
-					upserted.delete(firstSeen);
-					logger.error("Upserting a display's user failed", e);
-				}
-			}
-		}
+		identity = await displayIdentity(candidates, event.cookies.get(`${COOKIE_PREFIX}id_token`));
 	} catch (e) {
 		// The provider's discovery or keys could not be fetched, so nobody can
 		// tell whether these tokens are a display's. Fail closed: what
@@ -215,7 +226,25 @@ export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 		// unreachable: discovery is cached once it worked.
 		logger.error('Checking for a display token failed, going on signed out', e);
 		event.locals.oidc = undefined;
+		return resolve(event);
 	}
+	if (!identity) return resolve(event);
+
+	const { accessToken, accessPayload, idToken, idPayload } = identity;
+	const claims = { ...accessPayload, ...idPayload };
+	event.locals.oidc = {
+		user: normalizeOIDCClaims(claims),
+		accessTokenClaims: accessPayload,
+		idTokenClaims: idPayload,
+		actors: [],
+		// The kiosk bridge (/api/kiosk/session) never sets a refresh-token
+		// cookie — the Pi helper stays the sole owner of it.
+		tokens: { accessToken, idToken }
+	};
+	event.locals.isKioskSession = true;
+	// Which display this is: what it reads is bound to that one display (authHelper.ts)
+	event.locals.kioskDisplay = displayClaimOf(event.cookies.get(DISPLAY_COOKIE));
+	await upsertOnce(claims);
 
 	return resolve(event);
 };

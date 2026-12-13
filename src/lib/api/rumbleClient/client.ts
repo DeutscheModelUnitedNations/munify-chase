@@ -1014,6 +1014,7 @@ export type Displaydevice = {
     where?: UserWhereInputArgument | null | undefined
   }) => User | null,
   provisionedByUserId: ID | null,
+  retiredSecretHashes: JSON,
   revoked: Boolean,
   secretHash: String | null,
   timezone: String | null,
@@ -1031,6 +1032,7 @@ export type DisplaydeviceOrderInputArgument = {
   missionControlTiles?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
   provisionedByUserId?: SortingParameter | null | undefined,
+  retiredSecretHashes?: SortingParameter | null | undefined,
   revoked?: SortingParameter | null | undefined,
   secretHash?: SortingParameter | null | undefined,
   timezone?: SortingParameter | null | undefined,
@@ -1054,6 +1056,7 @@ export type DisplaydeviceWhereInputArgument = {
   name?: StringWhereInputArgument | null | undefined,
   provisionedBy?: UserWhereInputArgument | null | undefined,
   provisionedByUserId?: IDWhereInputArgument | null | undefined,
+  retiredSecretHashes?: JSONWhereInputArgument | null | undefined,
   revoked?: BooleanWhereInputArgument | null | undefined,
   secretHash?: StringWhereInputArgument | null | undefined,
   timezone?: StringWhereInputArgument | null | undefined,

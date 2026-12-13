@@ -156,7 +156,10 @@ export const displayDevice = snakeCase.table('display_device', {
 	// credential itself, the secret is 256 random bits, but never sent to clients either (the
 	// read rules leave it out). Null: the next display to register with this id pairs, a new
 	// one or one after "Reset pairing".
-	secretHash: text()
+	secretHash: text(),
+	// The hashes "Reset pairing" took off this row: an SD card replaced that way never pairs again,
+	// even while the row waits for its replacement. Never sent to clients either.
+	retiredSecretHashes: jsonb().$type<string[]>().notNull().default([])
 });
 
 export const conferenceUserType = pgEnum('conference_user_type', [

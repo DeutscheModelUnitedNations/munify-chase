@@ -18,7 +18,8 @@ import {
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
-import { eq, getTableColumns, isNull, or } from 'drizzle-orm';
+import { and, eq, getTableColumns, isNull, or, sql } from 'drizzle-orm';
+import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { assertMayClaim, assignmentChanges } from './helpers/displayDeviceRules';
 import { isKnownTimezone } from '#lib/helpers/timezone';
 
@@ -30,7 +31,11 @@ const displayDeviceViewEnum = enum_({
 });
 
 // Every column but the secret's hash, which stays on the server (displaySecret.ts)
-const { secretHash: _secretHash, ...visibleColumns } = getTableColumns(schema.displayDevice);
+const {
+	secretHash: _secretHash,
+	retiredSecretHashes: _retiredSecretHashes,
+	...visibleColumns
+} = getTableColumns(schema.displayDevice);
 const VISIBLE_COLUMNS = Object.fromEntries(
 	Object.keys(visibleColumns).map((column) => [column, true])
 ) as Record<keyof typeof visibleColumns, true>;
@@ -164,7 +169,7 @@ async function readable(ctx: Ctx, id: string) {
 async function updateDevice(
 	ctx: Ctx,
 	id: string,
-	set: Partial<typeof schema.displayDevice.$inferInsert>
+	set: PgUpdateSetSource<typeof schema.displayDevice>
 ) {
 	await db
 		.update(schema.displayDevice)
@@ -229,10 +234,14 @@ schemaBuilder.mutationFields((t) => ({
 					set: { lastSeenAt: new Date(), provisionedByUserId, secretHash },
 					// The id is on screen as the pairing QR, so it proves nothing: only the display
 					// holding the row's secret refreshes it, or any display while it has none (a new
-					// row, or after "Reset pairing"). Anyone else gets "not found" below.
+					// row, or after "Reset pairing") unless "Reset pairing" retired its secret, the
+					// replaced SD card's. Anyone else gets "not found" below.
 					setWhere: or(
-						isNull(schema.displayDevice.secretHash),
-						eq(schema.displayDevice.secretHash, secretHash)
+						eq(schema.displayDevice.secretHash, secretHash),
+						and(
+							isNull(schema.displayDevice.secretHash),
+							sql`not (${schema.displayDevice.retiredSecretHashes} ? ${secretHash})`
+						)
 					)
 				});
 
@@ -348,7 +357,13 @@ schemaBuilder.mutationFields((t) => ({
 			id: t.arg.id({ required: true })
 		},
 		resolve: async (query, root, args, ctx) => {
-			await updateDevice(ctx, args.id, { secretHash: null });
+			// Retires the secret held so far: the replaced SD card can't take the row back
+			const { secretHash, retiredSecretHashes: retired } = schema.displayDevice;
+			await updateDevice(ctx, args.id, {
+				secretHash: null,
+				retiredSecretHashes: sql`case when ${secretHash} is null then ${retired}
+					else ${retired} || to_jsonb(${secretHash}) end`
+			});
 
 			return db.query.displayDevice
 				.findFirst(query(await readable(ctx, args.id)))

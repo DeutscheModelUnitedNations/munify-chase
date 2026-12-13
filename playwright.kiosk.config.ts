@@ -5,10 +5,13 @@ import { DATABASE_URL, KIOSK_CLIENT_ID, OIDC_AUTHORITY, OIDC_PORT, PORT } from '
  * The Pi display kiosk end to end (`bun run test:e2e:kiosk`). Unlike the accessibility checks it
  * needs rows and sign ins, so it brings its own database (`chase_e2e`, rebuilt by
  * e2e/kiosk/prepare.ts on every run), its own dev server and its own mock OIDC port, and never
- * reuses a running dev server: the server has to trust the kiosk's token audience.
+ * reuses a running dev server: the server has to know the kiosk's client id.
  */
 export default defineConfig({
 	testDir: './e2e/kiosk',
+	// Its own folder: Playwright empties its output folder on start, and CI runs this after the
+	// accessibility checks, whose failure traces in test-results/ it would otherwise delete
+	outputDir: 'test-results/kiosk',
 	// One device, one database: the steps of a test build on each other
 	workers: 1,
 	retries: process.env.CI ? 1 : 0,

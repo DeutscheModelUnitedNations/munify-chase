@@ -10,6 +10,7 @@
 		missionControlConference
 	} from '#lib/components/missionControl/missionControlData.svelte';
 	import KioskFrame from './KioskFrame.svelte';
+	import { knownTimezone } from '#lib/helpers/timezone';
 
 	interface Props {
 		conferenceId: string;
@@ -21,8 +22,12 @@
 	let { conferenceId, selection, timezone }: Props = $props();
 
 	// The kiosk remounts this on another conference or timezone (see its {#key}): the live
-	// query and the polling bind to them once
-	const { id, zone } = untrack(() => ({ id: conferenceId, zone: timezone ?? browserTimezone() }));
+	// query and the polling bind to them once. "Today" follows the zone the clock shows: an
+	// unknown one falls back to the browser's there, so it does here too
+	const { id, zone } = untrack(() => ({
+		id: conferenceId,
+		zone: knownTimezone(timezone) ?? browserTimezone()
+	}));
 	const conference = await missionControlConference(id);
 	const pulse = livePulse(id, zone);
 </script>

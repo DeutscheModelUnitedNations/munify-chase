@@ -177,8 +177,11 @@ def discover() -> dict:
 
 
 def device_status(device_id: str) -> "str | None":
-    """"present", or "absent" only on a definitive 404 from
-    /api/kiosk/status, else None. Deliberately says nothing about
+    """"present", "absent" only on a definitive 404 from /api/kiosk/status,
+    "unknown" when CHASE answered anything else (a 429 included: anyone can
+    spend a display's rate budget, its id can be computed, so that must not
+    read as CHASE being down), None when CHASE could not be reached at all.
+    Deliberately says nothing about
     `revoked` (that endpoint only ever reports existence, not revocation —
     see its docstring). "absent" gates dropping the refresh token, so a
     network/server error must never read as it: a false positive would
@@ -189,7 +192,7 @@ def device_status(device_id: str) -> "str | None":
         with urllib.request.urlopen(url, timeout=10):
             return "present"
     except urllib.error.HTTPError as e:
-        return "absent" if e.code == 404 else None
+        return "absent" if e.code == 404 else "unknown"
     except Exception:
         return None
 

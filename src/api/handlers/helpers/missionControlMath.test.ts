@@ -68,6 +68,19 @@ describe('startOfDayIn', () => {
 		expect(startOfDayIn('Europe/Berlin', now).toISOString()).toBe('2026-03-28T23:00:00.000Z');
 	});
 
+	test('starts at the first moment of the day where the clocks skip midnight', () => {
+		// Santiago skips from 00:00 to 01:00 on 6 September 2026: the day starts at 01:00 (UTC-3)
+		const now = new Date('2026-09-06T16:00:00Z');
+		expect(startOfDayIn('America/Santiago', now).toISOString()).toBe('2026-09-06T04:00:00.000Z');
+	});
+
+	test('starts at midnight where the clocks go back at midnight', () => {
+		// Santiago goes back from 00:00 to 23:00 on 5 April 2026: the 4th gets a second 23:00, and
+		// the 5th starts at its only midnight, already UTC-4
+		const now = new Date('2026-04-05T16:00:00Z');
+		expect(startOfDayIn('America/Santiago', now).toISOString()).toBe('2026-04-05T04:00:00.000Z');
+	});
+
 	test("falls back to the server's midnight for an unknown timezone", () => {
 		const now = new Date('2026-12-11T12:00:00Z');
 		const server = new Date(now);

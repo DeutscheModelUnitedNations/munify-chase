@@ -415,6 +415,30 @@ test('reset pairing hands a display to its re-flashed Pi, settings and all', asy
 	await expect(row).not.toContainText('Waiting to pair');
 });
 
+test('the SD card a reset replaced never pairs again', async ({ browser, baseURL }) => {
+	test.setTimeout(120_000);
+	const { kiosk, admin, row, display } = await pairDisplay(browser, baseURL!, 'Mission Control');
+	await expect.poll(() => conferenceTitles(kiosk)).toEqual([CONFERENCE]);
+
+	admin.once('dialog', (dialog) => dialog.accept());
+	await row.getByRole('button', { name: 'Reset pairing' }).click();
+	await expect(row).toContainText('Waiting to pair');
+
+	// The old card, still signed in by staff, tries to take the waiting row back
+	const register = `mutation { registerDisplayDevice(id: "${display.id}") { id } }`;
+	const old = await (
+		await kiosk.request.post('/api/graphql', { data: { query: register } })
+	).json();
+	expect(old.errors?.length).toBeGreaterThan(0);
+	expect(await conferenceTitles(kiosk)).toEqual([]);
+	await expect(row).toContainText('Waiting to pair');
+
+	// Its replacement pairs
+	const replacement = await openDisplay(browser, baseURL!, newIdentity(display.id));
+	await expect.poll(() => conferenceTitles(replacement), { timeout: 30_000 }).toEqual([CONFERENCE]);
+	await expect(row).not.toContainText('Waiting to pair');
+});
+
 /** Every committee in a suspension until two hours from now; that time, as `timeZone` shows it */
 async function suspendCommittees(timeZone: string) {
 	const until = new Date(Date.now() + 2 * 60 * 60 * 1000);

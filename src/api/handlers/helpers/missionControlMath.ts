@@ -112,9 +112,18 @@ export function startOfDayIn(timezone: string | null | undefined, now = new Date
 		start.setHours(0, 0, 0, 0);
 		return start;
 	}
-	const local = new Date(now.getTime() + offsetAt(timezone, now));
-	const midnightWall = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
-	// the offset at midnight itself, which differs from now's on a day the clocks change
-	const guess = midnightWall - offsetAt(timezone, new Date(midnightWall));
-	return new Date(midnightWall - offsetAt(timezone, new Date(guess)));
+	const day = (at: number) => {
+		const local = new Date(at + offsetAt(timezone, new Date(at)));
+		return Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+	};
+	const midnightWall = day(now.getTime());
+	// Midnight under the offset before and after it, which differ on a day the clocks change. The
+	// earliest that is on this day: where the clocks skip midnight, the one before is still the
+	// day before, and the day starts at the change
+	const before = midnightWall - offsetAt(timezone, new Date(midnightWall));
+	const after = midnightWall - offsetAt(timezone, new Date(before));
+	const start = [Math.min(before, after), Math.max(before, after)].find(
+		(at) => day(at) === midnightWall
+	);
+	return new Date(start ?? after);
 }

@@ -14,7 +14,8 @@ CREATE TABLE "display_device" (
 	"view" "display_device_view" DEFAULT 'COMMITTEE_GRID'::"display_device_view" NOT NULL,
 	"mission_control_tiles" jsonb,
 	"provisioned_by_user_id" text,
-	"secret_hash" text
+	"secret_hash" text,
+	"retired_secret_hashes" jsonb DEFAULT '[]' NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "display_device" ADD CONSTRAINT "display_device_conference_id_conference_id_fkey" FOREIGN KEY ("conference_id") REFERENCES "conference"("id") ON DELETE SET NULL;--> statement-breakpoint

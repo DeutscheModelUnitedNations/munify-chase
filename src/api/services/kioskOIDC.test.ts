@@ -43,12 +43,12 @@ beforeEach(() => upsertUserFromClaims.mockReset());
 let issuedAt = Math.floor(Date.now() / 1000) - 60;
 
 /** A token signed by the provider, each one issued a second after the last */
-const signed = (claims: JWTPayload, audience: string) =>
+const signed = (claims: JWTPayload, audience: string, subject = 'user') =>
 	new SignJWT({ email: 'user@dmun.de', ...claims })
 		.setProtectedHeader({ alg: 'RS256', kid: 'test' })
 		.setIssuer(ISSUER)
 		.setAudience(audience)
-		.setSubject('user')
+		.setSubject(subject)
 		.setIssuedAt(++issuedAt)
 		.setExpirationTime('1h')
 		.sign(privateKey);
@@ -99,6 +99,17 @@ describe('kioskOIDCHandle', () => {
 	test("takes the display app's token from the cookie for a display's", async () => {
 		const locals = await handled(cookie(await accessToken(DISPLAY_APP)));
 		expect(locals.isKioskSession).toBe(true);
+	});
+
+	test("never takes another person's ID token claims into a display session", async () => {
+		const bob = await signed({ client_id: DISPLAY_APP }, SHARED_RESOURCE, 'bob');
+		const aliceId = await signed({ azp: DISPLAY_APP }, DISPLAY_APP, 'alice');
+		const locals = await handled({
+			cookies: { auth_oidc_id_token: aliceId },
+			headers: { authorization: `Bearer ${bob}` }
+		});
+		expect(locals.isKioskSession).toBe(true);
+		expect(locals.oidc?.user.sub).toBe('bob');
 	});
 
 	test('knows which display it is by the display cookie, and only a display', async () => {

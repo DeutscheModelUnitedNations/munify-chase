@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { m } from '#lib/paraglide/messages';
-	import { clearTokens } from '#lib/platform/oidc';
+	import { signOut } from '#lib/platform/oidc';
 	import { userInitials } from '#lib/components/initials';
 
 	interface Props {
@@ -51,12 +50,7 @@
 			</a>
 		</li>
 		<li>
-			<button
-				onclick={() => {
-					clearTokens();
-					goto('/');
-				}}
-			>
+			<button onclick={signOut}>
 				<i aria-hidden="true" class="ph-duotone ph-sign-out"></i>
 				{m.launcherSignOut()}
 			</button>

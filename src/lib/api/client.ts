@@ -18,7 +18,16 @@ import { optimistic, updates } from './optimisticUpdateHandlers';
 import { setWsConnected, DISCONNECT_GRACE_MS } from '#lib/state/connection.svelte';
 import { createClient as createWSClient } from 'graphql-ws';
 import { PUBLIC_API_URL } from '$app/env/public';
-import { getCachedAccessToken } from '#lib/platform/oidc';
+import {
+	accessTokenNeedsRefresh,
+	getCachedAccessToken,
+	hasStoredSession,
+	refreshTokens
+} from '#lib/platform/oidc';
+import { isTauri } from '#lib/platform/index';
+import { recoverSession } from '#lib/platform/session.svelte';
+import { nativeAuthExchange } from './nativeAuthExchange';
+import { reconnectOnResume, waitForReconnect } from './wsReconnect';
 import { isLocalConferenceActive } from '#lib/state/localDemo.svelte';
 import {
 	hasClearOfflineCacheMarker,
@@ -235,14 +244,23 @@ if (browser) {
 		localDemoExchange
 	);
 
+	// The native client authenticates with a bearer token instead of the web's session
+	// cookie. Behind the demo exchange, so the offline demo never asks to sign in.
+	if (isTauri()) exchanges.push(nativeAuthExchange);
+
 	const pendingNonSubscriptions = new Map<
 		number,
 		{ sink: { error?: (err: unknown) => void }; unsubscribe: () => void }
 	>();
 
 	let wsConnected = false;
+	let recoverSessionSettled: Promise<void> = Promise.resolve();
 	let everConnected = false;
 	let pendingErrorTimer: ReturnType<typeof setTimeout> | null = null;
+	let activeSocket: WebSocket | null = null;
+	let pongTimeout: ReturnType<typeof setTimeout> | null = null;
+
+	reconnectOnResume();
 
 	const wsClient = createWSClient({
 		url: wsUrl,
@@ -250,11 +268,37 @@ if (browser) {
 		// server always rejects its handshake with "Must be logged in" — retrying that
 		// forever would just spin a permanent reconnect loop.
 		shouldRetry: () => !isLocalConferenceActive(),
-		connectionParams: () => {
+		// Never give up (the default stops after 5 attempts); see wsReconnect.ts.
+		retryAttempts: Infinity,
+		retryWait: async (retries) => {
+			await waitForReconnect(retries);
+			// Reconnect with the token a running session recovery is getting.
+			if (isTauri()) await recoverSessionSettled;
+		},
+		// Ping every 10 s and drop the socket if no pong follows: after sleep or a network
+		// change the old TCP connection can look open while nothing gets through anymore.
+		keepAlive: 10_000,
+		connectionParams: async () => {
+			if (isTauri() && accessTokenNeedsRefresh()) await refreshTokens();
 			const token = getCachedAccessToken();
 			return token ? { Authorization: `Bearer ${token}` } : {};
 		},
 		on: {
+			opened: (socket) => {
+				activeSocket = socket as WebSocket;
+			},
+			ping: (received) => {
+				if (received) return;
+				pongTimeout = setTimeout(() => {
+					if (activeSocket?.readyState === WebSocket.OPEN) activeSocket.close(4408, 'Pong timeout');
+				}, 5_000);
+			},
+			pong: (received) => {
+				if (received && pongTimeout) {
+					clearTimeout(pongTimeout);
+					pongTimeout = null;
+				}
+			},
 			connected: () => {
 				if (pendingErrorTimer !== null) {
 					clearTimeout(pendingErrorTimer);
@@ -269,7 +313,16 @@ if (browser) {
 					reexecuteActiveQueries();
 				}
 			},
-			closed: () => {
+			closed: (event) => {
+				activeSocket = null;
+				if (pongTimeout) clearTimeout(pongTimeout);
+				pongTimeout = null;
+				// The server refuses the connection_init of an invalid or expired token with
+				// 4403. Recover the session (refresh, or ask to sign in) before the next attempt.
+				const code = (event as CloseEvent | undefined)?.code;
+				if (code === 4403 && isTauri() && hasStoredSession() && !isLocalConferenceActive()) {
+					recoverSessionSettled = recoverSession(`WebSocket closed: ${code} Forbidden`);
+				}
 				wsConnected = false;
 				setWsConnected(false);
 				if (pendingErrorTimer !== null) return;
@@ -327,12 +380,8 @@ export const urqlClient = new Client({
 	// check for session timeouts?
 	// fetchSubscriptions: true, // subscriptions via SSE (default yoga implementation)
 	exchanges,
-	fetchOptions: () => {
-		const headers: Record<string, string> = {};
-		const token = getCachedAccessToken();
-		if (token) headers['Authorization'] = `Bearer ${token}`;
-		return { credentials: 'include', headers };
-	},
+	// The native client's bearer token is added by nativeAuthExchange.
+	fetchOptions: () => ({ credentials: 'include' }),
 	requestPolicy: 'cache-and-network'
 });
 

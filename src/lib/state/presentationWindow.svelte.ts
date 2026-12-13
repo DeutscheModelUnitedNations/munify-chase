@@ -45,7 +45,9 @@ async function openTauriPresentation(url: string): Promise<void> {
 		url,
 		title: 'MUNify CHASE – Presentation',
 		width: 1280,
-		height: 720
+		height: 720,
+		// Let the page's own drag and drop work instead of the webview catching files
+		dragDropEnabled: false
 	});
 	void win.once('tauri://created', () => {
 		isOpen = true;

@@ -10,7 +10,12 @@
 				"label": "main",
 				"title": "MUNify CHASE",
 				"url": "/",
-				"width": 1280
+				"width": 1280,
+				"minWidth": 800,
+				"minHeight": 560,
+				"center": true,
+				"visible": false,
+				"dragDropEnabled": false
 			}
 		]
 	},

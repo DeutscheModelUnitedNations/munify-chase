@@ -20,6 +20,14 @@ describe('chartConfig', () => {
 		});
 	});
 
+	it('labels the value axis with the given format', () => {
+		const config = chartConfig({ ...input('bar'), formatValue: (value) => `${value}s` });
+		const ticks = (config.options?.scales?.x?.ticks ?? {}) as { callback?: (v: number) => string };
+		expect(ticks.callback?.(5)).toBe('5s');
+		const plain = chartConfig(input('bar')).options?.scales?.x?.ticks as object;
+		expect(plain).not.toHaveProperty('callback');
+	});
+
 	it('cuts out the doughnut only', () => {
 		expect(chartConfig(input('doughnut')).options).toMatchObject({ cutout: '60%' });
 		expect(chartConfig(input('pie')).options).toMatchObject({ cutout: 0, scales: undefined });

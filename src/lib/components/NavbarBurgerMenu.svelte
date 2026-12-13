@@ -10,6 +10,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { registerCommands } from '#lib/commands/registry.svelte';
+	import { isTauri } from '#lib/platform/index';
+	import { signOut as signOutNative } from '#lib/platform/oidc';
 	import { getLocale, locales, setLocale } from '#lib/paraglide/runtime';
 	import { toggleTheme } from '#lib/utils/theme.svelte';
 	import { userInitials } from './initials';
@@ -137,9 +139,15 @@
 			group: 'global',
 			icon: 'sign-out',
 			visible: () => !!signOutHref,
-			run: () => (window.location.href = signOutHref!)
+			run: handleSignOut
 		}
 	]);
+
+	/** The native client has no server-side /logout, it signs out in the app */
+	function handleSignOut() {
+		if (isTauri()) void signOutNative();
+		else window.location.href = signOutHref!;
+	}
 </script>
 
 {#snippet userHeader()}
@@ -217,11 +225,18 @@
 	<div class="divider my-0"></div>
 	<ul class="menu w-full p-2">
 		<li>
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- fixed app-level route -->
-			<a {href} class="btn btn-sm btn-soft btn-error justify-start">
-				<i aria-hidden="true" class="ph-fill ph-sign-out w-6 text-center"></i>
-				{m.launcherSignOut()}
-			</a>
+			{#if isTauri()}
+				<button class="btn btn-sm btn-soft btn-error justify-start" onclick={handleSignOut}>
+					<i aria-hidden="true" class="ph-fill ph-sign-out w-6 text-center"></i>
+					{m.launcherSignOut()}
+				</button>
+			{:else}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- fixed app-level route -->
+				<a {href} class="btn btn-sm btn-soft btn-error justify-start">
+					<i aria-hidden="true" class="ph-fill ph-sign-out w-6 text-center"></i>
+					{m.launcherSignOut()}
+				</a>
+			{/if}
 		</li>
 	</ul>
 {/snippet}

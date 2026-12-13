@@ -49,9 +49,9 @@
 					class="hover:bg-base-200 flex items-start gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors"
 					onclick={() => (clauseId = option.id)}
 				>
-					<span class="shrink-0 font-mono font-semibold opacity-60"
-						>{operative.indexOf(option) + 1}.</span
-					>
+					<span class="shrink-0 font-mono font-semibold opacity-60">
+						{operative.indexOf(option) + 1}.
+					</span>
 					<span class="line-clamp-1 flex-1">{getFirstTextContent(option)}</span>
 				</button>
 			{:else}

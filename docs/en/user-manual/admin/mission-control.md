@@ -25,13 +25,12 @@ Every committee gets a card with its abbreviation, name, active agenda item and 
 
 ## Insight tiles
 
-Next to the committees, tiles show what's happening across the conference. A tile only appears when it has data to show.
+Next to the committees, tiles show what's happening across the conference. A tile only appears when it has data to show and is chosen for this screen.
 
 **Right now**
 
 - **Votes in progress**: committees with an open vote.
 - **Speaking now**: who holds the floor in each committee.
-- **Speakers list**: the queue of a committee with an open, non-empty speakers list.
 - **Attendance**: share of delegates present, for example "42 of 56 delegates present".
 
 **Today**
@@ -44,10 +43,15 @@ Next to the committees, tiles show what's happening across the conference. A til
 - **Recently adopted**: the latest adopted resolutions.
 - **Committee activity**: speaking time per committee.
 - **Speaking time by region** and **Speaking time by type**.
+- **Speeches and points of information**: speaking time on the speakers list against points of information.
 - **Resolution status** and **Amendment activity**.
 - **Papers awaiting vote** and **Papers per committee**.
 - **Conference at a glance**: **Delegates**, **Committees**, **Speeches (all-time)** and **Resolutions (all-time)**.
 
-Committee data updates live. The statistics refresh every minute, and the tiles reshuffle every 45 seconds so a wall display stays interesting. Charts may switch between chart types when they move.
+Committee data updates live and the statistics refresh every minute. Tiles keep their place, so a glance from across the room finds each one where it was.
+
+## Choosing tiles
+
+By default Mission Control shows the tiles under **Right now** plus **Today so far**, **Recently adopted**, **Closest vote today** and **Longest speech today**. Click the sliders button next to the clock and tick the tiles this screen should show. Charts such as **Speaking time by region** offer a chart type below their checkbox. The choice is saved in the browser, so set it up once on the computer that drives the projector.
 
 When a committee adopts a resolution, Mission Control celebrates with confetti and a banner for 45 seconds.

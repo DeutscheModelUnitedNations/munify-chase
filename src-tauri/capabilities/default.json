@@ -6,6 +6,8 @@
 		"core:default",
 		"core:window:allow-show",
 		"core:window:allow-set-focus",
+		"core:window:allow-unminimize",
+		"core:window:allow-set-fullscreen",
 		"core:webview:allow-create-webview-window",
 		"opener:default",
 		"opener:allow-open-url",

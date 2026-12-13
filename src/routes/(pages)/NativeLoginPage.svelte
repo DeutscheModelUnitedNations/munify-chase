@@ -1,17 +1,21 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { getCachedAccessToken, tauriLogin } from '#lib/platform/oidc';
-	import chaseLogo from '#assets/logo/svg/chase_logo_blue_text.svg';
+	import { resolve } from '$app/paths';
+	import { m } from '#lib/paraglide/messages';
+	import { hasStoredSession, tauriLogin } from '#lib/platform/oidc';
+	import { LOCAL_CONFERENCE_ID } from '#lib/state/localDemo.svelte';
+	import { Logo } from '@deutschemodelunitednations/munify-brand';
 
 	type LoginState = 'idle' | 'loading' | 'error';
 	let loginState = $state<LoginState>('idle');
 	let errorMessage = $state('');
+	let online = $state(typeof navigator === 'undefined' ? true : navigator.onLine);
 	let abortController: AbortController | undefined;
 
 	onMount(() => {
-		if (getCachedAccessToken()) {
-			goto('/app');
+		if (hasStoredSession()) {
+			goto(resolve('/app/(launcher)'));
 		}
 	});
 
@@ -21,7 +25,7 @@
 		errorMessage = '';
 		try {
 			await tauriLogin(abortController.signal);
-			goto('/app');
+			goto(resolve('/app/(launcher)'));
 		} catch (e) {
 			if (e instanceof DOMException && e.name === 'AbortError') {
 				loginState = 'idle';
@@ -39,37 +43,47 @@
 	}
 </script>
 
+<svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
+
 <div class="flex min-h-screen flex-col items-center justify-center gap-10 p-8">
-	<img src={chaseLogo} alt="MUNify CHASE" class="w-72" />
+	<Logo product="chase" class="h-16 w-auto" label="MUNify CHASE" />
 
-	<div class="text-center">
-		<p class="text-base-content/60 mt-1 text-lg">Conference management for Model UN</p>
-	</div>
+	<p class="text-base-content/70 text-center text-lg">{m.nativeLoginTagline()}</p>
 
-	{#if loginState === 'idle'}
-		<button class="btn btn-primary btn-wide text-base" onclick={handleSignIn}>
-			<i class="fas fa-right-to-bracket mr-2"></i>
-			Sign in
-		</button>
-	{:else if loginState === 'loading'}
-		<div class="flex flex-col items-center gap-3">
-			<span class="loading loading-spinner loading-lg"></span>
-			<p class="text-base-content/60">Opening browser…</p>
-			<p class="text-base-content/40 text-sm">
-				Complete sign-in in the browser window that opened.
-			</p>
-			<button class="btn btn-ghost btn-sm mt-2" onclick={handleCancel}>Cancel</button>
+	{#if !online}
+		<div class="alert alert-warning max-w-md" role="status">
+			<i aria-hidden="true" class="ph-fill ph-wifi-slash"></i>
+			<span>{m.nativeLoginOffline()}</span>
 		</div>
-	{:else if loginState === 'error'}
-		<div class="flex flex-col items-center gap-4">
-			<div class="alert alert-error max-w-md">
-				<i class="fas fa-circle-exclamation shrink-0"></i>
-				<span>Login failed: {errorMessage}</span>
-			</div>
-			<button class="btn btn-primary btn-wide" onclick={handleSignIn}>
-				<i class="fas fa-rotate-right mr-2"></i>
-				Try again
+	{/if}
+
+	{#if loginState === 'loading'}
+		<div class="flex flex-col items-center gap-3" role="status">
+			<span class="loading loading-spinner loading-lg" aria-hidden="true"></span>
+			<p class="text-base-content/70">{m.nativeLoginWaitingForBrowser()}</p>
+			<p class="text-base-content/70 text-sm">{m.nativeLoginCompleteInBrowser()}</p>
+			<button class="btn btn-ghost btn-sm mt-2" onclick={handleCancel}>
+				{m.nativeLoginCancel()}
 			</button>
+		</div>
+	{:else}
+		<div class="flex flex-col items-center gap-4">
+			{#if loginState === 'error'}
+				<div class="alert alert-error max-w-md" role="alert">
+					<i aria-hidden="true" class="ph-fill ph-warning-circle"></i>
+					<span>{m.nativeLoginFailed({ error: errorMessage })}</span>
+				</div>
+			{/if}
+			<button class="btn btn-primary btn-wide text-base" onclick={handleSignIn} disabled={!online}>
+				<i aria-hidden="true" class="ph-duotone ph-sign-in"></i>
+				{loginState === 'error' ? m.nativeLoginTryAgain() : m.nativeLoginSignIn()}
+			</button>
+			<a
+				class="btn btn-ghost btn-sm"
+				href={resolve('/app/[conferenceId]/mission-control', { conferenceId: LOCAL_CONFERENCE_ID })}
+			>
+				{m.homeOfflineButtonLabel()}
+			</a>
 		</div>
 	{/if}
 </div>

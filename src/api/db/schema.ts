@@ -114,7 +114,9 @@ export const committee = snakeCase.table(
 		presentationResolutionFontSize: smallint().notNull().default(16),
 		displayRegionalGroups: boolean().notNull().default(false),
 		presentationShowRequests: boolean().notNull().default(true),
-		lastResolutionAdoptionDate: timestamp({ mode: 'date' })
+		lastResolutionAdoptionDate: timestamp({ mode: 'date' }),
+		// The General Assembly: observer states vote on procedural matters here (and only here).
+		observersVoteOnProcedure: boolean().notNull().default(false)
 	},
 	(t) => [unique().on(t.conferenceId, t.name), unique().on(t.conferenceId, t.abbreviation)]
 );
@@ -127,7 +129,12 @@ export const conferenceUserType = pgEnum('conference_user_type', [
 	'NON_STATE_ACTOR'
 ]);
 
-export const representationType = pgEnum('representation_type', ['DELEGATION', 'NSA', 'UN']);
+export const representationType = pgEnum('representation_type', [
+	'DELEGATION',
+	'NSA',
+	'UN',
+	'OBSERVER'
+]);
 export const regionalGroup = pgEnum('regional_group', [
 	'AFRICA',
 	'ASIA_PACIFIC',
@@ -351,6 +358,8 @@ export const votingSession = snakeCase.table('voting_session', {
 	mode: votingMode().notNull(),
 	voteName: text(),
 	majority: votingMajorityType().notNull(),
+	// Observer states never vote on substance; existing votes count as substantive.
+	substantive: boolean().notNull().default(true),
 	withAbstentions: boolean().notNull().default(false),
 	majorityAmount: integer().notNull(),
 	currentStage: votingStage(),

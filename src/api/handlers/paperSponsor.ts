@@ -3,6 +3,7 @@ import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } 
 import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
+import { assertSeatAuthorsPapers } from './helpers/scopedLookups';
 import { GraphQLError } from 'graphql';
 import { chairsCommittee, paperWithAbility, type ResolverContext } from './helpers/paperAccess';
 import { assertSponsoringOpen, chairNamedMember } from './helpers/paperRules';
@@ -70,6 +71,7 @@ schemaBuilder.mutationFields((t) => ({
 						missing: 'Committee member ID required for chair sponsorship'
 					})
 				: await ownSponsoringMember({ ctx, paper });
+			await assertSeatAuthorsPapers(committeeMemberId);
 
 			const createdId = await db
 				.insert(schema.paperSponsor)

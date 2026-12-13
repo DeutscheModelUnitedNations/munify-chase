@@ -5,6 +5,7 @@ import {
 } from '@deutschemodelunitednations/munify-resolution-editor/schema';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
 import type { schema } from '#api/db/db';
+import { seatRights } from '#lib/helpers/seatRights';
 
 type PaperStatus = typeof schema.resolutionPaper.$inferSelect.status;
 type ConferenceUserType = typeof schema.conferenceUser.$inferSelect.conferenceUserType;
@@ -93,6 +94,16 @@ export function requiredSponsors({
 	thresholdPercent: number;
 }) {
 	return Math.ceil(presentDelegations * (thresholdPercent / 100));
+}
+
+/**
+ * Observer states may not submit working papers or amendments, nor count as sponsors
+ * (§ 8 Abs. 4, § 17 Abs. 4). They may still present them and edit with a share code.
+ */
+export function assertAuthorsPapers(representationType: string) {
+	if (!seatRights({ representationType }).authorsPapers) {
+		throw new GraphQLError('Observer states cannot submit or sponsor papers and amendments');
+	}
 }
 
 /** The committee member a chair names for a sponsorship, which they must name. */

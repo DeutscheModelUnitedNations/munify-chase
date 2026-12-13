@@ -17,6 +17,7 @@ import {
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
+import { assertSeatAuthorsPapers } from './helpers/scopedLookups';
 import { GraphQLError } from 'graphql';
 import { readPaperJson } from '#api/yjs/server';
 import { detachFromDelegator } from '#api/services/link/detach';
@@ -406,6 +407,7 @@ schemaBuilder.mutationFields((t) => ({
 			const { creatorCommitteeMemberId, status, editorConferenceUserIds } = chair
 				? await chairCreator(args)
 				: await memberCreator({ ctx, committeeId: args.committeeId });
+			await assertSeatAuthorsPapers(creatorCommitteeMemberId);
 
 			await db.transaction(async (tx) => {
 				await tx.insert(schema.resolutionPaper).values({

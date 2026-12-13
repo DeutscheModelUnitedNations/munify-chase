@@ -1,4 +1,5 @@
 import { GraphQLError } from 'graphql';
+import { votesIn } from '#lib/helpers/seatRights';
 
 type VotingMode = 'SHOW_OF_HANDS' | 'ROLL_CALL' | 'DEVICE_BASED';
 type VotingStage = 'PRO' | 'CON' | 'ABSTAIN' | 'EVALUATION';
@@ -102,4 +103,24 @@ export function deviceVoterSeat({
 		throw new GraphQLError('Delegate is not a member of this committee');
 	}
 	return seat.id;
+}
+
+/** Refuses a vote from a seat that has none in this kind of vote (an observer, on substance). */
+export function assertVotesIn({
+	seat,
+	substantive
+}: {
+	seat: {
+		representation: { type: string };
+		committee: { observersVoteOnProcedure: boolean };
+	};
+	substantive: boolean;
+}) {
+	if (!votesIn({ representationType: seat.representation.type }, seat.committee, substantive)) {
+		throw new GraphQLError(
+			substantive
+				? 'Observer states have no vote in substantive votes'
+				: 'This seat has no vote in this committee'
+		);
+	}
 }

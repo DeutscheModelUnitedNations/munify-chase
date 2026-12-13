@@ -28,7 +28,8 @@ const Input = schemaBuilder.inputType('ImportData', {
 					fields: (t) => ({
 						id: t.id({ required: true }),
 						name: t.string({ required: true }),
-						abbreviation: t.string({ required: true })
+						abbreviation: t.string({ required: true }),
+						observersVoteOnProcedure: t.boolean()
 					})
 				})
 			],

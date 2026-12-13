@@ -8,7 +8,8 @@ import {
 	draftResolutionNumber,
 	needsChairCheck,
 	paperMetaUpdate,
-	requiredSponsors
+	requiredSponsors,
+	assertAuthorsPapers
 } from './paperRules';
 
 describe('assertSponsoringOpen', () => {
@@ -134,5 +135,12 @@ describe('chairNamedMember', () => {
 		expect(() => chairNamedMember({ committeeMemberId: null, missing: 'name one' })).toThrow(
 			'name one'
 		);
+	});
+});
+
+describe('assertAuthorsPapers', () => {
+	test('refuses observer states, lets delegations author', () => {
+		expect(() => assertAuthorsPapers('OBSERVER')).toThrow('Observer states');
+		expect(() => assertAuthorsPapers('DELEGATION')).not.toThrow();
 	});
 });

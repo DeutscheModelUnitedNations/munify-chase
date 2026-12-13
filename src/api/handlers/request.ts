@@ -6,6 +6,7 @@ import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { eq } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { nanoidValidation } from '#lib/helpers/nanoid';
+import { filesDelegateMotions } from '#lib/helpers/seatRights';
 import {
 	findCommittee,
 	findOwnConferenceUser,
@@ -128,20 +129,37 @@ async function assertManualSeat({
 	delegatesOnly
 }: {
 	seat: { committeeMemberId: string } | { conferenceMemberId: string };
-	committee: { id: string; conferenceId: string };
+	committee: { id: string; conferenceId: string; observersVoteOnProcedure: boolean };
 	delegatesOnly: boolean;
 }) {
 	if ('committeeMemberId' in seat) {
-		await db.query.committeeMember
-			.findFirst({ where: { id: seat.committeeMemberId, committeeId: committee.id } })
+		const member = await db.query.committeeMember
+			.findFirst({
+				where: { id: seat.committeeMemberId, committeeId: committee.id },
+				with: { representation: true }
+			})
 			.then(assertFindFirstExists);
+		// Observer states outside the General Assembly get no delegates-only types
+		assertRequestTypeFor({
+			requestType: { delegatesOnly },
+			filesDelegateMotions: filesDelegateMotions({
+				conferenceUserType: 'DELEGATE',
+				representationType: member.representation.type,
+				observersVoteOnProcedure: committee.observersVoteOnProcedure
+			}),
+			refused: member.representation.type
+		});
 		return;
 	}
 	await db.query.conferenceMember
 		.findFirst({ where: { id: seat.conferenceMemberId, conferenceId: committee.conferenceId } })
 		.then(assertFindFirstExists);
 	// Conference members are the NSAs, who never get delegates-only types
-	assertRequestTypeFor({ requestType: { delegatesOnly }, conferenceUserType: 'NON_STATE_ACTOR' });
+	assertRequestTypeFor({
+		requestType: { delegatesOnly },
+		filesDelegateMotions: false,
+		refused: 'NSA'
+	});
 }
 
 /** A pending request the caller may resolve (`update`) or withdraw (`delete`). */
@@ -199,10 +217,25 @@ schemaBuilder.mutationFields((t) => ({
 			const self = await findOwnConferenceUser(ctx, committee.conferenceId).then(
 				assertFindFirstExists
 			);
-			assertRequestTypeFor({ requestType, conferenceUserType: self.conferenceUserType });
 			await assertSeatedIn({
 				committeeMemberId: self.committeeMemberId,
 				committeeId: committee.id
+			});
+			const ownSeat = self.committeeMemberId
+				? await db.query.committeeMember.findFirst({
+						where: { id: self.committeeMemberId },
+						with: { representation: true }
+					})
+				: undefined;
+			assertRequestTypeFor({
+				requestType,
+				filesDelegateMotions: filesDelegateMotions({
+					conferenceUserType: self.conferenceUserType,
+					representationType: ownSeat?.representation.type,
+					observersVoteOnProcedure: committee.observersVoteOnProcedure
+				}),
+				refused:
+					self.conferenceUserType === 'NON_STATE_ACTOR' ? 'NSA' : ownSeat?.representation.type
 			});
 
 			// The chairs may already have queued this type for the delegate's seat

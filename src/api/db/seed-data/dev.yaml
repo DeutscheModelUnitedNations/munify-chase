@@ -220,7 +220,6 @@ conferences:
           - UY
           - US
           - UZ
-          - VA
           - VC
           - VE
           - VN
@@ -230,6 +229,10 @@ conferences:
           - ZA
           - ZM
           - ZW
+        observersVoteOnProcedure: true
+        observers:
+          - VA
+          - PS
 
       - name: Security Council
         abbreviation: SC

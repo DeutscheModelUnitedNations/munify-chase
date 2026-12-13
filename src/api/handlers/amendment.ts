@@ -25,7 +25,7 @@ import {
 import { paperWithAbility, type ResolverContext } from './helpers/paperAccess';
 import { acceptedStatus, amendmentTargets, applyAmendment } from './helpers/amendmentRules';
 import { requiredSponsors } from './helpers/paperRules';
-import { countPresentDelegations } from './helpers/scopedLookups';
+import { assertSeatAuthorsPapers, countPresentVoters } from './helpers/scopedLookups';
 
 abilityBuilder.amendment.allow('read').when((ctx) => {
 	return {
@@ -121,7 +121,7 @@ async function assertEnoughSponsors({ id, committeeId }: { id: string; committee
 	const committee = await db.query.committee
 		.findFirst({ where: { id: committeeId } })
 		.then(assertFindFirstExists);
-	const presentDelegations = await countPresentDelegations(committeeId);
+	const presentDelegations = await countPresentVoters(committeeId);
 	const required = requiredSponsors({
 		presentDelegations,
 		thresholdPercent: committee.paperSupportThreshold
@@ -199,6 +199,7 @@ schemaBuilder.mutationFields((t) => ({
 		},
 		resolve: async (query, _root, args, ctx) => {
 			const { proposerCommitteeMemberId, status } = await newAmendmentProposal({ ctx, args });
+			await assertSeatAuthorsPapers(proposerCommitteeMemberId);
 
 			await db.transaction(async (tx) => {
 				await tx.insert(schema.amendment).values({

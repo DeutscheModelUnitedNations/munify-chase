@@ -47,6 +47,17 @@
 								"name": {
 									"description": "Name of the committee",
 									"type": "string"
+								},
+								"observers": {
+									"items": {
+										"description": "Observer states seated in this committee by their ISO 3166-1 alpha-2 codes",
+										"type": "string"
+									},
+									"type": "array"
+								},
+								"observersVoteOnProcedure": {
+									"description": "Observer states vote on procedure here (the General Assembly)",
+									"type": "boolean"
 								}
 							},
 							"required": ["name", "abbreviation", "agendaItems", "countries"],

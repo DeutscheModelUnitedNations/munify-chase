@@ -59,11 +59,27 @@ async function remoteResult({
 	};
 }
 
+/**
+ * Whether the server renders the offline demo. The server's one urql client keeps live
+ * queries active across requests and re-runs one when the same query comes in again, after
+ * the render that asked has moved on, where `page.url` throws. Demo queries are answered
+ * synchronously and never stay active, so such a re-run is always a real conference's.
+ * Throwing here instead would end the client's stream, and every later query of every user
+ * would wait forever.
+ */
+function rendersLocalDemo() {
+	try {
+		return isLocalConferenceActive();
+	} catch {
+		return false;
+	}
+}
+
 function serverResult(operation: Operation) {
 	// we cannot do subscriptions on the server yet https://github.com/sveltejs/kit/pull/12973#issuecomment-2981290155
 	// for SSR we return empty here and let the fetchExchange handle it in the browser
 	if (operation.kind === 'subscription') return empty;
-	if (isLocalConferenceActive()) return fromValue(localDemoResult(operation));
+	if (rendersLocalDemo()) return fromValue(localDemoResult(operation));
 	const caller = REMOTE_FUNCTIONS[operation.kind];
 	return caller ? fromPromise(remoteResult({ operation, caller })) : empty;
 }

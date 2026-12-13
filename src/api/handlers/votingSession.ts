@@ -27,6 +27,7 @@ import { givenFields, hasFields } from './helpers/givenFields';
 import {
 	assertActiveSession,
 	assertDeviceWindowOpen,
+	assertVotesIn,
 	deviceVoterSeat,
 	votingSessionStart
 } from './helpers/votingRules';
@@ -107,20 +108,33 @@ async function findActiveSession(tx: Transaction, sessionId: string) {
 	return session;
 }
 
-/** Records a seat's vote, replacing the one it cast before. Returns the vote's id. */
+/**
+ * Records a seat's vote, replacing the one it cast before. Returns the vote's id. Every vote goes
+ * through here, so this is where a seat without a vote in this kind of vote (an observer state in a
+ * substantive one) is refused.
+ */
 async function upsertVote({
 	tx,
 	id,
 	sessionId,
+	substantive,
 	committeeMemberId,
 	vote
 }: {
 	tx: Transaction;
 	id: string | undefined;
 	sessionId: string;
+	substantive: boolean;
 	committeeMemberId: string;
 	vote: typeof schema.votingVote.$inferInsert.vote;
 }) {
+	const seat = await tx.query.committeeMember
+		.findFirst({
+			where: { id: committeeMemberId },
+			with: { representation: true, committee: true }
+		})
+		.then(assertFindFirstExists);
+	assertVotesIn({ seat, substantive });
 	const existing = await tx.query.votingVote.findFirst({
 		where: { votingSessionId: sessionId, committeeMemberId }
 	});
@@ -168,6 +182,8 @@ schemaBuilder.mutationFields((t) => ({
 			majority: t.arg({ type: majorityEnum, required: true }),
 			majorityAmount: t.arg.int({ required: true }),
 			withAbstentions: t.arg.boolean({ required: true }),
+			// Observer states vote only in procedural votes; omitted means substantive.
+			substantive: t.arg.boolean(),
 			voteName: t.arg.string(),
 			currentStage: t.arg({ type: stageEnum }),
 			deviceVotingWindowSeconds: t.arg.int()
@@ -194,6 +210,7 @@ schemaBuilder.mutationFields((t) => ({
 						majority: args.majority,
 						majorityAmount: args.majorityAmount,
 						withAbstentions: args.withAbstentions,
+						substantive: args.substantive ?? true,
 						voteName: args.voteName ?? null,
 						...votingSessionStart({ ...args, now: new Date() })
 					})
@@ -263,8 +280,8 @@ schemaBuilder.mutationFields((t) => ({
 			const resultId = await db.transaction(async (tx) => {
 				// Defense in depth: only accept votes for the session the committee is currently
 				// running, so stale clients cannot write votes into a superseded session.
-				await findActiveSession(tx, args.sessionId);
-				return upsertVote({ tx, ...args });
+				const session = await findActiveSession(tx, args.sessionId);
+				return upsertVote({ tx, ...args, substantive: session.substantive });
 			});
 
 			return db.query.votingVote
@@ -305,6 +322,7 @@ schemaBuilder.mutationFields((t) => ({
 					tx,
 					id: args.id,
 					sessionId: args.sessionId,
+					substantive: session.substantive,
 					committeeMemberId,
 					vote: args.vote
 				});

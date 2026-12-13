@@ -11,6 +11,7 @@ import { isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
+import { seatRights } from '#lib/helpers/seatRights';
 import { customAlphabet } from 'nanoid';
 import { paperTeamOrCreator } from './helpers/paperAccess';
 
@@ -118,9 +119,17 @@ schemaBuilder.mutationFields((t) => ({
 						user: { id: user.sub },
 						conference: { committees: { id: shareCode.paper.committeeId } }
 					},
-					with: { committeeMember: true }
+					with: { committeeMember: { with: { representation: true } } }
 				})
 				.then(assertFindFirstExists);
+			// Observer states may edit with a code, but never count as sponsors. Without a committee
+			// seat a sponsor code changes nothing, as always.
+			const seat = conferenceUser.committeeMember;
+			const sponsors =
+				!!seat && seatRights({ representationType: seat.representation.type }).sponsors;
+			if (shareCode.permission !== 'EDIT' && seat && !sponsors) {
+				throw new GraphQLError('Observer states cannot sponsor papers');
+			}
 
 			await db.transaction(async (tx) => {
 				if (shareCode.permission === 'EDIT') {
@@ -134,7 +143,7 @@ schemaBuilder.mutationFields((t) => ({
 						.onConflictDoNothing();
 					editorPubsub.created();
 				}
-				if (conferenceUser.committeeMember) {
+				if (conferenceUser.committeeMember && sponsors) {
 					await tx
 						.insert(schema.paperSponsor)
 						.values({

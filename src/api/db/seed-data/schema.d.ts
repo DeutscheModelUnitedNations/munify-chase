@@ -13,14 +13,80 @@ export interface SeedData {
 	 * Reference to the JSON schema that validates this document
 	 */
 	$schema?: string;
+	conferences: {
+		committees: {
+			/**
+			 * Abbreviation of the committee name
+			 */
+			abbreviation: string;
+			agendaItems: {
+				/**
+				 * Indicates if the agenda item is active
+				 */
+				active?: boolean;
+				/**
+				 * Title of the agenda item
+				 */
+				title: string;
+			}[];
+			/**
+			 * Items: List of countries represented in the conference by their ISO 3166-1 alpha-2 codes
+			 */
+			countries: string[];
+			/**
+			 * Items: Observer states seated in this committee by their ISO 3166-1 alpha-2 codes
+			 */
+			observers?: string[];
+			/**
+			 * Observer states vote on procedure here (the General Assembly)
+			 */
+			observersVoteOnProcedure?: boolean;
+			/**
+			 * Name of the committee
+			 */
+			name: string;
+		}[];
+		conferenceUsers: {
+			/**
+			 * Type of the conference user
+			 */
+			conferenceUserType: 'ADMIN' | 'TEAM';
+			/**
+			 * User ID reference
+			 */
+			userId: string;
+		}[];
+		customRepresentations?: {
+			/**
+			 * Phosphor icon name (e.g. `first-aid-kit`) for the custom representation
+			 */
+			icon?: string;
+			/**
+			 * Name of the custom representation
+			 */
+			name: string;
+			/**
+			 * Type of the custom representation
+			 */
+			type: 'NSA' | 'UN';
+		}[];
+		/**
+		 * URL of the conference's press website
+		 */
+		pressWebsite?: string;
+		/**
+		 * Title of the conference
+		 */
+		title: string;
+	}[];
 	/**
 	 * List of users
 	 */
 	users: {
 		/**
-		 * Unique identifier for the user
+		 * Type of the conference user
 		 */
-		id: string;
+		conferenceUserType: 'ADMIN' | 'TEAM' | 'SPECTATOR' | 'DELEGATE' | 'NON_STATE_ACTOR';
 		/**
 		 * User's email address
 		 */
@@ -34,6 +100,10 @@ export interface SeedData {
 		 */
 		givenName: string;
 		/**
+		 * Unique identifier for the user
+		 */
+		id: string;
+		/**
 		 * User's locale
 		 */
 		locale: string;
@@ -41,64 +111,5 @@ export interface SeedData {
 		 * User's preferred username
 		 */
 		preferredUsername: string;
-		/**
-		 * Type of the conference user
-		 */
-		conferenceUserType: 'ADMIN' | 'TEAM' | 'SPECTATOR' | 'DELEGATE' | 'NON_STATE_ACTOR';
-	}[];
-	conferences: {
-		/**
-		 * Title of the conference
-		 */
-		title: string;
-		/**
-		 * URL of the conference's press website
-		 */
-		pressWebsite?: string;
-		conferenceUsers: {
-			/**
-			 * User ID reference
-			 */
-			userId: string;
-			/**
-			 * Type of the conference user
-			 */
-			conferenceUserType: 'ADMIN' | 'TEAM';
-		}[];
-		committees: {
-			/**
-			 * Name of the committee
-			 */
-			name: string;
-			/**
-			 * Abbreviation of the committee name
-			 */
-			abbreviation: string;
-			agendaItems: {
-				/**
-				 * Title of the agenda item
-				 */
-				title: string;
-				/**
-				 * Indicates if the agenda item is active
-				 */
-				active?: boolean;
-			}[];
-			countries: string[];
-		}[];
-		customRepresentations?: {
-			/**
-			 * Name of the custom representation
-			 */
-			name: string;
-			/**
-			 * Type of the custom representation
-			 */
-			type: 'NSA' | 'UN';
-			/**
-			 * Font Awesome icon class for the custom representation
-			 */
-			icon?: string;
-		}[];
 	}[];
 }

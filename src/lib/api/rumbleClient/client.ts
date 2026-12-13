@@ -407,6 +407,8 @@ export type Committee = {
     where?: CommitteememberWhereInputArgument | null | undefined
   }) => Committeemember[],
   name: String,
+  observersPresent: Int,
+  observersVoteOnProcedure: Boolean,
   paperSupportThreshold: Int,
   presenceEvents: (p?: {
     limit?: Int | null | undefined,
@@ -418,6 +420,9 @@ export type Committee = {
   presentationResolutionFontSize: Int,
   presentationRootFontSize: Int,
   presentationShowRequests: Boolean,
+  proceduralPresent: Int,
+  proceduralSimpleMajority: Int,
+  proceduralTwoThirdsMajority: Int,
   requests: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -485,6 +490,7 @@ export type CommitteeOrderInputArgument = {
   lastResolutionAdoptionDate?: SortingParameter | null | undefined,
   managedByDelegator?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
+  observersVoteOnProcedure?: SortingParameter | null | undefined,
   paperSupportThreshold?: SortingParameter | null | undefined,
   presentationLayout?: SortingParameter | null | undefined,
   presentationResolutionFontSize?: SortingParameter | null | undefined,
@@ -539,6 +545,7 @@ export type CommitteeWhereInputArgument = {
   managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   members?: CommitteememberWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
+  observersVoteOnProcedure?: BooleanWhereInputArgument | null | undefined,
   paperSupportThreshold?: IntWhereInputArgument | null | undefined,
   presenceEvents?: PresenceeventWhereInputArgument | null | undefined,
   presentationLayout?: StringWhereInputArgument | null | undefined,
@@ -1065,7 +1072,8 @@ export type ImportDataAgendaItem = {
 export type ImportDataCommittee = {
   abbreviation: String,
   id: ID,
-  name: String    
+  name: String,
+  observersVoteOnProcedure?: Boolean | null | undefined    
 };
 		
 export type ImportDataCommitteeMember = {
@@ -1280,6 +1288,12 @@ export type Mutation = {
     paperId: ID,
     votingSessionId: ID
   }) => Resolutionpaper,
+  convertNsaToObserver: (p: {
+    alpha2Code: String,
+    alpha3Code: String,
+    representationId: ID,
+    seats: ObserverSeatInput[]
+  }) => Boolean,
   createAgendaItem: (p: {
     commentListId?: ID | null | undefined,
     committeeId: ID,
@@ -1528,6 +1542,7 @@ export type Mutation = {
     majority: VotingmajoritytypeEnum,
     majorityAmount: Int,
     mode: VotingmodeEnum,
+    substantive?: Boolean | null | undefined,
     voteName?: String | null | undefined,
     withAbstentions: Boolean
   }) => Votingsession,
@@ -1556,6 +1571,7 @@ export type Mutation = {
     displayRegionalGroups?: Boolean | null | undefined,
     id: ID,
     name?: String | null | undefined,
+    observersVoteOnProcedure?: Boolean | null | undefined,
     presentationLayout?: String | null | undefined,
     presentationResolutionFontSize?: Int | null | undefined,
     presentationRootFontSize?: Int | null | undefined,
@@ -1644,6 +1660,11 @@ export type NsaCard = {
   name: String,
   nsaIcon: String | null,
   nsaName: String | null    
+};
+		
+export type ObserverSeatInput = {
+  committeeId: ID,
+  conferenceUserId: ID    
 };
 		
 export type Operativeclausevote = {
@@ -2296,7 +2317,7 @@ export type RepresentationWhereInputArgument = {
   updatedAt?: DateTimeWhereInputArgument | null | undefined    
 };
 		
-export type RepresentationtypeEnum = "DELEGATION" | "NSA" | "UN";
+export type RepresentationtypeEnum = "DELEGATION" | "NSA" | "OBSERVER" | "UN";
 		
 export type Request = {
   committee: (p?: {
@@ -3164,6 +3185,7 @@ export type Votingsession = {
     where?: ConferenceuserWhereInputArgument | null | undefined
   }) => Conferenceuser | null,
   startedByConferenceUserId: ID | null,
+  substantive: Boolean,
   updatedAt: DateTime | null,
   voteName: String | null,
   votes: (p?: {
@@ -3192,6 +3214,7 @@ export type VotingsessionOrderInputArgument = {
   mode?: SortingParameter | null | undefined,
   outcome?: SortingParameter | null | undefined,
   startedByConferenceUserId?: SortingParameter | null | undefined,
+  substantive?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined,
   voteName?: SortingParameter | null | undefined,
   votesAbstain?: SortingParameter | null | undefined,
@@ -3219,6 +3242,7 @@ export type VotingsessionWhereInputArgument = {
   outcome?: VotingoutcomeEnum | null | undefined,
   startedBy?: ConferenceuserWhereInputArgument | null | undefined,
   startedByConferenceUserId?: IDWhereInputArgument | null | undefined,
+  substantive?: BooleanWhereInputArgument | null | undefined,
   updatedAt?: DateTimeWhereInputArgument | null | undefined,
   voteName?: StringWhereInputArgument | null | undefined,
   votes?: VotingvoteWhereInputArgument | null | undefined,

@@ -12,14 +12,16 @@ export const importDataSchema = z.object({
 		z.object({
 			id: z.string(),
 			name: z.string(),
-			abbreviation: z.string()
+			abbreviation: z.string(),
+			/** The General Assembly: observer states vote on procedure there */
+			observersVoteOnProcedure: z.boolean().optional()
 		})
 	),
 	representations: z.array(
 		z
 			.object({
 				id: z.string(),
-				representationType: z.enum(['DELEGATION', 'NSA', 'UN']),
+				representationType: z.enum(['DELEGATION', 'NSA', 'UN', 'OBSERVER']),
 				alpha3Code: z
 					.string()
 					.optional()
@@ -42,7 +44,10 @@ export const importDataSchema = z.object({
 			})
 			.refine(
 				(data) =>
-					(data.representationType === 'DELEGATION' && data.alpha3Code && data.alpha2Code) ||
+					// observer states are countries too
+					((data.representationType === 'DELEGATION' || data.representationType === 'OBSERVER') &&
+						data.alpha3Code &&
+						data.alpha2Code) ||
 					(data.representationType === 'NSA' && data.name && data.icon) ||
 					data.representationType === 'UN'
 			)

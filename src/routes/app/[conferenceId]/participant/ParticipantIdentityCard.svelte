@@ -7,7 +7,7 @@
 			name?: string | null;
 			alpha2Code?: string | null;
 			alpha3Code?: string | null;
-			type?: 'DELEGATION' | 'NSA' | 'UN';
+			type?: 'DELEGATION' | 'NSA' | 'UN' | 'OBSERVER';
 			icon?: string | null;
 		} | null;
 	}

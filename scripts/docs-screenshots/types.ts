@@ -49,5 +49,7 @@ export type Shot = {
 	/** Captures only this element instead of the viewport */
 	clip?: string | ((page: Page, t: Translate) => Locator);
 	viewport?: { width: number; height: number };
+	/** Device pixel ratio, 1 unless set */
+	scale?: number;
 	fullPage?: boolean;
 };

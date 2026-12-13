@@ -279,12 +279,12 @@
 				</label>
 			</div>
 			<div class="modal-action">
-				<button class="btn btn-ghost" onclick={() => (amendmentPhaseModalOpen = false)}
-					>{m.cancel()}</button
-				>
-				<button class="btn btn-outline" disabled={busy} onclick={advanceKeepSettings}
-					>{m.amendmentPhaseSettingsChangeNothing()}</button
-				>
+				<button class="btn btn-ghost" onclick={() => (amendmentPhaseModalOpen = false)}>
+					{m.cancel()}
+				</button>
+				<button class="btn btn-outline" disabled={busy} onclick={advanceKeepSettings}>
+					{m.amendmentPhaseSettingsChangeNothing()}
+				</button>
 				<button class="btn btn-primary" disabled={busy} onclick={advanceWithAutoAllow}>
 					{#if busy}<i aria-hidden="true" class="ph-fill ph-spinner-gap animate-spin"></i>{/if}
 					{m.amendmentPhaseSettingsAutoAllow()}
@@ -325,9 +325,9 @@
 			<p class="py-3">{m.finalizeResolutionDescription()}</p>
 			<p class="text-base-content/60 pb-4 text-sm">{m.finalizeConfettiPrompt()}</p>
 			<div class="modal-action flex-col gap-2 sm:flex-row">
-				<button class="btn btn-ghost" onclick={() => (finalConfirmOpen = false)}
-					>{m.cancel()}</button
-				>
+				<button class="btn btn-ghost" onclick={() => (finalConfirmOpen = false)}>
+					{m.cancel()}
+				</button>
 				<button
 					class="btn btn-outline btn-success"
 					disabled={busy}

@@ -131,13 +131,13 @@
 				class="tooltip tooltip-top"
 				data-tip={canSubmit ? undefined : m.sponsorsNeededToSubmit(sponsorCounts)}
 			>
-				<button class="btn btn-xs btn-primary" disabled={busy || !canSubmit} onclick={onsubmit}
-					>{m.submit()}</button
-				>
+				<button class="btn btn-xs btn-primary" disabled={busy || !canSubmit} onclick={onsubmit}>
+					{m.submit()}
+				</button>
 			</div>
-			<button class="btn btn-xs btn-ghost" disabled={busy} onclick={onwithdraw}
-				>{m.withdraw()}</button
-			>
+			<button class="btn btn-xs btn-ghost" disabled={busy} onclick={onwithdraw}>
+				{m.withdraw()}
+			</button>
 		{/if}
 
 		{#if undecided}

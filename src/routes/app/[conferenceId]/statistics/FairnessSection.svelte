@@ -34,9 +34,9 @@
 							{#each regions ?? [] as row (row.group)}
 								<tr>
 									<td class="text-sm">{regionLabel(row.group)}</td>
-									<td class="text-right font-mono text-sm tabular-nums"
-										>{fmtTime(row.totalSeconds)}</td
-									>
+									<td class="text-right font-mono text-sm tabular-nums">
+										{fmtTime(row.totalSeconds)}
+									</td>
 									<td class="text-right tabular-nums">{row.delegationCount}</td>
 									<td class="text-right tabular-nums">{row.speechCount}</td>
 								</tr>

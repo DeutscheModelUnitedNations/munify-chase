@@ -48,11 +48,11 @@ describe('tauriCors', () => {
 		expect(await response.json()).toMatchObject({ message: 'Invalid bearer token' });
 	});
 
-	test('keeps the headers on a thrown redirect', async () => {
-		const response = await run(() => redirect(302, '/login'));
-		expect(response.status).toBe(302);
-		expect(response.headers.get('location')).toBe('/login');
-		expect(response.headers.get('access-control-allow-origin')).toBe(TAURI_ORIGIN);
+	test('leaves a thrown redirect to SvelteKit, which adds pending cookies', async () => {
+		await expect(run(() => redirect(302, '/login'))).rejects.toMatchObject({
+			status: 302,
+			location: '/login'
+		});
 	});
 
 	test('copies a response whose headers are immutable', async () => {

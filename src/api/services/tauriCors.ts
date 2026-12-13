@@ -1,4 +1,4 @@
-import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { isHttpError } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 
 export const TAURI_ORIGIN = 'tauri://localhost';
@@ -16,7 +16,11 @@ function corsHeaders(headers: Headers) {
  * a bearer token it cannot validate (expired, revoked, wrong audience). SvelteKit renders that
  * error itself, past this handle, so its response used to go out without CORS headers. The
  * webview then reported a CORS failure and the app saw a bare network error instead of the 401
- * it could act on. Thrown errors and redirects are turned into responses here, with the headers.
+ * it could act on. Thrown HTTP errors are turned into responses here, with the headers.
+ *
+ * Thrown redirects are left to SvelteKit: it adds the cookies a handle set before throwing (the
+ * locale redirect does) and answers data and remote requests in their own format, neither of
+ * which a handle can reproduce. The API itself never redirects.
  */
 export const tauriCors: Handle = async ({ event, resolve }) => {
 	if (event.request.headers.get('origin') !== TAURI_ORIGIN) return resolve(event);
@@ -37,13 +41,8 @@ export const tauriCors: Handle = async ({ event, resolve }) => {
 	try {
 		response = await resolve(event);
 	} catch (e) {
-		if (isHttpError(e)) {
-			response = Response.json(e.body, { status: e.status });
-		} else if (isRedirect(e)) {
-			response = new Response(null, { status: e.status, headers: { location: e.location } });
-		} else {
-			throw e;
-		}
+		if (!isHttpError(e)) throw e;
+		response = Response.json(e.body, { status: e.status });
 	}
 
 	try {

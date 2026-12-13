@@ -135,6 +135,16 @@ async function openPage(
 	contexts.push(context);
 	const page = await context.newPage();
 	await page.goto(`${options.baseUrl}${path}`, { waitUntil: 'load' });
+	// The first visit of a cold dev server renders late; a fixed settle time alone caught it blank
+	await page
+		.waitForFunction(
+			() => (document.querySelector('main')?.textContent?.trim().length ?? 0) > 0,
+			null,
+			{
+				timeout: 20_000
+			}
+		)
+		.catch(() => console.warn(`${path}: <main> stayed empty`));
 	return page;
 }
 

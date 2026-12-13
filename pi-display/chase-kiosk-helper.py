@@ -41,7 +41,7 @@ PROVISION_PROBE_URL = os.environ.get("PROVISION_PROBE_URL") or AUTHORITY
 PROVISION_FAILURE_THRESHOLD = int(os.environ.get("PROVISION_FAILURE_THRESHOLD", "6"))
 PROVISION_PROBE_INTERVAL = int(os.environ.get("PROVISION_PROBE_INTERVAL", "30"))
 # How long a plugged-in Ethernet cable gets to come online before the setup network opens
-ETHERNET_WAIT_SECONDS = int(os.environ.get("ETHERNET_WAIT_SECONDS", "60"))
+ETHERNET_WAIT_SECONDS = int(os.environ.get("ETHERNET_WAIT_SECONDS", "5"))
 # How long after handing the session to Chromium its device row must exist;
 # a 404 after that means the device was deleted, not "not registered yet".
 REGISTER_GRACE = int(os.environ.get("REGISTER_GRACE", "300"))

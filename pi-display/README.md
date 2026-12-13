@@ -59,7 +59,7 @@ carries the route. Right after boot the cable may still be waiting for its
 DHCP lease, so when the first probe fails and an Ethernet port has a cable
 in it (NetworkManager reports it as anything but "unavailable"), the helper
 shows "waiting for the Ethernet connection" for up to
-`ETHERNET_WAIT_SECONDS` (60) before it considers the setup network. Once
+`ETHERNET_WAIT_SECONDS` (5) before it considers the setup network. Once
 the cable is online the AP/portal WiFi flow never triggers and the device
 goes straight to the OIDC device-grant screen. Unplugging Ethernet later
 falls back to the WiFi AP/portal screen the same way a WiFi drop would.

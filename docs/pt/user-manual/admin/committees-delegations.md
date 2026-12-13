@@ -14,6 +14,8 @@ Um comité novo começa sem delegações. Os itens da agenda não se gerem aqui.
 
 ![O separador Comités, com a Assembleia Geral e o Conselho de Segurança e o respetivo número de membros](shot:admin/committees-tab)
 
+O interruptor **Observadores votam em questões processuais** pertence à Assembleia Geral. Aí os Estados observadores votam em questões processuais e podem apresentar todas as moções. Deixe-o desligado nos restantes comités.
+
 ## Delegações
 
 O separador **Delegações** lista todas as delegações (países) com a bandeira, o nome, o código alfa-3 e os comités em que têm lugar neste momento.
@@ -30,10 +32,14 @@ As delegações novas ficam automaticamente com lugar em **todos os comités exi
 
 Clique no ícone do lápis de uma delegação para abrir a janela de edição, com uma lista de verificação de todos os comités da conferência. Marque ou desmarque comités para adicionar ou remover o lugar dessa delegação e clique em **Guardar**.
 
+### Estados observadores
+
+Clique em **Adicionar Estados observadores** e cole os códigos dos países como para as delegações. Os Estados observadores aparecem na lista das delegações, marcados como **Estado observador**. Não recebem lugar automaticamente: abra o ícone do lápis e marque os comités em que têm lugar. Para transformar um ANE existente num Estado observador, consulte [Gestão de ANE](./nsa-management#convert-to-observer-state).
+
 ### Remover uma delegação
 
 O ícone do caixote do lixo (**Remover Delegação**) elimina uma delegação depois de uma confirmação. Os seus lugares nos comités são removidos com ela.
 
 :::tip
-Nas delegações criadas no assistente de importação, o grupo regional (África, Ásia-Pacífico, Europa Oriental, América Latina e Caraíbas, Europa Ocidental e Outros) é preenchido automaticamente a partir da classificação de cada país na ONU. Não existe nenhum campo manual para o definir.
+Nas delegações e nos Estados observadores, o grupo regional (África, Ásia-Pacífico, Europa Oriental, América Latina e Caraíbas, Europa Ocidental e Outros) é preenchido automaticamente a partir da classificação de cada país na ONU. Não existe nenhum campo manual para o definir.
 :::

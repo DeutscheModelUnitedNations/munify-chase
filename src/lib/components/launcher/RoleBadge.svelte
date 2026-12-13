@@ -5,9 +5,11 @@
 	interface Props {
 		role: LauncherBadge;
 		detail?: string | null;
+		/** A delegate seated as an observer state, not as a delegation */
+		observer?: boolean;
 	}
 
-	let { role, detail = null }: Props = $props();
+	let { role, detail = null, observer = false }: Props = $props();
 
 	const ROLE_BADGES: Record<LauncherBadge, () => { label: string; icon: string; variant: string }> =
 		{
@@ -18,7 +20,11 @@
 			}),
 			CHAIR: () => ({ label: m.launcherRoleChair(), icon: 'gavel', variant: 'badge-accent' }),
 			SPECTATOR: () => ({ label: m.launcherRoleSpectator(), icon: 'eye', variant: 'badge-ghost' }),
-			DELEGATE: () => ({ label: m.launcherRoleDelegate(), icon: 'flag', variant: 'badge-primary' })
+			DELEGATE: () => ({
+				label: observer ? m.observerState() : m.launcherRoleDelegate(),
+				icon: 'flag',
+				variant: 'badge-primary'
+			})
 		};
 
 	const config = $derived((ROLE_BADGES[role] ?? ROLE_BADGES.DELEGATE)());

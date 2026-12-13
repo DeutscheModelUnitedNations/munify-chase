@@ -17,7 +17,8 @@ type UNRepresentation = Pick<
 export function isDelegationMember<
 	T extends Partial<Member> & { representation: Partial<Representation> }
 >(input: T): input is T & { representation: DelegationRepresentation } {
-	return input.representation.type === 'DELEGATION';
+	// observer states sit and answer the roll call like delegations
+	return input.representation.type === 'DELEGATION' || input.representation.type === 'OBSERVER';
 }
 
 export function isUNMember<T extends Partial<Member> & { representation: Partial<Representation> }>(

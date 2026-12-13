@@ -1,3 +1,4 @@
+import { isSeatedState } from '#lib/helpers/seatRights';
 /** Pure helpers behind the attendance tabs. */
 
 type Timestamp = string | Date;
@@ -146,7 +147,7 @@ type AbsentMember = {
 
 function absentDelegates(committee: CommitteeWithMembers): AbsentMember[] {
 	return (committee.members ?? [])
-		.filter((mem) => mem.representation?.type === 'DELEGATION' && mem.present === false)
+		.filter((mem) => isSeatedState(mem.representation?.type) && mem.present === false)
 		.map((mem) => ({
 			id: mem.id,
 			name: mem.representation?.name ?? '',

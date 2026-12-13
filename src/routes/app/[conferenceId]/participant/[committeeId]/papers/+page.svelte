@@ -32,11 +32,14 @@
 		},
 		id: true,
 		conferenceUserType: true,
-		committeeMemberId: true
+		committeeMemberId: true,
+		committeeMember: { id: true, representation: { id: true, type: true } }
 	});
 	const viewer = $derived(conferenceUsers?.[0]);
 	const myMemberId = $derived(viewer?.committeeMemberId ?? null);
 	const myConfUserId = $derived(viewer?.id ?? '');
+	// Observer states may edit with a share code, but never create a working paper
+	const authorsPapers = $derived(viewer?.committeeMember?.representation?.type !== 'OBSERVER');
 
 	const committee = await client.liveQuery.committee({
 		__args: { id: committeeId },
@@ -103,6 +106,7 @@
 			title: m.newWorkingPaper,
 			group: 'page',
 			icon: 'plus',
+			visible: () => authorsPapers,
 			enabled: () => !creating && !!committee?.activeAgendaItem,
 			run: createPaper
 		},
@@ -120,13 +124,17 @@
 <div class="flex flex-col gap-4 p-4">
 	<!-- Create + redeem -->
 	<div class="grid gap-3 sm:grid-cols-2">
-		<CreatePaperButton
-			label={m.newWorkingPaper()}
-			data-tour="papers.new"
-			{creating}
-			hasAgendaItem={!!committee?.activeAgendaItem}
-			onclick={createPaper}
-		/>
+		{#if authorsPapers}
+			<CreatePaperButton
+				label={m.newWorkingPaper()}
+				data-tour="papers.new"
+				{creating}
+				hasAgendaItem={!!committee?.activeAgendaItem}
+				onclick={createPaper}
+			/>
+		{:else}
+			<p class="alert text-sm">{m.observerCannotAuthorPapers()}</p>
+		{/if}
 		<div class="join" data-tour="papers.redeem">
 			<input
 				class="input input-bordered join-item w-full font-mono uppercase"

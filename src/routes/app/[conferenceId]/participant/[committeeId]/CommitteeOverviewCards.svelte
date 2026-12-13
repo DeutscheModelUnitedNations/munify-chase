@@ -14,6 +14,9 @@
 			totalPresent: number;
 			simpleMajority: number;
 			twoThirdsMajority: number;
+			observersPresent?: number | null;
+			proceduralSimpleMajority?: number | null;
+			proceduralTwoThirdsMajority?: number | null;
 		};
 		agendaItemTitle: string | null | undefined;
 		minAmendmentSponsors: number;
@@ -44,6 +47,9 @@
 			totalPresent={committee.totalPresent}
 			simpleMajority={committee.simpleMajority}
 			twoThirdsMajority={committee.twoThirdsMajority}
+			observersPresent={committee.observersPresent}
+			proceduralSimpleMajority={committee.proceduralSimpleMajority}
+			proceduralTwoThirdsMajority={committee.proceduralTwoThirdsMajority}
 			{minAmendmentSponsors}
 		/>
 	</div>

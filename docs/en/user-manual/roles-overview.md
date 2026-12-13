@@ -24,6 +24,10 @@ Where a committee has [Requests](./chair/requests) turned on, Delegates and NSAs
 
 Delegates, Spectators, and NSAs are covered together as **[Participants](./participant/getting-started)** in this documentation, since their day-to-day experience is largely the same.
 
+## Observer states
+
+A Delegate can sit for an **observer state** instead of a full delegation. Observer states speak like delegations in formal and informal sessions and may present working papers and amendments, but they never vote on substance and can't submit papers or amendments or count as sponsors. In the General Assembly they also vote on procedure and file every motion. In other committees they have the rights of an NSA. Their flag carries a small eye.
+
 ## A separate, higher level: Global Admin
 
 Beyond per-conference roles, whoever runs your CHASE instance can additionally grant **Global Admin** access. This lets someone create brand-new conferences and manage any conference on the instance, not just ones they've been explicitly added to. See the [Admin Guide](./admin/getting-started) for the distinction.

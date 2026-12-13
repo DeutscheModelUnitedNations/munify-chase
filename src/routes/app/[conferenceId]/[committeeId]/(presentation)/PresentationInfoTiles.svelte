@@ -27,6 +27,9 @@
 			totalPresent: number;
 			simpleMajority: number;
 			twoThirdsMajority: number;
+			observersPresent?: number | null;
+			proceduralSimpleMajority?: number | null;
+			proceduralTwoThirdsMajority?: number | null;
 			whiteboardContent?: string | null;
 		};
 		agendaItemTitle: string | null | undefined;
@@ -65,7 +68,11 @@
 			totalPresent={committee.totalPresent}
 			simpleMajority={committee.simpleMajority}
 			twoThirdsMajority={committee.twoThirdsMajority}
+			observersPresent={committee.observersPresent}
+			proceduralSimpleMajority={committee.proceduralSimpleMajority}
+			proceduralTwoThirdsMajority={committee.proceduralTwoThirdsMajority}
 			{minAmendmentSponsors}
+			compact
 		/>
 	</GridItem>
 {/if}

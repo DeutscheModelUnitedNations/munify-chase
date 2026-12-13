@@ -97,11 +97,15 @@ jobs:
       NODE_ENV: development
       PUBLIC_OIDC_AUTHORITY: http://127.0.0.1:8090/oidc/.well-known/openid-configuration
       PUBLIC_OIDC_CLIENT_ID: chase
+      # oidc-mock.yaml's "Global Admin" is one by its `roles` claim, as in .env.example
+      OIDC_ROLE_CLAIM: roles
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bun run db:migrate
+      # The signed-in tests (observer state, import wizard) use the dev seed's users
+      - run: bun run db:seed:dev
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:e2e
       - if: failure()

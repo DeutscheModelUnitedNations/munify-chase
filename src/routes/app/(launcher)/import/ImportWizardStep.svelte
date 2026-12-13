@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { StateType } from './importWizard';
 	import BasicsStep from '#lib/components/importWizard/BasicsStep.svelte';
 	import CommitteesStep from '#lib/components/importWizard/CommitteesStep.svelte';
 	import DelegationsStep from '#lib/components/importWizard/DelegationsStep.svelte';
@@ -13,7 +14,7 @@
 		data: ImportData;
 		isAdmin: boolean;
 		loading: boolean;
-		onOpenAddCountries: (committeeId: string) => void;
+		onOpenAddCountries: (committeeId: string, type: StateType) => void;
 		onApply: () => void;
 		onDownload: () => void;
 		onJump: (step: number) => void;

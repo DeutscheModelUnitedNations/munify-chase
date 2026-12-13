@@ -29,6 +29,7 @@
 	const committee = await client.liveQuery.committee({
 		__args: { id: committeeId },
 		id: true,
+		observersVoteOnProcedure: true,
 		members: { id: true, present: true, representation: representationFields },
 		conference: {
 			id: true,
@@ -150,6 +151,7 @@
 				{conferenceMembers}
 				requestTypes={enabledRequestTypes}
 				pending={pendingSeats}
+				observersVoteOnProcedure={!!committee?.observersVoteOnProcedure}
 			/>
 		</BasicCard>
 

@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import { calculateMajority } from '#lib/utils/majorities';
 import { sortTranslatedCountries } from '#lib/utils/nationTranslationHelper.svelte';
+import { votesIn } from '#lib/helpers/seatRights';
 import type {
 	VotingConfig,
 	VotingMajority,
@@ -17,6 +18,11 @@ export interface VotingCommittee {
 	totalPresent: number;
 	simpleMajority: number;
 	twoThirdsMajority: number;
+	/** The General Assembly: observer states vote on procedural matters. */
+	observersVoteOnProcedure?: boolean | null;
+	proceduralPresent?: number | null;
+	proceduralSimpleMajority?: number | null;
+	proceduralTwoThirdsMajority?: number | null;
 	members: Array<VotingMember>;
 }
 
@@ -38,24 +44,96 @@ interface CastVote {
 	vote: string;
 }
 
-/** The present delegations, which are the ones that vote, sorted by their translated name. */
-export function presentDelegations<M extends VotingMember>(members: M[]): M[] {
+/**
+ * The present seats that vote in a vote of this kind, sorted by their translated name: the
+ * delegations, plus the observer states in a procedural vote of the General Assembly.
+ */
+export function presentVoters<M extends VotingMember>(
+	members: M[],
+	committee: Pick<VotingCommittee, 'observersVoteOnProcedure'> | null | undefined,
+	substantive: boolean
+): M[] {
 	return members
-		.filter((member) => member.present && member.representation?.type === 'DELEGATION')
+		.filter(
+			(member) =>
+				member.present &&
+				votesIn(
+					{ representationType: member.representation?.type },
+					{ observersVoteOnProcedure: committee?.observersVoteOnProcedure },
+					substantive
+				)
+		)
 		.sort((a, b) => sortTranslatedCountries(a.representation!, b.representation!));
 }
 
-/** Votes needed in a vote where every present delegation is counted (roll call, device based). */
+type MajorityTotals = Pick<
+	VotingCommittee,
+	'totalPresent' | 'simpleMajority' | 'twoThirdsMajority'
+>;
+
+/** The present voters and majorities of a vote of this kind. */
+export function majorityTotals(
+	committee: MajorityTotals &
+		Partial<
+			Pick<
+				VotingCommittee,
+				'proceduralPresent' | 'proceduralSimpleMajority' | 'proceduralTwoThirdsMajority'
+			>
+		>,
+	substantive: boolean
+): MajorityTotals {
+	if (substantive) return committee;
+	return {
+		totalPresent: committee.proceduralPresent ?? committee.totalPresent,
+		simpleMajority: committee.proceduralSimpleMajority ?? committee.simpleMajority,
+		twoThirdsMajority: committee.proceduralTwoThirdsMajority ?? committee.twoThirdsMajority
+	};
+}
+
+/**
+ * Whether the chair is asked if a vote is substantive: only when it changes who votes, in the
+ * General Assembly with an observer state present.
+ */
+export function asksSubstantive(
+	committee: Pick<VotingCommittee, 'observersVoteOnProcedure' | 'members'> | null | undefined
+): boolean {
+	return (
+		!!committee?.observersVoteOnProcedure &&
+		committee.members.some((m) => m.present && m.representation?.type === 'OBSERVER')
+	);
+}
+
+/**
+ * The kind a vote is held as: fixed by where it was started (a paper, an amendment, a clause), else
+ * the chair's choice when they were asked, else substantive, which then has the same voters.
+ */
+export function voteIsSubstantive({
+	fixed,
+	chosen,
+	asked
+}: {
+	fixed: boolean | undefined;
+	chosen: boolean;
+	asked: boolean;
+}): boolean {
+	if (fixed !== undefined) return fixed;
+	return asked ? chosen : true;
+}
+
+/** Votes needed in a vote where every present voter is counted (roll call, device based). */
 export function committeeMajorityAmount({
 	majority,
-	committee,
+	committee: committeeOfAnyKind,
+	substantive = true,
 	abstainCount
 }: {
 	majority?: string | null;
-	committee?: Pick<VotingCommittee, 'totalPresent' | 'simpleMajority' | 'twoThirdsMajority'> | null;
+	committee?: Parameters<typeof majorityTotals>[0] | null;
+	substantive?: boolean;
 	abstainCount: number;
 }): number {
-	if (!committee) return 0;
+	if (!committeeOfAnyKind) return 0;
+	const committee = majorityTotals(committeeOfAnyKind, substantive);
 	switch (majority) {
 		case 'SIMPLE':
 			return calculateMajority(committee.totalPresent - abstainCount, 'simple');
@@ -360,14 +438,18 @@ function isMajority(value: string): value is VotingMajority {
 	return MAJORITIES.some((majority) => majority === value);
 }
 
+type FilledVotingConfig = Required<Omit<VotingConfig, 'substantive'>> &
+	Pick<VotingConfig, 'substantive'>;
+
 /** A voting config with every field filled in, defaults where it leaves one out. */
-export function votingConfigWithDefaults(config: VotingConfig): Required<VotingConfig> {
+export function votingConfigWithDefaults(config: VotingConfig): FilledVotingConfig {
 	return {
 		voteType: config.voteType ?? 'SHOW_OF_HANDS',
 		voteName: config.voteName ?? '',
 		majority: config.majority ?? 'SIMPLE',
 		withAbstentions: config.withAbstentions ?? false,
-		deviceVotingWindowSeconds: config.deviceVotingWindowSeconds ?? 20
+		deviceVotingWindowSeconds: config.deviceVotingWindowSeconds ?? 20,
+		substantive: config.substantive
 	};
 }
 
@@ -378,8 +460,11 @@ export function resumeVotingConfig(session: {
 	majority?: string | null;
 	withAbstentions?: boolean | null;
 	deviceVotingWindowSeconds?: number | null;
-}): Required<VotingConfig> {
+	substantive?: boolean | null;
+}): FilledVotingConfig {
 	return votingConfigWithDefaults({
+		// a vote resumes as the kind it was started as
+		substantive: session.substantive ?? true,
 		voteType: isVoteType(session.mode) ? session.mode : 'DEVICE_BASED',
 		voteName: session.voteName ?? undefined,
 		majority: session.majority && isMajority(session.majority) ? session.majority : undefined,
@@ -404,22 +489,26 @@ export function chartPercentage({
 export function voteSetupArgs({
 	majority,
 	withAbstentions,
-	voteName
+	voteName,
+	substantive
 }: {
 	majority?: VotingMajority;
 	withAbstentions?: boolean;
 	voteName?: string;
+	substantive?: boolean;
 }): {
 	majority: VotingMajority;
 	majorityAmount: 0;
 	withAbstentions: boolean;
 	voteName: string | null;
+	substantive: boolean;
 } {
 	return {
 		majority: majority ?? 'SIMPLE',
 		majorityAmount: 0,
 		withAbstentions: withAbstentions ?? false,
-		voteName: voteName ?? null
+		voteName: voteName ?? null,
+		substantive: substantive ?? true
 	};
 }
 
@@ -429,15 +518,17 @@ export function presentationTally<M extends VotingMember>({
 	session
 }: {
 	committee?: (Omit<VotingCommittee, 'members'> & { members: M[] }) | null;
-	session?: { majority?: string | null; votes: CastVote[] } | null;
+	session?: { majority?: string | null; substantive?: boolean | null; votes: CastVote[] } | null;
 }): { members: M[]; votes: CastVote[]; majorityAmount: number } {
 	const votes = session?.votes ?? [];
+	const substantive = session?.substantive ?? true;
 	return {
-		members: presentDelegations(committee?.members ?? []),
+		members: presentVoters(committee?.members ?? [], committee, substantive),
 		votes,
 		majorityAmount: committeeMajorityAmount({
 			majority: session?.majority,
 			committee,
+			substantive,
 			abstainCount: votes.filter((v) => v.vote === 'ABSTAIN').length
 		})
 	};

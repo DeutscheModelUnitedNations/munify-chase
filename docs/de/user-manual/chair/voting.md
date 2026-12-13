@@ -16,6 +16,8 @@ Auf der Seite **Abstimmung** (Alt+4) richtest du jede Abstimmung ein und führst
 4. **Name der Abstimmung**: wähle eine Vorlage oder tippe einen eigenen. Er wird allen angezeigt. Bleibt das Feld leer, lautet er "Abstimmung".
 5. Klicke auf **Abstimmung starten**.
 
+In einer Generalversammlung mit anwesenden Beobachterstaaten fragt das Formular zusätzlich nach der **Art der Abstimmung**. Schalte **Inhaltliche Abstimmung** für eine Sachabstimmung ein: Beobachterstaaten stimmen nicht mit, die Mehrheit zählt nur Delegationen. Lass es für eine Verfahrensabstimmung aus: Beobachterstaaten stimmen mit und zählen zur Mehrheit. Abstimmungen über Papiere, Änderungsanträge und Klauseln sind immer inhaltlich. In anderen Gremien stimmen Beobachterstaaten nie ab.
+
 ![Das Formular zur Einrichtung einer Abstimmung mit Abstimmungsart, Mehrheitseinstellungen und Namen der Abstimmung](shot:chair/voting-setup)
 
 :::live chair/voting

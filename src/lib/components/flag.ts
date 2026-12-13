@@ -19,7 +19,8 @@ export function flagCountryCode(representation: FlagRepresentation | null | unde
 
 const TYPE_CLASSES: Record<string, string> = {
 	NSA: 'bg-error text-error-content',
-	DELEGATION: 'text-base-content bg-[#bea162]'
+	DELEGATION: 'text-base-content bg-[#bea162]',
+	OBSERVER: 'text-base-content bg-[#bea162]'
 };
 
 /** The colours of a flag card: by representation type, dimmed as a placeholder */

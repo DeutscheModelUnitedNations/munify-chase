@@ -12,7 +12,7 @@ A página **Configurar** (Alt+1) é o painel de controlo do seu comité. Verifiq
 
 :::live chair/setup
 
-A coluna da esquerda mostra o item da agenda atual, o estado do debate e o estado, além de um cartão **Maiorias**. Este indica quantas delegações estão presentes, as maiorias simples e de dois terços atuais e quantos patrocinadores um documento precisa (10% dos presentes, arredondado para cima). Os mesmos cartões aparecem nas outras páginas da presidência.
+A coluna da esquerda mostra o item da agenda atual, o estado do debate e o estado, além de um cartão **Maiorias**. Este indica quantas delegações estão presentes, as maiorias simples e de dois terços atuais e quantos patrocinadores um documento precisa (10% dos presentes, arredondado para cima). Os mesmos cartões aparecem nas outras páginas da presidência. Os Estados observadores presentes aparecem numa linha pequena por baixo do total. Numa Assembleia Geral, os cartões das maiorias mostram também, por baixo, a maioria processual (veja [Votação](./voting)).
 
 ## Definir o Estado e o Estado do Debate
 

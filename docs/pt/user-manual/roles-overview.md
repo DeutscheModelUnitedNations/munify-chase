@@ -24,6 +24,10 @@ Quando um comité tem os [Pedidos](./chair/requests) ativados, os Delegados e os
 
 Nesta documentação, os Delegados, os Espectadores e os ANE são tratados em conjunto como **[Participantes](./participant/getting-started)**, já que a experiência do dia a dia é praticamente igual.
 
+## Estados observadores
+
+Um Delegado pode representar um **Estado observador** em vez de uma delegação. Os Estados observadores falam como as delegações nas sessões formais e informais e podem apresentar documentos de trabalho e emendas. Nunca votam em questões de mérito, não podem submeter documentos nem emendas e não contam como patrocinadores. Na Assembleia Geral votam também em questões processuais e podem apresentar todas as moções. Nos outros comités têm os direitos de um ANE. A sua bandeira tem um pequeno olho.
+
 ## Um nível superior e separado: Administrador Global
 
 Para além das funções por conferência, quem gere a sua instância do CHASE pode conceder também acesso de **Administrador Global**. Este acesso permite criar conferências novas e gerir qualquer conferência da instância, e não apenas aquelas a que a pessoa foi adicionada explicitamente. Consulte o [Guia do administrador](./admin/getting-started) para perceber a diferença.

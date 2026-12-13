@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { filesDelegateMotions, votesIn } from '#lib/helpers/seatRights';
 	import { m } from '#lib/paraglide/messages';
 	import { page } from '$app/state';
 	import { client } from '#lib/api/rumbleClient/client';
@@ -39,10 +40,15 @@
 		totalPresent: true,
 		simpleMajority: true,
 		twoThirdsMajority: true,
+		proceduralSimpleMajority: true,
+		proceduralTwoThirdsMajority: true,
+		observersPresent: true,
+		observersVoteOnProcedure: true,
 		activeVotingSessionId: true,
 		activeVotingSession: {
 			id: true,
 			mode: true,
+			substantive: true,
 			voteName: true,
 			withAbstentions: true,
 			deviceVotingStartedAt: true,
@@ -82,7 +88,12 @@
 		showsDeviceVote({
 			session: activeVotingSession,
 			committeeMemberId: myCommitteeMemberId,
-			present: myPresent
+			present: myPresent,
+			seatVotes: votesIn(
+				{ representationType: representation?.type },
+				{ observersVoteOnProcedure: committee?.observersVoteOnProcedure },
+				activeVotingSession?.substantive ?? true
+			)
 		})
 	);
 	const myVote = $derived(
@@ -223,7 +234,15 @@
 		<!-- Requests Card -->
 		{#if showsRequests}
 			<div class="grid" data-tour="committee.requests">
-				<RequestsCard {conferenceId} committeeId={committee.id} isDelegate={role === 'DELEGATE'} />
+				<RequestsCard
+					{conferenceId}
+					committeeId={committee.id}
+					filesDelegateMotions={filesDelegateMotions({
+						conferenceUserType: role ?? '',
+						representationType: representation?.type,
+						observersVoteOnProcedure: !!committee.observersVoteOnProcedure
+					})}
+				/>
 			</div>
 		{/if}
 

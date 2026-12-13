@@ -12,7 +12,7 @@ Die Seite **Setup** (Alt+1) ist die Schaltzentrale deines Gremiums. Sieh sie dir
 
 :::live chair/setup
 
-Die linke Spalte zeigt den aktuellen Tagesordnungspunkt, den Debattenstand und den Status, dazu eine Karte **Mehrheiten**. Sie zeigt, wie viele Delegationen anwesend sind, die aktuelle einfache und Zwei-Drittel-Mehrheit und wie viele Unterstützerstaaten ein Papier braucht (10 % der Anwesenden, aufgerundet). Dieselben Karten erscheinen auch auf den anderen Vorsitzseiten.
+Die linke Spalte zeigt den aktuellen Tagesordnungspunkt, den Debattenstand und den Status, dazu eine Karte **Mehrheiten**. Sie zeigt, wie viele Delegationen anwesend sind, die aktuelle einfache und Zwei-Drittel-Mehrheit und wie viele Unterstützerstaaten ein Papier braucht (10 % der Anwesenden, aufgerundet). Dieselben Karten erscheinen auch auf den anderen Vorsitzseiten. Anwesende Beobachterstaaten stehen als kleine Zeile unter der Anzahl. In einer Generalversammlung zeigen die Mehrheitskarten darunter auch die Mehrheit in Verfahrensfragen (siehe [Abstimmungen](./voting)).
 
 ## Status setzen / Debattenstand
 

@@ -27,3 +27,7 @@ Se alguém perder o cartão, abra o seu **Cartão QR** e escolha **Novo cartão*
 Numa conferência vinda de um MUNify DELEGATOR ligado, é o DELEGATOR que imprime os cartões (na sua página de transferências e no cartão de cada pessoa), e o separador indica-o em vez de oferecer a impressão.
 
 ![O separador de presença Por ANE com os botões de Cartão QR e Imprimir todos os cartões](shot:admin/attendance-by-nsa)
+
+## Converter em Estado observador {#convert-to-observer-state}
+
+Se um ANE for afinal um Estado observador, clique no ícone do olho na sua linha. Introduza o código do país, escolha um comité para cada pessoa do ANE e confirme. O ANE passa a ser o país, com um lugar em cada comité escolhido, e as suas pessoas passam a ser Delegados aí. Os seus discursos e pedidos são eliminados, as suas pessoas mantêm as presenças. Os ANE de um DELEGATOR ligado são alterados no DELEGATOR.

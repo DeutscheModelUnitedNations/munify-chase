@@ -3,14 +3,14 @@
 	import type { z } from 'zod/v4';
 	import type { importDataSchema } from '#lib/utils/import';
 	import CountryBadge from '#lib/components/CountryBadge.svelte';
-	import { SvelteSet } from 'svelte/reactivity';
 	import StepHeader from './StepHeader.svelte';
+	import { countDelegations } from './reviewValidations';
 
 	type ImportData = z.infer<typeof importDataSchema>;
 
 	interface Props {
 		data: ImportData;
-		onOpenAddCountries: (committeeId: string) => void;
+		onOpenAddCountries: (committeeId: string, type: 'DELEGATION' | 'OBSERVER') => void;
 	}
 
 	let { data = $bindable(), onOpenAddCountries }: Props = $props();
@@ -27,13 +27,7 @@
 		data.committeeMembers = (data.committeeMembers ?? []).filter((cm) => cm.id !== memberId);
 	}
 
-	const totalDelegations = $derived(
-		new SvelteSet(
-			(data.committeeMembers ?? [])
-				.map((cm) => repFor(cm.representationId)?.alpha2Code)
-				.filter(Boolean)
-		).size
-	);
+	const totalDelegations = $derived(countDelegations(data));
 </script>
 
 <div class="flex flex-col gap-6">
@@ -74,15 +68,35 @@
 							</div>
 						</div>
 					</div>
-					<button
-						type="button"
-						class="btn btn-primary btn-sm"
-						onclick={() => onOpenAddCountries(committee.id)}
-					>
-						<i aria-hidden="true" class="ph-fill ph-plus"></i>
-						{m.addCountry()}
-					</button>
+					<div class="flex flex-wrap gap-2">
+						<button
+							type="button"
+							class="btn btn-sm"
+							onclick={() => onOpenAddCountries(committee.id, 'OBSERVER')}
+						>
+							<i aria-hidden="true" class="ph-fill ph-eye"></i>
+							{m.addObserverStates()}
+						</button>
+						<button
+							type="button"
+							class="btn btn-primary btn-sm"
+							onclick={() => onOpenAddCountries(committee.id, 'DELEGATION')}
+						>
+							<i aria-hidden="true" class="ph-fill ph-plus"></i>
+							{m.addCountry()}
+						</button>
+					</div>
 				</div>
+
+				<label class="label cursor-pointer gap-3 text-sm whitespace-normal">
+					<input
+						type="checkbox"
+						class="toggle toggle-sm"
+						bind:checked={committee.observersVoteOnProcedure}
+					/>
+					<span>{m.observersVoteOnProcedure()}</span>
+					<span class="text-base-content/60">{m.observersVoteOnProcedureHint()}</span>
+				</label>
 
 				{#if members.length === 0}
 					<div
@@ -98,6 +112,7 @@
 								<CountryBadge
 									alpha2Code={rep.alpha2Code}
 									alpha3Code={rep.alpha3Code}
+									type={rep.representationType}
 									onRemove={() => removeMember(member.id)}
 								/>
 							{/if}

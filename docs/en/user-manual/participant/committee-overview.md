@@ -51,3 +51,5 @@ Your dashboard's **Majorities** card shows four numbers, based on who's currentl
 - **Amendment sponsors**: how many supporting delegations an amendment needs before it can be submitted (see [Amendments](./amendments)).
 
 These numbers update automatically as delegates check in or leave, so they always reflect the room as it stands right now.
+
+Present [observer states](../roles-overview#observer-states) appear as a small line under the count, such as "+1 observers", since they don't count among the delegations. In a General Assembly, where they vote on procedure, the majority tiles also show the majority of a procedural vote, such as "Procedure 6". The large number is always the one for a vote on substance.

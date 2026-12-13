@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages';
 	import { flagCardClass, flagCountryCode, type FlagRepresentation } from './flag';
 
 	type FlagSize = 'xs' | 'sm' | 'md' | 'lg' | 'full';
@@ -27,6 +28,15 @@
 	};
 	const iconClass = $derived(ICON_CLASSES[size]);
 
+	// The observer badge grows with the flag, legible on pale flags too
+	const EYE_CLASSES: Record<FlagSize, string> = {
+		xs: 'text-[0.625rem]',
+		sm: 'text-sm',
+		md: 'text-base',
+		lg: 'text-xl',
+		full: 'text-base'
+	};
+
 	const placeholderIcon = () => {
 		const worldIcons = ['globe-hemisphere-west', 'globe-hemisphere-east', 'globe'];
 		const randomIndex = Math.floor(Math.random() * worldIcons.length);
@@ -50,6 +60,18 @@
 		<i aria-hidden="true" class="ph-fill ph-{representation.icon} {iconClass}"></i>
 	{:else}
 		<span class="fi fi-{countryCode}"></span>
+	{/if}
+	{#if representation?.type === 'OBSERVER' && !placeholder}
+		<!-- Observer states look like delegations, the eye tells them apart -->
+		<span
+			class="bg-info text-info-content ring-base-100 absolute right-0 bottom-0 flex rounded-tl p-0.5 leading-none ring-1 {EYE_CLASSES[
+				size
+			]}"
+			title={m.observerState()}
+		>
+			<i aria-hidden="true" class="ph-fill ph-eye"></i>
+		</span>
+		<span class="sr-only">{m.observerState()}</span>
 	{/if}
 </div>
 

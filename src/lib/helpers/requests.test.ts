@@ -94,9 +94,14 @@ describe('isPendingForSeat', () => {
 
 describe('isRequestTypeAvailable', () => {
 	it('hides delegates-only types from NSAs only', () => {
-		expect(isRequestTypeAvailable('conferenceMember', { delegatesOnly: true })).toBe(false);
-		expect(isRequestTypeAvailable('conferenceMember', { delegatesOnly: false })).toBe(true);
-		expect(isRequestTypeAvailable('committeeMember', { delegatesOnly: true })).toBe(true);
+		const nsa = { kind: 'conferenceMember' as const };
+		const delegation = { kind: 'committeeMember' as const, representation: { type: 'DELEGATION' } };
+		const observer = { kind: 'committeeMember' as const, representation: { type: 'OBSERVER' } };
+		expect(isRequestTypeAvailable(nsa, { delegatesOnly: true })).toBe(false);
+		expect(isRequestTypeAvailable(nsa, { delegatesOnly: false })).toBe(true);
+		expect(isRequestTypeAvailable(delegation, { delegatesOnly: true })).toBe(true);
+		expect(isRequestTypeAvailable(observer, { delegatesOnly: true })).toBe(false);
+		expect(isRequestTypeAvailable(observer, { delegatesOnly: true }, true)).toBe(true);
 		expect(isRequestTypeAvailable(undefined, { delegatesOnly: true })).toBe(true);
 	});
 });

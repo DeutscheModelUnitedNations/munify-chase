@@ -10,6 +10,7 @@
 		id: string;
 		name: string;
 		abbreviation: string;
+		observersVoteOnProcedure: boolean;
 		members: { id: string }[];
 	}
 
@@ -62,6 +63,25 @@
 		);
 	}
 
+	// The General Assembly: observer states vote on procedure and file every motion there. One
+	// change at a time per committee, so two quick clicks cannot be saved in the wrong order.
+	let savingObservers = $state<string[]>([]);
+	async function setObserversVoteOnProcedure(id: string, toggle: HTMLInputElement) {
+		const observersVoteOnProcedure = toggle.checked;
+		savingObservers = [...savingObservers, id];
+		try {
+			await toast.promise(
+				client.mutate.updateCommittee({ __args: { id, observersVoteOnProcedure }, id: true }),
+				promiseToastStrings(m.committee(), 'update')
+			);
+		} catch {
+			// the toast told why: show the stored value again
+			toggle.checked = !observersVoteOnProcedure;
+		} finally {
+			savingObservers = savingObservers.filter((saving) => saving !== id);
+		}
+	}
+
 	function startEdit(committee: Committee) {
 		editingId = committee.id;
 		editName = committee.name;
@@ -98,13 +118,14 @@
 					<th>{m.committeeAbbreviation()}</th>
 					<th>{m.committeeName()}</th>
 					<th>{m.committeeMembers()}</th>
+					<th>{m.observersVoteOnProcedure()}</th>
 					<th></th>
 				</tr>
 			</thead>
 			<tbody>
 				{#if committees.length === 0}
 					<tr>
-						<td colspan="4" class="text-base-content/60 text-center">{m.noData()}</td>
+						<td colspan="5" class="text-base-content/60 text-center">{m.noData()}</td>
 					</tr>
 				{:else}
 					{#each committees as committee (committee.id)}
@@ -125,6 +146,7 @@
 									/>
 								</td>
 								<td>{committee.members.length}</td>
+								<td></td>
 								<td>
 									<div class="flex gap-1">
 										<button class="btn btn-ghost btn-sm" onclick={saveEdit} aria-label={m.save()}>
@@ -143,6 +165,17 @@
 								<td class="font-mono font-semibold">{committee.abbreviation}</td>
 								<td>{committee.name}</td>
 								<td>{committee.members.length}</td>
+								<td>
+									<input
+										type="checkbox"
+										class="toggle toggle-sm"
+										aria-label="{m.observersVoteOnProcedure()}: {committee.name}"
+										title={m.observersVoteOnProcedureHint()}
+										checked={committee.observersVoteOnProcedure}
+										disabled={savingObservers.includes(committee.id)}
+										onchange={(e) => setObserversVoteOnProcedure(committee.id, e.currentTarget)}
+									/>
+								</td>
 								<td>
 									<div class="flex gap-1">
 										<button

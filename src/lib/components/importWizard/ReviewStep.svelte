@@ -19,6 +19,7 @@
 	let { data, isAdmin, loading = false, onApply, onDownload, onJump }: Props = $props();
 
 	const totalDelegations = $derived(countDelegations(data));
+	const totalObservers = $derived(countDelegations(data, 'OBSERVER'));
 
 	const totalNsas = $derived(
 		data.representations.filter((r) => r.representationType === 'NSA').length
@@ -118,6 +119,9 @@
 	<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
 		{@render statCard({ icon: 'bank', value: data.committees.length, label: m.statCommittees() })}
 		{@render statCard({ icon: 'flag', value: totalDelegations, label: m.statDelegations() })}
+		{#if totalObservers > 0}
+			{@render statCard({ icon: 'eye', value: totalObservers, label: m.statObserverStates() })}
+		{/if}
 		{@render statCard({ icon: 'megaphone', value: totalNsas, label: m.statNsas() })}
 		{@render statCard({
 			icon: 'bank',

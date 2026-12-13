@@ -5,7 +5,7 @@
 	import AmendmentList from './AmendmentList.svelte';
 	import AmendmentComposer from './AmendmentComposer.svelte';
 	import ClauseVotePanel from './ClauseVotePanel.svelte';
-	import { isTeam, type ResolutionViewer } from './paperContext';
+	import { isTeam, type ResolutionViewer, authoringSeat } from './paperContext';
 	import type { OperativeClause } from '@deutschemodelunitednations/munify-resolution-editor';
 	import { browser } from '$app/env';
 	import { registerCommands } from '#lib/commands/registry.svelte';
@@ -66,7 +66,7 @@
 	let composerOpen = $state(false);
 
 	const team = $derived(isTeam(viewer));
-	const canPropose = $derived(team || (!!viewer.committeeMemberId && submissionOpen));
+	const canPropose = $derived(team || (!!authoringSeat(viewer) && submissionOpen));
 
 	// Lightweight count queries for tab badges (graphcache dedupes with children).
 	const amendments = await client.liveQuery.amendments({

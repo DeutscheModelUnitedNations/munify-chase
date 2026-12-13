@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -238,6 +238,8 @@ export async function capture(baseUrl: string, filter?: string) {
 		}
 	} finally {
 		await browser.close();
+		// The raw recordings; the encoded clips are in CLIPS_DIR
+		await rm(VIDEO_DIR, { recursive: true, force: true });
 	}
 	return failures;
 }

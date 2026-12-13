@@ -444,6 +444,7 @@ jobs:
       contents: write
     outputs:
       body: ${{ steps.notes.outputs.body }}
+      id: ${{ steps.gh-release.outputs.id }}
     steps:
       - uses: actions/checkout@v7
 
@@ -452,7 +453,8 @@ jobs:
         with:
           version: ${{ github.ref_name }}
 
-      - uses: softprops/action-gh-release@v3
+      - id: gh-release
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           body: ${{ steps.notes.outputs.body }}
@@ -582,14 +584,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          # Attach the artifacts to the release the `release` job created for
-          # this tag. tauri-action finds the existing release by tag name.
-          #
-          # tauri-action unconditionally overwrites the body of an existing,
-          # non-draft release with whatever `releaseBody` resolves to
-          # (tauri-apps/tauri-action#1277) — pass the same body the `release`
-          # job used, or this step blanks it out.
-          tagName: ${{ github.ref_name }}
+          # Attach the artifacts to the release the `release` job created. By
+          # tag name, tauri-action would overwrite the body of the existing
+          # release (tauri-apps/tauri-action#1277), dropping GitHub's generated
+          # "What's Changed" and the summary `release-summary` writes meanwhile;
+          # by id it only uploads. `releaseBody` then only fills latest.json's
+          # notes for the updater.
+          releaseId: ${{ needs.release.outputs.id }}
           releaseBody: ${{ needs.release.outputs.body }}
           releaseDraft: false
           # NOTE: prereleases are excluded by GitHub's /releases/latest, which the

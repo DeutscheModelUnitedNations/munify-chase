@@ -63,8 +63,12 @@ if (message.stop_reason !== 'end_turn' || !message.parsed_output) {
 	throw new Error(`No summary: the model stopped with ${message.stop_reason}`);
 }
 
+// The body as it is now: someone may have edited the release while Claude wrote
+const current = ReleaseSchema.parse(await github(`/releases/${release.id}`));
 await github(`/releases/${release.id}`, {
 	method: 'PATCH',
-	body: JSON.stringify({ body: withSummary({ body, summary: message.parsed_output }) })
+	body: JSON.stringify({
+		body: withSummary({ body: current.body ?? '', summary: message.parsed_output })
+	})
 });
 console.log(`Summary added to ${RELEASE_TAG}`);

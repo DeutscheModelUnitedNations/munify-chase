@@ -32,9 +32,11 @@ if (REDIS_URL) {
  * target the subscriptions use), in memory otherwise. "Sync now" reaches the instance running the
  * link worker this way (`#api/services/link/linkSync`).
  */
-export const instanceSignals = createPubSub<{ linkSyncRequested: [request: { at: string }] }>(
-	eventTarget ? { eventTarget } : {}
-);
+export const instanceSignals = createPubSub<{
+	linkSyncRequested: [request: { at: string }];
+	/** CHASE changed an observer state of a synced conference: its mirror is written again. */
+	observerConversionChanged: [change: { conferenceId: string }];
+}>(eventTarget ? { eventTarget } : {});
 
 export const {
 	abilityBuilder,

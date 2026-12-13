@@ -212,6 +212,42 @@ export const conferenceUser = snakeCase.table(
 	(t) => [unique().on(t.conferenceId, t.userEmail)]
 );
 
+/**
+ * A non-state actor of a linked DELEGATOR that sits in CHASE as an observer state: DELEGATOR knows
+ * observer states only as NSAs, so CHASE keeps the conversion itself and the sync applies it to
+ * every mirror (`applyObserverConversions`). The id is the representation's, DELEGATOR's role id.
+ * CHASE's own data: the sync never writes it, unlinking leaves the converted rows as they are.
+ */
+export const observerConversion = snakeCase.table('observer_conversion', {
+	...defaultTimestamps,
+	id: text()
+		.primaryKey()
+		.notNull()
+		.references(() => representation.id, { onDelete: 'cascade' }),
+	conferenceId: text()
+		.notNull()
+		.references(() => conference.id, { onDelete: 'cascade' }),
+	alpha2Code: text().notNull(),
+	alpha3Code: text().notNull()
+});
+
+/**
+ * The committee a person of a converted NSA sits in, picked in CHASE; none until somebody picks
+ * one (a person DELEGATOR added after the conversion, or whose committee went). The id is the
+ * person's conference user, DELEGATOR's delegation member id.
+ */
+export const observerSeat = snakeCase.table('observer_seat', {
+	...defaultTimestamps,
+	id: text()
+		.primaryKey()
+		.notNull()
+		.references(() => conferenceUser.id, { onDelete: 'cascade' }),
+	conversionId: text()
+		.notNull()
+		.references(() => observerConversion.id, { onDelete: 'cascade' }),
+	committeeId: text().references(() => committee.id, { onDelete: 'set null' })
+});
+
 export const agendaItem = snakeCase.table('agenda_item', {
 	...defaultIdAndTimestamps,
 	committeeId: text()

@@ -7,6 +7,9 @@ export interface Representation {
 	alpha3Code: string | null;
 	type: string;
 	icon: string | null;
+	managedByDelegator?: boolean;
+	/** An observer state CHASE made of a DELEGATOR NSA, with the committee picked per person. */
+	observerConversion?: { id: string; seats: { id: string; committeeId: string | null }[] } | null;
 }
 
 export interface Committee {

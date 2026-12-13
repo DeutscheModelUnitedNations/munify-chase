@@ -52,3 +52,29 @@ export function displacedExtras({
 		!user.managedByDelegator && !ids.has(user.id) && emails.has(user.userEmail);
 	return current.filter(displaced).map((user) => user.id);
 }
+
+type Seated = { id: string; conferenceMemberId: string | null; committeeMemberId: string | null };
+
+const seatKind = (user: Seated) =>
+	user.conferenceMemberId ? 'conference' : user.committeeMemberId ? 'committee' : 'none';
+
+/**
+ * People the mirror keeps who change the kind of seat they hold: a conference seat for a committee
+ * seat, or either for none (an NSA turned observer state, and back). Their old seat may go in the
+ * same sync, and its removal would delete them; delegates moving between committees keep theirs.
+ */
+export function seatKindChanges({
+	current,
+	wanted
+}: {
+	current: readonly Seated[];
+	wanted: readonly Seated[];
+}) {
+	const wantedById = new Map(wanted.map((user) => [user.id, user]));
+	return current
+		.filter((user) => {
+			const next = wantedById.get(user.id);
+			return next && seatKind(user) !== 'none' && seatKind(user) !== seatKind(next);
+		})
+		.map((user) => user.id);
+}

@@ -79,7 +79,9 @@
 			alpha2Code: true,
 			alpha3Code: true,
 			type: true,
-			icon: true
+			icon: true,
+			managedByDelegator: true,
+			observerConversion: { id: true, seats: { id: true, committeeId: true } }
 		},
 		members: {
 			id: true,

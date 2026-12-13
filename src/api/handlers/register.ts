@@ -5,6 +5,7 @@ import './conference';
 import './conferenceMember';
 import './conferenceUser';
 import './representation';
+import './observerConversion';
 import './speakerOnList';
 import './speakersList';
 import './time';

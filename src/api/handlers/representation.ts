@@ -10,10 +10,12 @@ import {
 } from '#api/rumble';
 import {
 	isAdminInConference,
+	isLinkedDelegator,
 	isParticipantInConference,
 	linkedDelegator,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
+import { representationTypeForDelegator } from '#api/services/link/delegatorRepresentationType';
 import {
 	assertFindFirstExists,
 	assertFirstEntryExists,
@@ -24,7 +26,8 @@ import { nanoidValidation } from '#lib/helpers/nanoid';
 import { findUpdatableConference, type Transaction } from './helpers/scopedLookups';
 import { observerSeatPlan } from './helpers/observerConversion';
 import { deleteSpeakerAndCloseGap } from './helpers/speakerQueue';
-import { assertNotManagedByDelegator } from '#api/services/link/managedRows';
+import { observerConversionChanged } from '#api/services/link/linkSync';
+import { committeeMemberId } from '#api/services/link/mirror';
 import { GraphQLError } from 'graphql';
 import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
 
@@ -55,16 +58,28 @@ abilityBuilder.representation.allow(['update', 'delete']).when((ctx) => {
 	return { where: { ...isAdminInConference(ctx), ...NOT_MANAGED_BY_DELEGATOR } };
 });
 
-const ref = object({ table: 'representation' });
-
 const representationTypeEnum = enum_({
 	tsName: 'representationType'
+});
+
+const ref = object({
+	table: 'representation',
+	adjust: (t) => ({
+		type: t.field({
+			type: representationTypeEnum,
+			nullable: false,
+			resolve: (rep, _args, ctx) =>
+				isLinkedDelegator(ctx) ? representationTypeForDelegator(rep.type) : rep.type
+		})
+	})
 });
 
 const pubsub = rumblePubsub({ table: 'representation' });
 const committeeMemberPubsub = rumblePubsub({ table: 'committeeMember' });
 const conferenceMemberPubsub = rumblePubsub({ table: 'conferenceMember' });
 const conferenceUserPubsub = rumblePubsub({ table: 'conferenceUser' });
+const observerConversionPubsub = rumblePubsub({ table: 'observerConversion' });
+const observerSeatPubsub = rumblePubsub({ table: 'observerSeat' });
 const speakerOnListPubsub = rumblePubsub({ table: 'speakerOnList' });
 const requestPubsub = rumblePubsub({ table: 'request' });
 
@@ -173,7 +188,10 @@ schemaBuilder.mutationFields((t) => ({
 	/**
 	 * Turns a non-state actor into an observer state: the representation becomes the country, each
 	 * of its people gets a seat in the committee picked for them, and the NSA's conference seat goes,
-	 * with its speeches, requests and presence.
+	 * with its speeches and requests (the people keep their presence). An NSA synced from
+	 * DELEGATOR, which knows observer states only as NSAs, is converted the same way and the
+	 * conversion is kept (`observerConversion`), so every later sync applies it again
+	 * (`applyObserverConversions`).
 	 */
 	convertNsaToObserver: t.field({
 		type: 'Boolean',
@@ -191,7 +209,7 @@ schemaBuilder.mutationFields((t) => ({
 				})
 				.then(assertFindFirstExists);
 			await findUpdatableConference(ctx, rep.conferenceId);
-			assertNotManagedByDelegator({ managed: rep.managedByDelegator });
+			const managed = rep.managedByDelegator;
 
 			const { alpha2Code, alpha3Code } = observerCountry(args.alpha2Code, args.alpha3Code);
 			const taken = await db.query.representation.findFirst({
@@ -246,6 +264,20 @@ schemaBuilder.mutationFields((t) => ({
 				if (people.length !== planned.size || people.some((person) => !planned.has(person.id))) {
 					throw new GraphQLError('The people of this NSA changed meanwhile, please try again');
 				}
+				if (managed) {
+					await tx
+						.insert(schema.observerConversion)
+						.values({ id: rep.id, conferenceId: rep.conferenceId, alpha2Code, alpha3Code });
+					if (plan.length > 0) {
+						await tx.insert(schema.observerSeat).values(
+							plan.map(({ conferenceUserId, committeeId }) => ({
+								id: conferenceUserId,
+								conversionId: rep.id,
+								committeeId
+							}))
+						);
+					}
+				}
 				// The committee seats the NSA held become the observer state's: the picked committees
 				// keep theirs, the others go. Nobody with the NSA: it is seated later, in the delegations tab
 				const held = await tx
@@ -264,12 +296,16 @@ schemaBuilder.mutationFields((t) => ({
 						unpicked.push(seat.id);
 					}
 				}
+				// New seats get the ids the sync gives them, so it finds them in place
 				const missing = committeeIds.filter((committeeId) => !seatIn.has(committeeId));
 				if (missing.length > 0) {
-					const seats = await tx
-						.insert(schema.committeeMember)
-						.values(missing.map((committeeId) => ({ committeeId, representationId: rep.id })))
-						.returning();
+					const seats = missing.map((committeeId) => ({
+						id: committeeMemberId({ roleId: rep.id, committeeId }),
+						committeeId,
+						representationId: rep.id,
+						managedByDelegator: managed
+					}));
+					await tx.insert(schema.committeeMember).values(seats).onConflictDoNothing();
 					for (const seat of seats) seatIn.set(seat.committeeId, seat.id);
 				}
 				// Move the people first: deleting the conference seat would delete them with it
@@ -319,6 +355,12 @@ schemaBuilder.mutationFields((t) => ({
 			committeeMemberPubsub.removed();
 			conferenceMemberPubsub.removed();
 			for (const { conferenceUserId } of plan) conferenceUserPubsub.updated(conferenceUserId);
+			if (managed) {
+				// an open seats dialog lists the new rows right away; the sync finds them in place
+				observerConversionPubsub.created();
+				if (plan.length > 0) observerSeatPubsub.created();
+				observerConversionChanged(rep.conferenceId);
+			}
 			// open speakers lists and request queues drop what went with the NSA's seats
 			if (removed.speakers) speakerOnListPubsub.removed();
 			if (removed.seats) requestPubsub.removed();

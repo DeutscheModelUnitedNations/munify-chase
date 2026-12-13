@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { marketingShot } from './marketing';
+import { marketingClip, marketingShot } from './marketing';
 import { setActiveDraftResolution, startDeviceVote, startSpeech } from './stage';
 import type { PrepareContext, Shot, StageIds } from './types';
 
@@ -336,4 +336,68 @@ export const MARKETING_SHOTS: Shot[] = [
 	marketingShot({ shot: manualShot('chair/presentation-default'), name: 'presentation-default' }),
 	marketingShot({ shot: manualShot('chair/amendment-review'), name: 'amendment-review' }),
 	marketingShot({ shot: manualShot('participant/device-vote'), name: 'device-vote' })
+];
+
+/** Calls the next speaker, confirming that the comments on the speech lapse when asked */
+async function nextSpeech({ page, t }: Pick<PrepareContext, 'page' | 't'>) {
+	await page
+		.getByRole('button', { name: t('nextSpeaker') })
+		.first()
+		.click();
+	const confirm = page
+		.locator('[data-alert-dialog-content]')
+		.getByRole('button', { name: t('nextSpeaker') });
+	if (
+		await confirm.waitFor({ timeout: 2000 }).then(
+			() => true,
+			() => false
+		)
+	) {
+		await page.waitForTimeout(900);
+		await confirm.click();
+	}
+}
+
+/** Starts or stops the time of the current speech */
+const toggleTimer = ({ page, t }: Pick<PrepareContext, 'page' | 't'>) =>
+	page
+		.getByRole('button', { name: t('timer') })
+		.first()
+		.click();
+
+/**
+ * The clips munify.cloud shows of CHASE (src/lib/assets/clips/chase/<locale>/<theme>/<name>.*
+ * in munify-docs), recorded by the same run as the screenshots.
+ */
+export const MARKETING_CLIPS: Shot[] = [
+	// The speech runs, the chair calls the next speakers and starts their time; the list moves up
+	marketingClip({
+		shot: { ...manualShot('chair/speakers-list'), setup: startSpeech },
+		name: 'speakers-list',
+		record: async (ctx) => {
+			await ctx.page.waitForTimeout(3000);
+			await nextSpeech(ctx);
+			await ctx.page.waitForTimeout(1200);
+			await toggleTimer(ctx);
+			await ctx.page.waitForTimeout(3500);
+			await nextSpeech(ctx);
+			await ctx.page.waitForTimeout(1200);
+			await toggleTimer(ctx);
+			await ctx.page.waitForTimeout(3000);
+		}
+	}),
+	// A delegate votes on their phone and changes their mind before the vote closes
+	marketingClip({
+		shot: manualShot('participant/device-vote'),
+		name: 'device-vote',
+		viewport: { width: 430, height: 860 },
+		record: async ({ page, t }) => {
+			const modal = page.locator(MODAL).first();
+			await page.waitForTimeout(1500);
+			await modal.getByRole('button', { name: t('con') }).click();
+			await page.waitForTimeout(2000);
+			await modal.getByRole('button', { name: t('pro') }).click();
+			await page.waitForTimeout(3000);
+		}
+	})
 ];

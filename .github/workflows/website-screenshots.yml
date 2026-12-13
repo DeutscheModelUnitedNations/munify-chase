@@ -1,6 +1,6 @@
 name: Website screenshots
 
-# Captures the screenshots munify.cloud shows of CHASE (scripts/docs-screenshots/marketing.ts)
+# Captures the screenshots and records the clips munify.cloud shows of CHASE (scripts/docs-screenshots/marketing.ts)
 # on every release and opens (or updates) a PR in munify-docs when they changed.
 #
 # Needs a WEBSITE_SCREENSHOTS_TOKEN secret: a PAT or app token with contents and
@@ -41,6 +41,8 @@ jobs:
       - run: cp .env.example .env
       - run: bunx svelte-kit sync
       - run: bunx playwright install --with-deps chromium
+      # The clips are encoded with the system's ffmpeg (preinstalled on GitHub's runners)
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: bun run docs:screenshots marketing/
 
       - id: token
@@ -63,8 +65,9 @@ jobs:
 
       - if: steps.token.outputs.present == 'true'
         run: |
-          mkdir -p website/src/lib/assets/screenshots/chase
+          mkdir -p website/src/lib/assets/screenshots/chase website/src/lib/assets/clips/chase
           cp -r marketing-screenshots/. website/src/lib/assets/screenshots/chase/
+          cp -r marketing-clips/. website/src/lib/assets/clips/chase/
 
       - if: steps.token.outputs.present == 'true'
         uses: peter-evans/create-pull-request@v8
@@ -72,9 +75,11 @@ jobs:
           path: website
           token: ${{ secrets.WEBSITE_SCREENSHOTS_TOKEN }}
           branch: screenshots/chase
-          add-paths: src/lib/assets/screenshots/chase
+          add-paths: |
+            src/lib/assets/screenshots/chase
+            src/lib/assets/clips/chase
           commit-message: 'docs (screenshots): CHASE ${{ github.ref_name }}'
           title: 'docs (screenshots): CHASE ${{ github.ref_name }}'
-          body: Screenshots of CHASE captured by its `Website screenshots` workflow at ${{ github.ref_name }}.
+          body: Screenshots and clips of CHASE captured by its `Website screenshots` workflow at ${{ github.ref_name }}.
           labels: documentation
           delete-branch: true

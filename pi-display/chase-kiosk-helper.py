@@ -40,6 +40,8 @@ PROVISION_HTTP_PORT = int(os.environ.get("PROVISION_HTTP_PORT", "80"))
 PROVISION_PROBE_URL = os.environ.get("PROVISION_PROBE_URL") or AUTHORITY
 PROVISION_FAILURE_THRESHOLD = int(os.environ.get("PROVISION_FAILURE_THRESHOLD", "6"))
 PROVISION_PROBE_INTERVAL = int(os.environ.get("PROVISION_PROBE_INTERVAL", "30"))
+# How long a plugged-in Ethernet cable gets to come online before the setup network opens
+ETHERNET_WAIT_SECONDS = int(os.environ.get("ETHERNET_WAIT_SECONDS", "60"))
 # How long after handing the session to Chromium its device row must exist;
 # a 404 after that means the device was deleted, not "not registered yet".
 REGISTER_GRACE = int(os.environ.get("REGISTER_GRACE", "300"))
@@ -442,6 +444,17 @@ def _nm_device_ready(name: str, timeout: float = 8.0, interval: float = 0.5) -> 
             if sep and device == name and state not in ("unmanaged", "unavailable"):
                 return True
         time.sleep(interval)
+    return False
+
+
+def ethernet_plugged() -> bool:
+    """Whether an Ethernet port has a cable in it. NetworkManager calls a port
+    without carrier "unavailable"; with one it is connecting or connected."""
+    res = _nmcli("-t", "-f", "TYPE,STATE", "device", "status", timeout=10)
+    for line in res.stdout.splitlines():
+        kind, sep, state = line.partition(":")
+        if sep and kind == "ethernet" and state not in ("unavailable", "unmanaged"):
+            return True
     return False
 
 
@@ -1594,6 +1607,22 @@ def main() -> None:
             # (a momentary AP blip, DHCP renewal, etc.).
             no_saved_network = False
             if consecutive_failures == 1:
+                # Right after boot a cable is still getting its DHCP lease:
+                # wait for it instead of opening the setup network at once
+                try:
+                    cable = ethernet_plugged()
+                except Exception as e:
+                    print("chase-kiosk-helper: ethernet_plugged:", repr(e), flush=True)
+                    cable = False
+                if cable:
+                    write_page(
+                        reconnecting_page(
+                            1, ETHERNET_WAIT_SECONDS, "waiting for the Ethernet connection"
+                        )
+                    )
+                    if wait_for_connectivity(ETHERNET_WAIT_SECONDS):
+                        consecutive_failures = 0
+                        continue
                 try:
                     no_saved_network = not has_saved_wifi_profile()
                 except Exception as e:

@@ -55,11 +55,14 @@ excludes `eth0` or any other interface from it, so a plugged-in cable gets
 NM's default managed-wired-device behavior: an auto-created DHCP profile
 that activates on its own. The helper's `connectivity_ok()` probe is a
 plain HTTP HEAD to the OIDC authority — it doesn't care which interface
-carries the route. So on a Pi with a live Ethernet cable, `connectivity_ok()`
-succeeds before the failure-threshold in the main loop is ever reached, the
-AP/portal WiFi flow never triggers, and the device goes straight to the
-OIDC device-grant screen. Unplugging Ethernet later falls back to the
-WiFi AP/portal screen the same way a WiFi drop would.
+carries the route. Right after boot the cable may still be waiting for its
+DHCP lease, so when the first probe fails and an Ethernet port has a cable
+in it (NetworkManager reports it as anything but "unavailable"), the helper
+shows "waiting for the Ethernet connection" for up to
+`ETHERNET_WAIT_SECONDS` (60) before it considers the setup network. Once
+the cable is online the AP/portal WiFi flow never triggers and the device
+goes straight to the OIDC device-grant screen. Unplugging Ethernet later
+falls back to the WiFi AP/portal screen the same way a WiFi drop would.
 
 **Venue captive portals** (hotel/conference-center WiFi that needs its own
 browser sign-in before granting internet access): the Pi detects this case

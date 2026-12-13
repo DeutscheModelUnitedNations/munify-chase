@@ -2,7 +2,7 @@
  * Shots for munify.cloud: manual shots captured again, larger, as `marketing/<name>` into
  * `marketing-screenshots/<locale>/<theme>/<name>.jpg`, and clips (`marketing/clips/<name>`)
  * recorded into `marketing-clips/<locale>/<theme>/<name>.{mp4,webm,jpg}`. The Website
- * screenshots workflow copies them to src/lib/assets/{screenshots,clips}/chase/ in munify-docs.
+ * screenshots workflow copies them to src/lib/assets/{screenshots,clips}/chase/ in munify-website.
  * Pure, so it is unit tested.
  */
 import type { Shot } from './types';

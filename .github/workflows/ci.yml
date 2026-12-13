@@ -493,7 +493,7 @@ jobs:
             echo "::warning::WEBSITE_DISPATCH_TOKEN is not set, munify.cloud picks the release up at its daily build"
             exit 0
           fi
-          gh api repos/DeutscheModelUnitedNations/munify-docs/dispatches -f event_type=app-released
+          gh api repos/DeutscheModelUnitedNations/munify-website/dispatches -f event_type=app-released
 
   # ============================================
   # LAYER 4: NATIVE CLIENT BUILD (tag push only)

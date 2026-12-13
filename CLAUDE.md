@@ -165,7 +165,7 @@ Before a release tag publishes its image, the `migration-upgrade` CI job (also o
 
 The image builds alongside the checks and is pushed to ghcr only as `ci-<sha>` (Trivy scans it there); the `publish` job gives it its tags (ghcr + DockerHub) once every check passed, and `deploy` and `release` follow `publish`. A failed quick check (format, lint, i18n, security, typecheck) cancels the run.
 
-munify.cloud follows releases: after the release, `release-summary` (ci.yml) has Claude write a German and English summary for organisers into the release body (`scripts/release-summary/`, `ANTHROPIC_API_KEY`) and sends munify-docs an `app-released` dispatch (`WEBSITE_DISPATCH_TOKEN`). `website-screenshots.yml` captures the site's shots and records its clips (`bun run docs:screenshots marketing/`, `scripts/docs-screenshots/marketing.ts`, a shot's `record` step filmed and encoded with ffmpeg, German and English only) and opens a PR there (`WEBSITE_SCREENSHOTS_TOKEN`). Without a secret its step warns and is skipped.
+munify.cloud follows releases: after the release, `release-summary` (ci.yml) has Claude write a German and English summary for organisers into the release body (`scripts/release-summary/`, `ANTHROPIC_API_KEY`) and sends munify-website an `app-released` dispatch (`WEBSITE_DISPATCH_TOKEN`). `website-screenshots.yml` captures the site's shots and records its clips (`bun run docs:screenshots marketing/`, `scripts/docs-screenshots/marketing.ts`, a shot's `record` step filmed and encoded with ffmpeg, German and English only) and opens a PR there (`WEBSITE_SCREENSHOTS_TOKEN`). Without a secret its step warns and is skipped.
 
 ## Codebase Intelligence (fallow)
 

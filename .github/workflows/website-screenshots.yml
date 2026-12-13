@@ -1,10 +1,10 @@
 name: Website screenshots
 
 # Captures the screenshots and records the clips munify.cloud shows of CHASE (scripts/docs-screenshots/marketing.ts)
-# on every release and opens (or updates) a PR in munify-docs when they changed.
+# on every release and opens (or updates) a PR in munify-website when they changed.
 #
 # Needs a WEBSITE_SCREENSHOTS_TOKEN secret: a PAT or app token with contents and
-# pull-requests write on DeutscheModelUnitedNations/munify-docs. Without it the job stops
+# pull-requests write on DeutscheModelUnitedNations/munify-website. Without it the job stops
 # after capturing, with a warning.
 
 on:
@@ -50,7 +50,7 @@ jobs:
           TOKEN: ${{ secrets.WEBSITE_SCREENSHOTS_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then
-            echo "::warning::WEBSITE_SCREENSHOTS_TOKEN is not set, no PR for munify-docs"
+            echo "::warning::WEBSITE_SCREENSHOTS_TOKEN is not set, no PR for munify-website"
             echo "present=false" >> "$GITHUB_OUTPUT"
           else
             echo "present=true" >> "$GITHUB_OUTPUT"
@@ -59,7 +59,7 @@ jobs:
       - if: steps.token.outputs.present == 'true'
         uses: actions/checkout@v7
         with:
-          repository: DeutscheModelUnitedNations/munify-docs
+          repository: DeutscheModelUnitedNations/munify-website
           token: ${{ secrets.WEBSITE_SCREENSHOTS_TOKEN }}
           path: website
 

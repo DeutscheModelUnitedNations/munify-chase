@@ -327,7 +327,7 @@ const manualShot = (id: string) => {
 
 /**
  * The screenshots munify.cloud shows of CHASE, by the name the site files them under
- * (src/lib/assets/screenshots/chase/<locale>/<theme>/<name>.jpg in munify-docs).
+ * (src/lib/assets/screenshots/chase/<locale>/<theme>/<name>.jpg in munify-website).
  * `bun run docs:screenshots marketing/` captures them; the Website screenshots workflow
  * does on every release and opens a PR there.
  */
@@ -367,7 +367,7 @@ const toggleTimer = ({ page, t }: Pick<PrepareContext, 'page' | 't'>) =>
 
 /**
  * The clips munify.cloud shows of CHASE (src/lib/assets/clips/chase/<locale>/<theme>/<name>.*
- * in munify-docs), recorded by the same run as the screenshots.
+ * in munify-website), recorded by the same run as the screenshots.
  */
 export const MARKETING_CLIPS: Shot[] = [
 	// The speech runs, the chair calls the next speakers and starts their time; the list moves up

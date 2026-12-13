@@ -90,7 +90,6 @@
 						"value": "request_type_id"
 					}
 				],
-				"concurrently": false,
 				"entityType": "indexes",
 				"isUnique": true,
 				"method": "btree",
@@ -128,7 +127,6 @@
 						"value": "request_type_id"
 					}
 				],
-				"concurrently": false,
 				"entityType": "indexes",
 				"isUnique": true,
 				"method": "btree",
@@ -332,5 +330,5 @@
 	"id": "b92f0a3b-9786-4c13-91b8-47c413cafee2",
 	"prevIds": ["6bb73e8d-b520-4a97-bf5c-74f6696ccd60", "f5521f47-4823-4d3e-975f-8ea2033b13b0"],
 	"type": "diff",
-	"version": "9"
+	"version": "10"
 }

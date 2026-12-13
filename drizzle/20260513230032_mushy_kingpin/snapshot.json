@@ -229,7 +229,6 @@
 						"value": "timestamp"
 					}
 				],
-				"concurrently": false,
 				"entityType": "indexes",
 				"isUnique": false,
 				"method": "btree",
@@ -260,7 +259,6 @@
 						"value": "timestamp"
 					}
 				],
-				"concurrently": false,
 				"entityType": "indexes",
 				"isUnique": false,
 				"method": "btree",
@@ -291,7 +289,6 @@
 						"value": "timestamp"
 					}
 				],
-				"concurrently": false,
 				"entityType": "indexes",
 				"isUnique": false,
 				"method": "btree",
@@ -597,5 +594,5 @@
 	"id": "f161b25c-d09d-4487-80a8-f33974708c23",
 	"prevIds": ["746862ed-d2d0-4c84-8999-d1f1bcdaad50"],
 	"type": "diff",
-	"version": "9"
+	"version": "10"
 }

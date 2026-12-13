@@ -31,9 +31,9 @@
 	<i aria-hidden="true" class="ph-fill ph-{icon} text-4xl"></i>
 	<p class="truncate text-4xl font-bold">
 		{abbreviation}
-		<span class="text-base-content/60 text-2xl font-normal" class:tabular-nums={tabular}
-			>{detail}</span
-		>
+		<span class="text-base-content/60 text-2xl font-normal" class:tabular-nums={tabular}>
+			{detail}
+		</span>
 	</p>
 {/snippet}
 

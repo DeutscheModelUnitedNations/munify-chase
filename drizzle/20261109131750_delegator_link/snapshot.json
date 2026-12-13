@@ -430,7 +430,6 @@
 						"value": "(true)"
 					}
 				],
-				"concurrently": false,
 				"entityType": "indexes",
 				"isUnique": true,
 				"method": "btree",
@@ -679,5 +678,5 @@
 	"id": "ea098f79-08b6-48a5-a7c6-c50cf82437fb",
 	"prevIds": ["51f867c0-7faf-4bd6-a059-1fc5aa8d460a"],
 	"type": "diff",
-	"version": "9"
+	"version": "10"
 }

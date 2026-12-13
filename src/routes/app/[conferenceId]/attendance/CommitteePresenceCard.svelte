@@ -57,9 +57,9 @@
 				})}
 				class="hover:underline"
 			>
-				{committee.name} (<span style="view-transition-name: committee-abbr-{committee.id};"
-					>{committee.abbreviation ?? ''}</span
-				>)
+				{committee.name} (<span style="view-transition-name: committee-abbr-{committee.id};">
+					{committee.abbreviation ?? ''}
+				</span>)
 			</a>
 		</h2>
 	</div>
@@ -92,9 +92,9 @@
 							title={m.forgottenCheckoutWarning({ hours: STALE_CHECK_IN_HOURS })}
 						>
 							<i aria-hidden="true" class="ph-fill ph-warning"></i>
-							<span class="sr-only"
-								>{m.forgottenCheckoutWarning({ hours: STALE_CHECK_IN_HOURS })}</span
-							>
+							<span class="sr-only">
+								{m.forgottenCheckoutWarning({ hours: STALE_CHECK_IN_HOURS })}
+							</span>
 						</span>
 					{/if}
 				</NsaRow>

@@ -13,6 +13,7 @@ import { resumeLinkWorker } from '#api/services/link/linkWorker';
 import { LINK_TOKEN_HEADER } from '#api/services/link/linkAuth';
 import { isLinkCall } from '#api/services/link/linkCaller';
 import { localePrefix } from '#api/services/localePrefix';
+import { tauriCors } from '#api/services/tauriCors';
 
 /** Picks the DELEGATOR link up again (`docs/plans/delegator-link.md`). */
 export const init: ServerInit = async () => {
@@ -20,32 +21,6 @@ export const init: ServerInit = async () => {
 	await resumeLinkWorker().catch((error) =>
 		console.error('[link] could not resume the link worker', error)
 	);
-};
-
-const TAURI_ORIGIN = 'tauri://localhost';
-
-/** Allow the Tauri desktop shell (origin tauri://localhost) to reach the API. */
-const tauriCors: Handle = async ({ event, resolve }) => {
-	const origin = event.request.headers.get('origin');
-	if (origin !== TAURI_ORIGIN) return resolve(event);
-
-	if (event.request.method === 'OPTIONS') {
-		return new Response(null, {
-			status: 204,
-			headers: {
-				'Access-Control-Allow-Origin': TAURI_ORIGIN,
-				'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-				'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-				'Access-Control-Allow-Credentials': 'true',
-				'Access-Control-Max-Age': '86400'
-			}
-		});
-	}
-
-	const response = await resolve(event);
-	response.headers.set('Access-Control-Allow-Origin', TAURI_ORIGIN);
-	response.headers.set('Access-Control-Allow-Credentials', 'true');
-	return response;
 };
 
 // The offline demo conference never has a real OIDC session (it's reachable without

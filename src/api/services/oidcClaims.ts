@@ -16,7 +16,7 @@ function asString(value: unknown): string | undefined {
  * Normalize OIDC claims from different providers into a consistent shape.
  * Logto uses `username` instead of `preferred_username` and `name` instead of `family_name`/`given_name`.
  */
-function normalizeOIDCClaims(claims: Record<string, unknown>): NormalizedOIDCClaims {
+export function normalizeOIDCClaims(claims: Record<string, unknown>): NormalizedOIDCClaims {
 	const sub = asString(claims.sub);
 	if (!sub) {
 		throw new Error('OIDC claim "sub" is missing or invalid');

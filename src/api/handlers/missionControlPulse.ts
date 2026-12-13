@@ -1,6 +1,7 @@
 import { schemaBuilder } from '#api/rumble';
 import { db, schema } from '#api/db/db';
 import { and, count, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
+import type { PgSelect } from 'drizzle-orm/pg-core';
 import { building } from '$app/env';
 import { refreshMaterializedViewsWithLock } from '#api/db/refreshMaterializedViews';
 import { logger } from '#lib/logger';
@@ -19,6 +20,7 @@ import {
 	closestVoteOf,
 	heartbeatOf,
 	longestSpeechOf,
+	startOfDayIn,
 	voteOutcomes,
 	type BusiestCommittee,
 	type ClosestVote,
@@ -31,8 +33,9 @@ import { committeeActivityType, forReadableConference } from './helpers/statisti
 // mission-control/+page.svelte) so these views refresh more often than the
 // statistics ones.
 const MISSION_CONTROL_REFRESH_INTERVAL_MS = 30_000;
+// The heartbeat is no longer among them: its "today" is the database's day, while the pulse counts
+// from midnight where the screen is (see loadHeartbeat).
 const MISSION_CONTROL_VIEWS = [
-	'mission_control_heartbeat_stats',
 	'committee_recent_activity_stats',
 	'voting_session_results_stats',
 	'resolution_adoption_stats'
@@ -330,14 +333,59 @@ const spokenOnList = eq(schema.spokenTimePeriod.speakersListId, schema.speakersL
 const listOfAgendaItem = eq(schema.speakersList.agendaItemId, schema.agendaItem.id);
 const agendaItemOfCommittee = eq(schema.agendaItem.committeeId, schema.committee.id);
 
+/** Joins a query on speeches up to their committee, for filtering by conference */
+const withSpeechCommittee = <Q extends PgSelect>(query: Q) =>
+	query
+		.innerJoin(schema.speakersList, spokenOnList)
+		.innerJoin(schema.agendaItem, listOfAgendaItem)
+		.innerJoin(schema.committee, agendaItemOfCommittee);
+
+/** Joins a query on votes to their committee, for filtering by conference */
+const withVoteCommittee = <Q extends PgSelect>(query: Q) =>
+	query.innerJoin(schema.committee, eq(schema.votingSession.committeeId, schema.committee.id));
+
+/** Today's speeches, votes and adoptions, counted from `todayStart`. */
+async function loadHeartbeat(conferenceId: string, todayStart: Date) {
+	const inConference = eq(schema.committee.conferenceId, conferenceId);
+	const [[speeches], [votes], [adoptions]] = await Promise.all([
+		withSpeechCommittee(
+			db
+				.select({
+					cnt: count(),
+					seconds: sql<number>`coalesce(round(sum(${durationExpr})), 0)::int`
+				})
+				.from(schema.spokenTimePeriod)
+				.$dynamic()
+		).where(and(inConference, gte(schema.spokenTimePeriod.startTimestamp, todayStart))),
+		withVoteCommittee(db.select({ cnt: count() }).from(schema.votingSession).$dynamic()).where(
+			and(inConference, gte(schema.votingSession.completedAt, todayStart))
+		),
+		db
+			.select({ cnt: count() })
+			.from(schema.resolutionPaper)
+			.innerJoin(schema.committee, paperCommittee)
+			.where(
+				and(
+					inConference,
+					eq(schema.resolutionPaper.status, 'FINAL'),
+					gte(schema.resolutionPaper.updatedAt, todayStart)
+				)
+			)
+	]);
+	return {
+		speechesToday: speeches?.cnt ?? 0,
+		debateSecondsToday: speeches?.seconds ?? 0,
+		votesHeldToday: votes?.cnt ?? 0,
+		resolutionsAdoptedToday: adoptions?.cnt ?? 0
+	};
+}
+
 /** Everything the pulse shows, read off the mission control views and the live tables. */
-function loadPulseRows(conferenceId: string) {
-	const todayStart = new Date();
-	todayStart.setHours(0, 0, 0, 0);
+function loadPulseRows(conferenceId: string, todayStart: Date) {
 	const inConference = eq(schema.committee.conferenceId, conferenceId);
 
 	return Promise.all([
-		db.query.missionControlHeartbeatStats.findFirst({ where: { conferenceId } }),
+		loadHeartbeat(conferenceId, todayStart),
 		db
 			.select()
 			.from(schema.committeeRecentActivityStats)
@@ -388,17 +436,17 @@ function loadPulseRows(conferenceId: string) {
 			.innerJoin(schema.committee, paperCommittee)
 			.where(inConference)
 			.groupBy(schema.resolutionPaper.status),
-		db
-			.select({
-				committeeId: schema.committee.id,
-				committeeName: schema.committee.name,
-				committeeAbbreviation: schema.committee.abbreviation,
-				duration: durationExpr
-			})
-			.from(schema.spokenTimePeriod)
-			.innerJoin(schema.speakersList, spokenOnList)
-			.innerJoin(schema.agendaItem, listOfAgendaItem)
-			.innerJoin(schema.committee, agendaItemOfCommittee)
+		withSpeechCommittee(
+			db
+				.select({
+					committeeId: schema.committee.id,
+					committeeName: schema.committee.name,
+					committeeAbbreviation: schema.committee.abbreviation,
+					duration: durationExpr
+				})
+				.from(schema.spokenTimePeriod)
+				.$dynamic()
+		)
 			.where(and(inConference, gte(schema.spokenTimePeriod.startTimestamp, todayStart)))
 			.orderBy(desc(durationExpr))
 			.limit(1),
@@ -412,10 +460,12 @@ function loadPulseRows(conferenceId: string) {
 			.innerJoin(schema.committee, eq(schema.committeeMember.committeeId, schema.committee.id))
 			.where(inConference)
 			.groupBy(schema.amendment.status),
-		db
-			.select({ outcome: schema.votingSession.outcome, cnt: count() })
-			.from(schema.votingSession)
-			.innerJoin(schema.committee, eq(schema.votingSession.committeeId, schema.committee.id))
+		withVoteCommittee(
+			db
+				.select({ outcome: schema.votingSession.outcome, cnt: count() })
+				.from(schema.votingSession)
+				.$dynamic()
+		)
 			.where(
 				and(
 					inConference,
@@ -438,23 +488,23 @@ function loadPulseRows(conferenceId: string) {
 			.orderBy(desc(count()))
 			.limit(5),
 		// speeches against questions and comments, over the whole conference
-		db
-			.select({
-				listType: schema.speakersList.type,
-				totalSeconds: sql<number>`coalesce(round(sum(${durationExpr})), 0)::int`,
-				cnt: count()
-			})
-			.from(schema.spokenTimePeriod)
-			.innerJoin(schema.speakersList, spokenOnList)
-			.innerJoin(schema.agendaItem, listOfAgendaItem)
-			.innerJoin(schema.committee, agendaItemOfCommittee)
+		withSpeechCommittee(
+			db
+				.select({
+					listType: schema.speakersList.type,
+					totalSeconds: sql<number>`coalesce(round(sum(${durationExpr})), 0)::int`,
+					cnt: count()
+				})
+				.from(schema.spokenTimePeriod)
+				.$dynamic()
+		)
 			.where(inConference)
 			.groupBy(schema.speakersList.type)
 	]);
 }
 
-/** The pulse of the conference right now. */
-async function pulseOf(conferenceId: string): Promise<MissionControlPulseResult> {
+/** The pulse of the conference right now, "today" starting at `todayStart`. */
+async function pulseOf(conferenceId: string, todayStart: Date): Promise<MissionControlPulseResult> {
 	const [
 		heartbeat,
 		busiestRows,
@@ -470,7 +520,7 @@ async function pulseOf(conferenceId: string): Promise<MissionControlPulseResult>
 		voteOutcomeRows,
 		papersPerCommitteeRows,
 		listTypeRows
-	] = await loadPulseRows(conferenceId);
+	] = await loadPulseRows(conferenceId, todayStart);
 
 	// Aggregated by regional group and representation type (delegation/NSA/UN), not by
 	// delegation — mission control deliberately avoids spotlighting individual delegations.
@@ -520,11 +570,44 @@ async function pulseOf(conferenceId: string): Promise<MissionControlPulseResult>
 	return result;
 }
 
+// Every mission control screen polls the pulse once a minute, the display kiosks of a conference
+// as well as the browsers. One answer per conference and timezone serves them all for a while, so
+// ten screens cost the database what one does. Kept after the read check, which runs every time.
+const PULSE_CACHE_MS = 30_000;
+const pulseCache = new Map<string, { until: number; pulse: Promise<MissionControlPulseResult> }>();
+
+function cachedPulse(conferenceId: string, timezone: string | null | undefined) {
+	const now = Date.now();
+	const todayStart = startOfDayIn(timezone);
+	// the day start, not the name: names with the same midnight share an entry
+	const key = `${conferenceId}:${todayStart.getTime()}`;
+	const cached = pulseCache.get(key);
+	if (cached && cached.until > now) return cached.pulse;
+
+	for (const [k, entry] of pulseCache) if (entry.until <= now) pulseCache.delete(k);
+	const pulse = pulseOf(conferenceId, todayStart);
+	pulseCache.set(key, { until: now + PULSE_CACHE_MS, pulse });
+	// a failure is not kept, the next poll tries again
+	pulse.catch(() => {
+		if (pulseCache.get(key)?.pulse === pulse) pulseCache.delete(key);
+	});
+	return pulse;
+}
+
 schemaBuilder.queryFields((t) => ({
 	missionControlPulse: t.field({
 		type: MissionControlPulseRef,
 		nullable: true,
-		args: { conferenceId: t.arg.id({ required: true }) },
-		resolve: forReadableConference(pulseOf)
+		args: {
+			conferenceId: t.arg.id({ required: true }),
+			/** IANA name of the timezone whose midnight starts "today", the server's when left out */
+			timezone: t.arg.string()
+		},
+		resolve: (root, args, ctx) =>
+			forReadableConference((conferenceId) => cachedPulse(conferenceId, args.timezone))(
+				root,
+				args,
+				ctx
+			)
 	})
 }));

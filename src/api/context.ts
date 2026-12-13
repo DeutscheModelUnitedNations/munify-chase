@@ -46,6 +46,9 @@ export function context(event: RequestEvent) {
 		 * need one grant it nothing instead of failing the whole query (`sessionUserId`).
 		 */
 		linkRequest: !!linkToken,
+		// True only when this request authenticated through the kiosk's device
+		// flow (kioskOIDC.ts) — see isDisplayKiosk() in authHelper.ts.
+		isKioskSession: req.locals.isKioskSession === true,
 		mustBeLoggedIn: () => {
 			if (!req.locals.oidc?.user) {
 				throw new GraphQLError('Must be logged in');

@@ -4,9 +4,9 @@ import { ConferenceMemberRef, ConferenceMemberWhereInput } from './conferenceMem
 import {
 	isAdmin,
 	isGlobalAdmin,
-	isParticipant,
 	linkedDelegator,
-	SYNCED_CONFERENCE
+	SYNCED_CONFERENCE,
+	readableConference
 } from '#api/services/authHelper';
 import { assertFindFirstExists, mapNullFieldsToUndefined } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
@@ -21,7 +21,9 @@ abilityBuilder.conference
 	);
 
 abilityBuilder.conference.allow('read').when((ctx) => {
-	return { where: isParticipant(ctx) };
+	// Participants, and a display the conferences of the non-revoked displays its signed-in person
+	// paired (readableConference)
+	return { where: readableConference(ctx) };
 });
 
 abilityBuilder.conference.allow('update').when((ctx) => {

@@ -396,6 +396,12 @@ export type Committee = {
   currentOperativeIndex: Int,
   customSimpleMajority: Int | null,
   customTwoThirdsMajority: Int | null,
+  displayDevices: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: DisplaydeviceOrderInputArgument | null | undefined,
+    where?: DisplaydeviceWhereInputArgument | null | undefined
+  }) => Displaydevice[],
   displayRegionalGroups: Boolean,
   id: ID,
   lastResolutionAdoptionDate: DateTime | null,
@@ -533,6 +539,7 @@ export type CommitteeWhereInputArgument = {
   currentOperativeIndex?: IntWhereInputArgument | null | undefined,
   customSimpleMajority?: IntWhereInputArgument | null | undefined,
   customTwoThirdsMajority?: IntWhereInputArgument | null | undefined,
+  displayDevices?: DisplaydeviceWhereInputArgument | null | undefined,
   displayRegionalGroups?: BooleanWhereInputArgument | null | undefined,
   id?: IDWhereInputArgument | null | undefined,
   lastResolutionAdoptionDate?: DateTimeWhereInputArgument | null | undefined,
@@ -654,6 +661,12 @@ export type Conference = {
     where?: CommitteeWhereInputArgument | null | undefined
   }) => Committee[],
   createdAt: DateTime,
+  displayDevices: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: DisplaydeviceOrderInputArgument | null | undefined,
+    where?: DisplaydeviceWhereInputArgument | null | undefined
+  }) => Displaydevice[],
   endDate: Date | null,
   hasModeratedCaucus: Boolean,
   id: ID,
@@ -735,6 +748,7 @@ export type ConferenceWhereInputArgument = {
   OR?: ConferenceWhereInputArgument[] | undefined,
   committees?: CommitteeWhereInputArgument | null | undefined,
   createdAt?: DateTimeWhereInputArgument | null | undefined,
+  displayDevices?: DisplaydeviceWhereInputArgument | null | undefined,
   endDate?: DateWhereInputArgument | null | undefined,
   hasModeratedCaucus?: BooleanWhereInputArgument | null | undefined,
   id?: IDWhereInputArgument | null | undefined,
@@ -976,6 +990,83 @@ export type DelegationSpeakingStats = {
   speechCount: Int,
   totalSeconds: Int    
 };
+		
+export type Displaydevice = {
+  committee: (p?: {
+    orderBy?: CommitteeOrderInputArgument | null | undefined,
+    where?: CommitteeWhereInputArgument | null | undefined
+  }) => Committee | null,
+  committeeId: ID | null,
+  conference: (p?: {
+    orderBy?: ConferenceOrderInputArgument | null | undefined,
+    where?: ConferenceWhereInputArgument | null | undefined
+  }) => Conference | null,
+  conferenceId: ID | null,
+  createdAt: DateTime,
+  id: ID,
+  lastSeenAt: DateTime | null,
+  locale: DisplaydevicelocaleEnum | null,
+  missionControlTiles: JSON | null,
+  name: String | null,
+  paired: Boolean,
+  provisionedBy: (p?: {
+    orderBy?: UserOrderInputArgument | null | undefined,
+    where?: UserWhereInputArgument | null | undefined
+  }) => User | null,
+  provisionedByUserId: ID | null,
+  retiredSecretHashes: JSON,
+  revoked: Boolean,
+  secretHash: String | null,
+  timezone: String | null,
+  updatedAt: DateTime | null,
+  view: DisplaydeviceviewEnum    
+};
+		
+export type DisplaydeviceOrderInputArgument = {
+  committeeId?: SortingParameter | null | undefined,
+  conferenceId?: SortingParameter | null | undefined,
+  createdAt?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  lastSeenAt?: SortingParameter | null | undefined,
+  locale?: SortingParameter | null | undefined,
+  missionControlTiles?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined,
+  provisionedByUserId?: SortingParameter | null | undefined,
+  retiredSecretHashes?: SortingParameter | null | undefined,
+  revoked?: SortingParameter | null | undefined,
+  secretHash?: SortingParameter | null | undefined,
+  timezone?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined,
+  view?: SortingParameter | null | undefined    
+};
+		
+export type DisplaydeviceWhereInputArgument = {
+  AND?: DisplaydeviceWhereInputArgument[] | undefined,
+  NOT?: DisplaydeviceWhereInputArgument | null | undefined,
+  OR?: DisplaydeviceWhereInputArgument[] | undefined,
+  committee?: CommitteeWhereInputArgument | null | undefined,
+  committeeId?: IDWhereInputArgument | null | undefined,
+  conference?: ConferenceWhereInputArgument | null | undefined,
+  conferenceId?: IDWhereInputArgument | null | undefined,
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  id?: IDWhereInputArgument | null | undefined,
+  lastSeenAt?: DateTimeWhereInputArgument | null | undefined,
+  locale?: DisplaydevicelocaleEnum | null | undefined,
+  missionControlTiles?: JSONWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined,
+  provisionedBy?: UserWhereInputArgument | null | undefined,
+  provisionedByUserId?: IDWhereInputArgument | null | undefined,
+  retiredSecretHashes?: JSONWhereInputArgument | null | undefined,
+  revoked?: BooleanWhereInputArgument | null | undefined,
+  secretHash?: StringWhereInputArgument | null | undefined,
+  timezone?: StringWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined,
+  view?: DisplaydeviceviewEnum | null | undefined    
+};
+		
+export type DisplaydevicelocaleEnum = "de" | "en" | "pt";
+		
+export type DisplaydeviceviewEnum = "COMMITTEE_GRID" | "MISSION_CONTROL";
 		
 export type EmailAddress = string;
 		
@@ -1260,6 +1351,16 @@ export type Mutation = {
     position?: Int | null | undefined,
     speakersListId: ID
   }) => Speakeronlist,
+  assignDisplayDevice: (p: {
+    committeeId?: ID | null | undefined,
+    conferenceId?: ID | null | undefined,
+    id: ID,
+    locale?: DisplaydevicelocaleEnum | null | undefined,
+    missionControlTiles?: JSON | null | undefined,
+    name?: String | null | undefined,
+    timezone?: String | null | undefined,
+    view?: DisplaydeviceviewEnum | null | undefined
+  }) => Displaydevice,
   castDeviceVote: (p: {
     committeeMemberId?: ID | null | undefined,
     id?: ID | null | undefined,
@@ -1393,6 +1494,9 @@ export type Mutation = {
   deleteConferenceUser: (p: {
     id: ID
   }) => Boolean,
+  deleteDisplayDevice: (p: {
+    id: ID
+  }) => Boolean,
   deletePaperShareCode: (p: {
     id: ID
   }) => Boolean,
@@ -1452,6 +1556,9 @@ export type Mutation = {
   redeemPaperShareCode: (p: {
     code: String
   }) => Boolean,
+  registerDisplayDevice: (p: {
+    id: ID
+  }) => Displaydevice,
   rejectAmendment: (p: {
     id: ID
   }) => Amendment,
@@ -1473,6 +1580,9 @@ export type Mutation = {
   }) => NsaCard,
   requestLinkSync: Boolean,
   requestRemoteLinkSync: Boolean,
+  resetDisplayDevicePairing: (p: {
+    id: ID
+  }) => Displaydevice,
   resolveRequest: (p: {
     id: ID
   }) => Request,
@@ -1501,6 +1611,10 @@ export type Mutation = {
     currentOperativeIndex?: Int | null | undefined,
     supportReevaluationOpen?: Boolean | null | undefined
   }) => Committee,
+  setDisplayDeviceRevoked: (p: {
+    id: ID,
+    revoked: Boolean
+  }) => Displaydevice,
   setPresenceForCommitteeMembers: (p: {
     ids: ID[],
     present: Boolean,
@@ -2033,6 +2147,15 @@ export type Query = {
     where?: ConferenceWhereInputArgument | null | undefined
   }) => Conference[],
   currentUserClaims: () => UserClaims,
+  displayDevice: (p: {
+    id: ID
+  }) => Displaydevice,
+  displayDevices: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: DisplaydeviceOrderInputArgument | null | undefined,
+    where?: DisplaydeviceWhereInputArgument | null | undefined
+  }) => Displaydevice[],
   hasAiProviders: Boolean,
   identityKeys: () => IdentityKeys,
   instanceLink: (p: {
@@ -2044,9 +2167,11 @@ export type Query = {
     orderBy?: InstancelinkOrderInputArgument | null | undefined,
     where?: InstancelinkWhereInputArgument | null | undefined
   }) => Instancelink[],
+  isDisplayKiosk: Boolean,
   isGlobalAdmin: Boolean,
   missionControlPulse: (p: {
-    conferenceId: ID
+    conferenceId: ID,
+    timezone?: String | null | undefined
   }) => MissionControlPulse | null,
   myStats: (p: {
     conferenceId: ID
@@ -2902,6 +3027,15 @@ export type Subscription = {
     orderBy?: ConferenceOrderInputArgument | null | undefined,
     where?: ConferenceWhereInputArgument | null | undefined
   }) => Conference[],
+  displayDevice: (p: {
+    id: ID
+  }) => Displaydevice,
+  displayDevices: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: DisplaydeviceOrderInputArgument | null | undefined,
+    where?: DisplaydeviceWhereInputArgument | null | undefined
+  }) => Displaydevice[],
   instanceLink: (p: {
     id: ID
   }) => Instancelink,
@@ -3080,6 +3214,12 @@ export type User = {
   id: ID,
   locale: String | null,
   preferredUsername: String,
+  provisionedDisplayDevices: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: DisplaydeviceOrderInputArgument | null | undefined,
+    where?: DisplaydeviceWhereInputArgument | null | undefined
+  }) => Displaydevice[],
   updatedAt: DateTime | null    
 };
 		
@@ -3115,6 +3255,7 @@ export type UserWhereInputArgument = {
   id?: IDWhereInputArgument | null | undefined,
   locale?: StringWhereInputArgument | null | undefined,
   preferredUsername?: StringWhereInputArgument | null | undefined,
+  provisionedDisplayDevices?: DisplaydeviceWhereInputArgument | null | undefined,
   updatedAt?: DateTimeWhereInputArgument | null | undefined    
 };
 		
@@ -3291,7 +3432,7 @@ export const client = {
    */
   liveQuery: makeLiveQuery<Query, false>({
 	  urqlClient,
-	  availableSubscriptions: new Set(["agendaItem", "agendaItems", "amendment", "amendmentReviewItem", "amendmentReviewItems", "amendmentSponsor", "amendmentSponsors", "amendments", "committee", "committeeMember", "committeeMembers", "committees", "conference", "conferenceMember", "conferenceMembers", "conferenceUser", "conferenceUsers", "conferences", "instanceLink", "instanceLinks", "operativeClauseVote", "operativeClauseVotes", "paperContentSnapshot", "paperContentSnapshots", "paperEditor", "paperEditors", "paperShareCode", "paperShareCodes", "paperSponsor", "paperSponsors", "presenceEvent", "presenceEvents", "representation", "representations", "request", "requestType", "requestTypes", "requests", "resolutionComment", "resolutionComments", "resolutionPaper", "resolutionPapers", "rollCallSession", "rollCallSessions", "speakerOnList", "speakerOnLists", "speakersList", "speakersLists", "user", "users", "votingSession", "votingSessions", "votingVote", "votingVotes"]),
+	  availableSubscriptions: new Set(["agendaItem", "agendaItems", "amendment", "amendmentReviewItem", "amendmentReviewItems", "amendmentSponsor", "amendmentSponsors", "amendments", "committee", "committeeMember", "committeeMembers", "committees", "conference", "conferenceMember", "conferenceMembers", "conferenceUser", "conferenceUsers", "conferences", "displayDevice", "displayDevices", "instanceLink", "instanceLinks", "operativeClauseVote", "operativeClauseVotes", "paperContentSnapshot", "paperContentSnapshots", "paperEditor", "paperEditors", "paperShareCode", "paperShareCodes", "paperSponsor", "paperSponsors", "presenceEvent", "presenceEvents", "representation", "representations", "request", "requestType", "requestTypes", "requests", "resolutionComment", "resolutionComments", "resolutionPaper", "resolutionPapers", "rollCallSession", "rollCallSessions", "speakerOnList", "speakerOnLists", "speakersList", "speakersLists", "user", "users", "votingSession", "votingSessions", "votingVote", "votingVotes"]),
 		schema,
   }),
   /**

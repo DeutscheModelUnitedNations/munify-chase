@@ -62,6 +62,7 @@ export const docsNav: DocsNavEntry[] = [
 		items: [
 			'user-manual/admin/getting-started',
 			'user-manual/admin/mission-control',
+			'user-manual/admin/displays',
 			'user-manual/admin/conference-setup',
 			'user-manual/admin/committees-delegations',
 			'user-manual/admin/nsa-management',

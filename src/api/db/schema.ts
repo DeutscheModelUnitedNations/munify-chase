@@ -1,4 +1,5 @@
 import { nanoid } from '../../lib/helpers/nanoid';
+import type { TileSelection } from '../../lib/components/missionControl/tileKinds';
 import { sql } from 'drizzle-orm';
 import {
 	snakeCase,
@@ -118,6 +119,48 @@ export const committee = snakeCase.table(
 	},
 	(t) => [unique().on(t.conferenceId, t.name), unique().on(t.conferenceId, t.abbreviation)]
 );
+
+// Matches src/lib/paraglide/runtime.js's locales list.
+export const displayDeviceLocale = pgEnum('display_device_locale', ['en', 'de', 'pt']);
+// What a display shows while no single committee is assigned to it
+export const displayDeviceView = pgEnum('display_device_view', [
+	'COMMITTEE_GRID',
+	'MISSION_CONTROL'
+]);
+
+export const displayDevice = snakeCase.table('display_device', {
+	// Pi-generated nanoid (the device owns its id); not server-defaulted.
+	id: text().primaryKey().notNull(),
+	...defaultTimestamps,
+	name: text(),
+	revoked: boolean().notNull().default(false),
+	conferenceId: text().references(() => conference.id, { onDelete: 'set null' }),
+	committeeId: text().references((): AnyPgColumn => committee.id, { onDelete: 'set null' }),
+	lastSeenAt: timestamp({ mode: 'date' }),
+	// Null means "use the app default" (Accept-Language / base locale).
+	locale: displayDeviceLocale(),
+	// IANA timezone name (e.g. "Europe/Berlin"); null means browser/OS default.
+	timezone: text(),
+	// An assigned committee wins over this, its presentation is shown then.
+	view: displayDeviceView().notNull().default('COMMITTEE_GRID'),
+	// The mission control tiles this display shows; null means the mission control defaults.
+	missionControlTiles: jsonb().$type<TileSelection>(),
+	// Whoever most recently completed the device flow for this device (see
+	// registerDisplayDevice) — lets that person, not just global admins,
+	// claim it for one of their own ADMIN/TEAM conferences while it's still
+	// unassigned. Set null (not cascaded) if that user is ever deleted, so
+	// the device itself doesn't disappear along with them.
+	provisionedByUserId: text().references(() => user.id, { onDelete: 'set null' }),
+	// SHA-256 of the secret the Pi keeps next to its tokens (chase-kiosk-helper.py), which proves a
+	// request comes from this display and not from someone who saw its id on screen. Not a
+	// credential itself, the secret is 256 random bits, but never sent to clients either (the
+	// read rules leave it out). Null: the next display to register with this id pairs, a new
+	// one or one after "Reset pairing".
+	secretHash: text(),
+	// The hashes "Reset pairing" took off this row: an SD card replaced that way never pairs again,
+	// even while the row waits for its replacement. Never sent to clients either.
+	retiredSecretHashes: jsonb().$type<string[]>().notNull().default([])
+});
 
 export const conferenceUserType = pgEnum('conference_user_type', [
 	'ADMIN',

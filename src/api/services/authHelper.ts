@@ -33,7 +33,21 @@ export function sessionUserId(ctx: Context) {
 	return ctx.mustBeLoggedIn().sub;
 }
 
+/**
+ * A display reads only what its screens show (`readableConference`), whoever signed it in, so
+ * every grant that comes from the person, their role or their memberships grants it nothing:
+ * a stolen Pi paired by a global admin must not read every conference, nor the people in them.
+ * New read rules built on these helpers stay closed to displays without anyone thinking of it.
+ */
 export function isGlobalAdmin(ctx: Context) {
+	return !isDisplayKiosk(ctx) && isGlobalAdminPerson(ctx);
+}
+
+/**
+ * Whether the signed-in person is a global admin, also on a display, where they get none of an
+ * admin's rights (`isGlobalAdmin`). Only for checking who set a display up.
+ */
+export function isGlobalAdminPerson(ctx: Context) {
 	if (ctx.hasRole('admin')) return true;
 	try {
 		const user = ctx.mustBeLoggedIn();
@@ -43,7 +57,35 @@ export function isGlobalAdmin(ctx: Context) {
 	}
 }
 
+/**
+ * True for any request that authenticated through the Pi display kiosk's
+ * device flow (see kioskOIDC.ts) — any staff member can sign a kiosk in with
+ * their own credentials, there's no separate shared "display" account or
+ * role to grant. What matters is *how* the request authenticated, not *who*
+ * it is.
+ *
+ * This is used two ways, deliberately kept separate:
+ *  - Here, in per-table `read` ability rules, to grant the same
+ *    device-scoped read access a kiosk has always had (unchanged in shape —
+ *    only the underlying signal moved from a shared account's role to the
+ *    session type).
+ *  - As the read-only enforcement boundary itself: `kioskWriteGuard.ts`
+ *    rejects every GraphQL *mutation* for a device-flow session except a
+ *    short explicit allowlist, at the transport layer, before any resolver
+ *    or ability rule runs. That's deliberately a single, structural choke
+ *    point rather than something threaded through every write-side ability
+ *    helper (isGlobalAdmin, isTeamInConference, isAdminInConference, isAdmin,
+ *    …) — a mutation resolver that writes straight through `db`/`tx` without
+ *    consulting those helpers at all (this codebase has had at least one:
+ *    see the setVoteForMember fix) would otherwise stay silently exploitable
+ *    from a stolen kiosk's session even after every helper was patched.
+ */
+export function isDisplayKiosk(ctx: Context) {
+	return ctx.isKioskSession === true;
+}
+
 export function isTeamInConference(ctx: Context) {
+	if (isDisplayKiosk(ctx)) return NO_ROWS;
 	if (isGlobalAdmin(ctx)) {
 		return ANY_ROW;
 	}
@@ -75,6 +117,49 @@ export function isTeamInConference(ctx: Context) {
 	};
 }
 
+/**
+ * Who may read a conference: its participants, or a kiosk session (read-only, see
+ * `isDisplayKiosk`). A kiosk reads only the conference of its own display (`ownDisplay`), paired
+ * by the signed-in person, so neither a stolen Pi nor a device-flow token reads anything else.
+ */
+export function readableConference(ctx: Context) {
+	if (!isDisplayKiosk(ctx)) return isParticipant(ctx);
+	const userId = sessionUserId(ctx);
+	const display = ownDisplay(ctx);
+	if (!userId || !display) return NO_ROWS;
+	// This one display, while it holds its secret and isn't revoked: revoking a display or resetting
+	// its pairing cuts it off at once, also on live queries, as the filter runs on every query
+	const paired = {
+		displayDevices: { ...display, revoked: false, provisionedByUserId: userId }
+	};
+	// Displays are set up by staff, never by delegates: a global admin, or the conference's team.
+	// Checked on every read, so a person who is no longer on the team takes their displays along
+	return isGlobalAdminPerson(ctx) ? paired : { ...paired, users: staffMembership(userId) };
+}
+
+/**
+ * The display row a kiosk session is, by its id and the hash of the secret it presented, or none
+ * without its cookie. Matches no row once the secret differs or the pairing was reset.
+ */
+export function ownDisplay(ctx: Context) {
+	const display = ctx.kioskDisplay;
+	if (!isDisplayKiosk(ctx) || !display) return undefined;
+	return { id: display.id, secretHash: display.secretHash };
+}
+
+/** A conference user row of `userId` on a conference's team (ADMIN or TEAM) */
+export function staffMembership(userId: string) {
+	return {
+		user: { id: userId },
+		conferenceUserType: { in: ['ADMIN' as const, 'TEAM' as const] }
+	};
+}
+
+/** `readableConference` for a row that belongs to a conference. */
+export function readableInConference(ctx: Context) {
+	return { conference: readableConference(ctx) };
+}
+
 export function isParticipantInConference(ctx: Context) {
 	return {
 		conference: isParticipant(ctx)
@@ -88,38 +173,29 @@ export function isAdminInConference(ctx: Context) {
 }
 
 export function isAdmin(ctx: Context) {
-	if (isGlobalAdmin(ctx)) {
-		return ANY_ROW;
-	}
-
-	const userId = sessionUserId(ctx);
-	if (!userId) return NO_ROWS;
-
-	return {
-		users: {
-			user: {
-				id: userId
-			},
-			conferenceUserType: 'ADMIN' as const
-		}
-	};
+	return withMembership(ctx, (userId) => ({
+		user: { id: userId },
+		conferenceUserType: 'ADMIN' as const
+	}));
 }
 
-export function isParticipant(ctx: Context) {
-	if (isGlobalAdmin(ctx)) {
-		return ANY_ROW;
-	}
+function isParticipant(ctx: Context) {
+	return withMembership(ctx, (userId) => ({ user: { id: userId } }));
+}
+
+/**
+ * Conferences where the session's person has the membership `membership` describes: every one
+ * for a global admin, none for a display (its person's memberships grant it nothing) or without
+ * a session.
+ */
+function withMembership<M>(ctx: Context, membership: (userId: string) => M) {
+	if (isDisplayKiosk(ctx)) return NO_ROWS;
+	if (isGlobalAdmin(ctx)) return ANY_ROW;
 
 	const userId = sessionUserId(ctx);
 	if (!userId) return NO_ROWS;
 
-	return {
-		users: {
-			user: {
-				id: userId
-			}
-		}
-	};
+	return { users: membership(userId) };
 }
 
 export function committeeMemberForPaper(
@@ -159,6 +235,7 @@ export function isPaperEditor(ctx: Context, paperId: string) {
 }
 
 export function isPaperAuthor(ctx: Context) {
+	if (isDisplayKiosk(ctx)) return NO_ROWS;
 	const userId = sessionUserId(ctx);
 	if (!userId) return NO_ROWS;
 	return {

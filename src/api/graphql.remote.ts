@@ -1,7 +1,7 @@
-import { execute } from 'graphql';
 import { z } from 'zod';
 import { command, getRequestEvent, query } from '$app/server';
 import { GET } from '../routes/api/graphql/+server';
+import { guardedExecute } from './services/kioskWriteGuard';
 
 // TODO batch this?
 // https://the-guild.dev/graphql/yoga-server/docs/features/request-batching
@@ -17,7 +17,7 @@ const performQuery = async (p: z.infer<typeof graphqlRequestSchema>) => {
 	const envelop = GET.getEnveloped(requestEvent);
 	const contextValue = envelop.contextFactory ? await envelop.contextFactory() : undefined;
 
-	const result = await execute({
+	const result = await guardedExecute({
 		schema: envelop.schema,
 		document: p.query,
 		variableValues: p.variables,

@@ -27,9 +27,9 @@
 							<span class="font-medium">{row.committeeAbbreviation}</span>
 							<span class="text-base-content/40 ml-1 text-xs">{row.committeeName}</span>
 						</td>
-						<td class="text-right font-mono text-sm tabular-nums"
-							>{fmtTime(row.totalSpeakingSeconds)}</td
-						>
+						<td class="text-right font-mono text-sm tabular-nums">
+							{fmtTime(row.totalSpeakingSeconds)}
+						</td>
 						<td class="text-right tabular-nums">{row.speechCount}</td>
 						<td class="text-right tabular-nums">{row.voteCount}</td>
 					</tr>

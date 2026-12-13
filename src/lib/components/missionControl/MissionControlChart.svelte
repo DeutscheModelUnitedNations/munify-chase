@@ -19,9 +19,11 @@
 	interface Props {
 		slices: ChartSlice[];
 		kind?: MissionControlChartKind;
+		/** Labels the value axis of bars, such as durations */
+		formatValue?: (value: number) => string;
 	}
 
-	let { slices, kind = 'doughnut' }: Props = $props();
+	let { slices, kind = 'doughnut', formatValue }: Props = $props();
 
 	let canvas = $state<HTMLCanvasElement>();
 
@@ -68,8 +70,8 @@
 	}
 
 	// (Re)create the chart only when its type changes or data first appears.
-	// The rotation picks a new chart kind every cycle, which needs a fresh
-	// instance; plain data refreshes are applied in place by the effect below.
+	// A newly chosen chart kind needs a fresh instance; plain data refreshes
+	// are applied in place by the effect below.
 	$effect(() => {
 		if (typeof window === 'undefined' || !canvas || !hasData) return;
 		const currentKind = kind;
@@ -93,7 +95,15 @@
 
 			localChart = new Chart(
 				target,
-				chartConfig({ kind: currentKind, labels, data, colors, theme, tooltipLabel })
+				chartConfig({
+					kind: currentKind,
+					labels,
+					data,
+					colors,
+					theme,
+					tooltipLabel,
+					formatValue
+				})
 			);
 			chart = localChart;
 		});

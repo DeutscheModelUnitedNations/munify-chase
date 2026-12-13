@@ -41,10 +41,12 @@
 		<div class="flex font-mono text-2xl">
 			<span
 				class="{!overtime ? 'opacity-0' : ''} transition-all duration-1000"
-				aria-hidden={!overtime}>+</span
+				aria-hidden={!overtime}
 			>
-			<span class="transition-all duration-1000 {!overtime ? '-translate-x-3' : 'translate-x-0'}"
-				>{formatDuration(countdownDelta)}
+				+
+			</span>
+			<span class="transition-all duration-1000 {!overtime ? '-translate-x-3' : 'translate-x-0'}">
+				{formatDuration(countdownDelta)}
 				<span class="font-mono text-lg opacity-50">
 					/{formatDuration(speakingTimeDelta)}
 				</span>

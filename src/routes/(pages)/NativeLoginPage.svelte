@@ -5,7 +5,7 @@
 	import { m } from '#lib/paraglide/messages';
 	import { hasStoredSession, tauriLogin } from '#lib/platform/oidc';
 	import { LOCAL_CONFERENCE_ID } from '#lib/state/localDemo.svelte';
-	import chaseLogo from '#assets/logo/svg/chase_logo_blue_text.svg';
+	import { Logo } from '@deutschemodelunitednations/munify-brand';
 
 	type LoginState = 'idle' | 'loading' | 'error';
 	let loginState = $state<LoginState>('idle');
@@ -46,7 +46,7 @@
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 
 <div class="flex min-h-screen flex-col items-center justify-center gap-10 p-8">
-	<img src={chaseLogo} alt="MUNify CHASE" class="w-72" />
+	<Logo product="chase" class="h-16 w-auto" label="MUNify CHASE" />
 
 	<p class="text-base-content/70 text-center text-lg">{m.nativeLoginTagline()}</p>
 

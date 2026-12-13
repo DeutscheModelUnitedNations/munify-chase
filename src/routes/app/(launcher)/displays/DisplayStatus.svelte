@@ -23,28 +23,44 @@
 {#if device.revoked}
 	<span class="badge badge-error mb-2">{m.displaysStatusRevoked()}</span>
 	<br />
-	<button class="btn btn-xs btn-ghost" disabled={busy} onclick={() => onSetRevoked(false)}>
-		{m.displaysRestore()}
+	<button
+		class="btn btn-xs btn-ghost tooltip tooltip-left"
+		data-tip={m.displaysRestoreHint()}
+		disabled={busy}
+		onclick={() => onSetRevoked(false)}
+	>
+		{m.displaysRestore()}<span class="sr-only">: {m.displaysRestoreHint()}</span>
 	</button>
 	{#if canDelete}
-		<button class="btn btn-xs btn-ghost text-error" disabled={busy} onclick={onDelete}>
-			{m.displaysDelete()}
+		<button
+			class="btn btn-xs btn-ghost text-error tooltip tooltip-left"
+			data-tip={m.displaysDeleteHint()}
+			disabled={busy}
+			onclick={onDelete}
+		>
+			{m.displaysDelete()}<span class="sr-only">: {m.displaysDeleteHint()}</span>
 		</button>
 	{/if}
 {:else}
 	<span class="badge badge-success mb-2">{m.displaysStatusActive()}</span>
 	<br />
 	<button
-		class="btn btn-xs btn-ghost text-error"
+		class="btn btn-xs btn-ghost text-error tooltip tooltip-left"
+		data-tip={m.displaysRevokeHint()}
 		disabled={busy}
 		onclick={() => onSetRevoked(true)}
 	>
-		{m.displaysRevoke()}
+		{m.displaysRevoke()}<span class="sr-only">: {m.displaysRevokeHint()}</span>
 	</button>
 {/if}
 {#if device.paired}
 	<!-- For a Pi whose SD card was re-flashed: same id, new secret -->
-	<button class="btn btn-xs btn-ghost" disabled={busy} onclick={onResetPairing}>
-		{m.displaysResetPairing()}
+	<button
+		class="btn btn-xs btn-ghost tooltip tooltip-left"
+		data-tip={m.displaysResetPairingHint()}
+		disabled={busy}
+		onclick={onResetPairing}
+	>
+		{m.displaysResetPairing()}<span class="sr-only">: {m.displaysResetPairingHint()}</span>
 	</button>
 {/if}

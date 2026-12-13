@@ -126,7 +126,9 @@ const DisplayDeviceRef = object({
 				});
 				return !!row?.secretHash;
 			}
-		})
+		}),
+		// Masked like secretHash (VISIBLE_COLUMNS), so nullable: the column's JSON! would throw
+		retiredSecretHashes: t.field({ type: 'JSON', nullable: true, resolve: () => null })
 	})
 });
 

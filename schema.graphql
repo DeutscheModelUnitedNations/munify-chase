@@ -930,7 +930,7 @@ type Displaydevice {
   """Get the users related to this displayDevice"""
   provisionedBy(orderBy: UserOrderInputArgument, where: UserWhereInputArgument): User
   provisionedByUserId: ID
-  retiredSecretHashes: JSON!
+  retiredSecretHashes: JSON
   revoked: Boolean!
   secretHash: String
   timezone: String

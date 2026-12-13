@@ -194,6 +194,19 @@ async function upsertOnce(claims: JWTPayload) {
 	}
 }
 
+/**
+ * Whether a display's tokens still prove it, by the same check kioskOIDCHandle lets them in with.
+ * The web client's liveness check (context.ts) refuses them, as they were issued to the display
+ * client. Throws when the provider can't be reached.
+ */
+export async function isDisplaySessionLive(tokens: {
+	accessToken?: string;
+	idToken?: string;
+}): Promise<boolean> {
+	if (!tokens.accessToken) return false;
+	return !!(await displayIdentity([tokens.accessToken], tokens.idToken));
+}
+
 export const kioskOIDCHandle: Handle = async ({ event, resolve }) => {
 	// Deliberately NOT gated on `event.locals.oidc` already being set — see
 	// the doc comment above. This has to run regardless of what OIDC.handle

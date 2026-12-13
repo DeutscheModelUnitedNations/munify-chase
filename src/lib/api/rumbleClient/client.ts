@@ -1014,7 +1014,7 @@ export type Displaydevice = {
     where?: UserWhereInputArgument | null | undefined
   }) => User | null,
   provisionedByUserId: ID | null,
-  retiredSecretHashes: JSON,
+  retiredSecretHashes: JSON | null,
   revoked: Boolean,
   secretHash: String | null,
   timezone: String | null,

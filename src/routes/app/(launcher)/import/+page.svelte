@@ -25,6 +25,7 @@
 		importPayload,
 		importSchemaUrl,
 		isJsonFileName,
+		withImportDefaults,
 		type ImportData
 	} from './importWizard';
 
@@ -44,7 +45,7 @@
 		}
 		const text = await file.text();
 		try {
-			const parsed = importDataSchema.parse(JSON.parse(text));
+			const parsed = importDataSchema.parse(withImportDefaults(JSON.parse(text)));
 			if (parsed.$schema) delete parsed.$schema;
 			// A DELEGATOR export carries no request types, start it with the default set. An empty
 			// list was emptied on purpose and stays empty.

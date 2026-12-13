@@ -165,6 +165,8 @@ Before a release tag publishes its image, the `migration-upgrade` CI job (also o
 
 The image builds alongside the checks and is pushed to ghcr only as `ci-<sha>` (Trivy scans it there); the `publish` job gives it its tags (ghcr + DockerHub) once every check passed, and `deploy` and `release` follow `publish`. A failed quick check (format, lint, i18n, security, typecheck) cancels the run.
 
+munify.cloud follows releases: after the release, `release-summary` (ci.yml) has Claude write a German and English summary for organisers into the release body (`scripts/release-summary/`, `ANTHROPIC_API_KEY`) and sends munify-docs an `app-released` dispatch (`WEBSITE_DISPATCH_TOKEN`). `website-screenshots.yml` captures the site's shots (`bun run docs:screenshots marketing/`, `scripts/docs-screenshots/marketing.ts`, German and English only) and opens a PR there (`WEBSITE_SCREENSHOTS_TOKEN`). Without a secret its step warns and is skipped.
+
 ## Codebase Intelligence (fallow)
 
 [fallow](https://fallow.tools) reports dead code, circular dependencies, duplication, and complexity hotspots. It is configured in `.fallowrc.jsonc` (generated output is ignored there; the two dependency-placement rules that misfire on a bundled SvelteKit app are turned off).

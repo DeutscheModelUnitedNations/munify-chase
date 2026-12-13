@@ -459,6 +459,42 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # Adds a short German and English summary for organisers to the release body
+  # (scripts/release-summary/), which munify.cloud shows in its news, then asks
+  # the website to rebuild. Either step is skipped while its secret is missing.
+  release-summary:
+    if: github.ref_type == 'tag'
+    needs: [release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-bun
+
+      - name: Summarise the release
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::ANTHROPIC_API_KEY is not set, the release keeps its body without a summary"
+            exit 0
+          fi
+          bun scripts/release-summary/run.ts
+
+      - name: Tell munify.cloud
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::WEBSITE_DISPATCH_TOKEN is not set, munify.cloud picks the release up at its daily build"
+            exit 0
+          fi
+          gh api repos/DeutscheModelUnitedNations/munify-docs/dispatches -f event_type=app-released
+
   # ============================================
   # LAYER 4: NATIVE CLIENT BUILD (tag push only)
   # ============================================

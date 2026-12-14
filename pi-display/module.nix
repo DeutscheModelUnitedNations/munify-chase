@@ -291,6 +291,10 @@ in
     };
     users.groups.kiosk = { };
 
+    # Resolutions are set in 'Times New Roman'; fontconfig maps it to Liberation Serif,
+    # without which Chromium falls back to a sans font
+    fonts.packages = [ pkgs.liberation_ttf ];
+
     # Never blank the screen.
     services.cage.extraArguments = [ "-d" ];
 

@@ -444,6 +444,7 @@ jobs:
       contents: write
     outputs:
       body: ${{ steps.notes.outputs.body }}
+      id: ${{ steps.gh-release.outputs.id }}
     steps:
       - uses: actions/checkout@v7
 
@@ -452,12 +453,49 @@ jobs:
         with:
           version: ${{ github.ref_name }}
 
-      - uses: softprops/action-gh-release@v3
+      - id: gh-release
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           body: ${{ steps.notes.outputs.body }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Adds a short German and English summary for organisers to the release body
+  # (scripts/release-summary/), which munify.cloud shows in its news, then asks
+  # the website to rebuild. Either step is skipped while its secret is missing.
+  release-summary:
+    if: github.ref_type == 'tag'
+    needs: [release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-bun
+
+      - name: Summarise the release
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::ANTHROPIC_API_KEY is not set, the release keeps its body without a summary"
+            exit 0
+          fi
+          bun scripts/release-summary/run.ts
+
+      - name: Tell munify.cloud
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::WEBSITE_DISPATCH_TOKEN is not set, munify.cloud picks the release up at its daily build"
+            exit 0
+          fi
+          gh api repos/DeutscheModelUnitedNations/munify-website/dispatches -f event_type=app-released
 
   # ============================================
   # LAYER 4: NATIVE CLIENT BUILD (tag push only)
@@ -546,14 +584,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          # Attach the artifacts to the release the `release` job created for
-          # this tag. tauri-action finds the existing release by tag name.
-          #
-          # tauri-action unconditionally overwrites the body of an existing,
-          # non-draft release with whatever `releaseBody` resolves to
-          # (tauri-apps/tauri-action#1277) — pass the same body the `release`
-          # job used, or this step blanks it out.
-          tagName: ${{ github.ref_name }}
+          # Attach the artifacts to the release the `release` job created. By
+          # tag name, tauri-action would overwrite the body of the existing
+          # release (tauri-apps/tauri-action#1277), dropping GitHub's generated
+          # "What's Changed" and the summary `release-summary` writes meanwhile;
+          # by id it only uploads. `releaseBody` then only fills latest.json's
+          # notes for the updater.
+          releaseId: ${{ needs.release.outputs.id }}
           releaseBody: ${{ needs.release.outputs.body }}
           releaseDraft: false
           # NOTE: prereleases are excluded by GitHub's /releases/latest, which the

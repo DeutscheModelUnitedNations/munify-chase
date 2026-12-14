@@ -16,6 +16,7 @@
 		"@ai-sdk/openai-compatible": "^3.0.105",
 		"@ai-sdk/togetherai": "^3.0.108",
 		"@ai-sdk/xai": "^5.0.62",
+		"@anthropic-ai/sdk": "^1.20.0",
 		"@axe-core/playwright": "^4.14.1",
 		"@deutschemodelunitednations/corporate-identity": "^2.1.0",
 		"@deutschemodelunitednations/munify-brand": "^0.1.2",

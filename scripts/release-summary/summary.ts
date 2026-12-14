@@ -11,7 +11,7 @@ export const SummarySchema = z.object({
 	de: z.string().describe('German summary, informal "ihr", gender-inclusive'),
 	en: z.string().describe('English summary')
 });
-export type Summary = z.infer<typeof SummarySchema>;
+type Summary = z.infer<typeof SummarySchema>;
 
 const SKIPPED = /^(deps|chore|ci|build|test|refactor|style)\b/i;
 

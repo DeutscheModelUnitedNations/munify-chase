@@ -1,5 +1,10 @@
 import { createRequest, gql, makeOperation, type Client, type Operation } from '@urql/core';
-import { cacheExchange, type Cache, type Variables } from '@urql/exchange-graphcache';
+import {
+	cacheExchange,
+	type Cache,
+	type UpdateResolver,
+	type Variables
+} from '@urql/exchange-graphcache';
 import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeSubject, map, pipe, subscribe } from 'wonka';
@@ -1472,5 +1477,22 @@ describe('amendments', () => {
 			]);
 			expect(field(cache, 'Amendmentsponsor', 'sp1', 'amendmentId')).toBeUndefined();
 		});
+	});
+});
+
+describe('live lists', () => {
+	it('replace their Query twin, so a cached re-run cannot bring back the old list', () => {
+		const run = makeCacheRunner();
+		const args = { where: { committeeId: { eq: 'c1' }, status: 'PENDING' } };
+		const keys = run((cache) => {
+			for (const id of ['old', 'new']) {
+				cache.writeFragment(gql('fragment _ on Request { id }'), { __typename: 'Request', id });
+			}
+			cache.link('Query', 'requests', args, ['Request:old']);
+			const push = { requests: [{ __typename: 'Request', id: 'new' }] };
+			(updates.Subscription!.requests as UpdateResolver)(push, args, cache, {} as never);
+			return cache.resolve('Query', 'requests', args);
+		});
+		expect(keys).toEqual(['Request:new']);
 	});
 });

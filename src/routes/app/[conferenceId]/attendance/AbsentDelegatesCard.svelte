@@ -23,9 +23,9 @@
 						{#if group.abbreviation}
 							<span class="text-base-content/60 text-sm">({group.abbreviation})</span>
 						{/if}
-						<span class="badge badge-sm badge-ghost ml-auto tabular-nums"
-							>{group.absent.length}</span
-						>
+						<span class="badge badge-sm badge-ghost ml-auto tabular-nums">
+							{group.absent.length}
+						</span>
 					</div>
 					<ul class="flex flex-col gap-1">
 						{#each group.absent as member (member.id)}

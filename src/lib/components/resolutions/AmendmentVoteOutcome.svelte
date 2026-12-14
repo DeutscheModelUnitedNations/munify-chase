@@ -33,11 +33,11 @@
 
 		<div class="text-base-content/70 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
 			{#each tallies as tally (tally.icon)}
-				<span
-					><i aria-hidden="true" class="ph-fill ph-{tally.icon}"></i>
+				<span>
+					<i aria-hidden="true" class="ph-fill ph-{tally.icon}"></i>
 					{tally.count}
-					{tally.label}</span
-				>
+					{tally.label}
+				</span>
 			{/each}
 		</div>
 
@@ -53,12 +53,12 @@
 
 		<div class="modal-action">
 			<button class="btn btn-ghost" onclick={oncancel}>{m.cancel()}</button>
-			<button class="btn btn-error" class:btn-outline={adopted} onclick={onreject}
-				>{m.reject()}</button
-			>
-			<button class="btn btn-success" class:btn-outline={!adopted} onclick={onapply}
-				>{m.applyAmendment()}</button
-			>
+			<button class="btn btn-error" class:btn-outline={adopted} onclick={onreject}>
+				{m.reject()}
+			</button>
+			<button class="btn btn-success" class:btn-outline={!adopted} onclick={onapply}>
+				{m.applyAmendment()}
+			</button>
 		</div>
 	</div>
 	<button class="modal-backdrop" aria-label={m.cancel()} onclick={oncancel}></button>

@@ -41,17 +41,17 @@
 		<a href={href(p.id)} class="card bg-base-100 hover:bg-base-200 transition">
 			<div class="card-body flex-row items-center gap-3 p-3">
 				<div class="flex min-w-0 flex-1 flex-col">
-					<span class="font-medium" style="view-transition-name: paper-title-{p.id};"
-						>{label(p)}</span
-					>
+					<span class="font-medium" style="view-transition-name: paper-title-{p.id};">
+						{label(p)}
+					</span>
 					{#if representation}
 						<PaperCreator {representation} class="text-base-content/60 mt-1 text-sm" />
 					{/if}
 				</div>
 				{#if showSponsors}
-					<span class="badge badge-ghost gap-1"
-						><i aria-hidden="true" class="ph-fill ph-handshake"></i>{p.sponsors?.length ?? 0}</span
-					>
+					<span class="badge badge-ghost gap-1">
+						<i aria-hidden="true" class="ph-fill ph-handshake"></i>{p.sponsors?.length ?? 0}
+					</span>
 				{/if}
 				<span class="badge badge-sm {statusBadgeClass(p.status as PaperStatus)}">
 					{statusLabel(p.status as PaperStatus)}

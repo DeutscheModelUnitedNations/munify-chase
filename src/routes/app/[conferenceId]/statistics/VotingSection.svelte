@@ -25,9 +25,9 @@
 					<td class="text-base-content/40 tabular-nums">{i + 1}</td>
 					<RepCell {row} truncate />
 					<td class="text-right tabular-nums">{row.contraryVotes}</td>
-					<td class="text-right tabular-nums"
-						>{pct({ part: row.contraryVotes, whole: row.totalVotes })}</td
-					>
+					<td class="text-right tabular-nums">
+						{pct({ part: row.contraryVotes, whole: row.totalVotes })}
+					</td>
 				</tr>
 			{/each}
 		</StatsTableCard>

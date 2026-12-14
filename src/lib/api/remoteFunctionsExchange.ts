@@ -59,11 +59,24 @@ async function remoteResult({
 	};
 }
 
+/**
+ * Whether the page being rendered is the offline demo. `page` can only be read while a
+ * component renders, so a query a component starts after an `await` cannot read it and
+ * failed the whole page with a 500 (the participant view). Such a query goes to the API.
+ */
+function isLocalDemoRender() {
+	try {
+		return isLocalConferenceActive();
+	} catch {
+		return false;
+	}
+}
+
 function serverResult(operation: Operation) {
 	// we cannot do subscriptions on the server yet https://github.com/sveltejs/kit/pull/12973#issuecomment-2981290155
 	// for SSR we return empty here and let the fetchExchange handle it in the browser
 	if (operation.kind === 'subscription') return empty;
-	if (isLocalConferenceActive()) return fromValue(localDemoResult(operation));
+	if (isLocalDemoRender()) return fromValue(localDemoResult(operation));
 	const caller = REMOTE_FUNCTIONS[operation.kind];
 	return caller ? fromPromise(remoteResult({ operation, caller })) : empty;
 }

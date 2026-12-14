@@ -1,36 +1,18 @@
-import { spawnSync } from 'node:child_process';
-import { mkdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { SCREENSHOT_THEMES } from '../../src/lib/docs/screenshots';
-import {
-	clipBase,
-	encodeCommands,
-	localesOf,
-	recordingOf,
-	screenshotFile,
-	shotsToCapture
-} from './marketing';
-import { MARKETING_CLIPS, MARKETING_SHOTS, SHOTS } from './shots';
+import { localesOf, screenshotFile, shotsToCapture, wantsVideo } from './marketing';
+import { recordVideo, VIDEO_LOCALES } from './marketingVideo';
+import { MARKETING_SHOTS, SHOTS } from './shots';
 import { stage } from './stage';
-import {
-	ROLE_LOGINS,
-	type MessageKey,
-	type PrepareContext,
-	type Role,
-	type Shot,
-	type Translate
-} from './types';
+import { ROLE_LOGINS, type MessageKey, type Role, type Shot, type Translate } from './types';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const OUT_DIR = join(ROOT, 'static/docs-assets/screenshots');
 // Shots for munify.cloud, gitignored: the Website screenshots workflow copies them over
 const MARKETING_DIR = join(ROOT, 'marketing-screenshots');
-const CLIPS_DIR = join(ROOT, 'marketing-clips');
-// Raw recordings of this run; Playwright creates the folder with the first one
-const VIDEO_DIR = join(tmpdir(), `chase-clips-${process.pid}`);
 // DOCS_LOCALES / DOCS_THEMES (comma separated) narrow a run while working on a shot
 const LOCALES = process.env.DOCS_LOCALES?.split(',') ?? ['en', 'de', 'pt'];
 const THEMES = process.env.DOCS_THEMES?.split(',') ?? SCREENSHOT_THEMES;
@@ -48,7 +30,6 @@ const FREEZE_CSS = `*, *::before, *::after {
 #cc-main {
 	display: none !important;
 }`;
-const HIDE_BANNER_CSS = '#cc-main { display: none !important; }';
 
 const MESSAGES_DIR = join(ROOT, 'messages');
 
@@ -97,7 +78,6 @@ async function newContext(
 		storageState: states[role],
 		viewport,
 		deviceScaleFactor: scale,
-		recordVideo: recordingOf({ shot, dir: VIDEO_DIR }),
 		colorScheme: colorScheme(theme),
 		reducedMotion: 'reduce',
 		locale
@@ -154,15 +134,13 @@ async function captureShot(shot: Shot, options: CaptureOptions) {
 	await shot.setup?.(ids);
 
 	const contexts: BrowserContext[] = [];
-	const opened = Date.now();
 	try {
 		const page = await openPage(options, contexts, {
 			role: shot.role,
 			path: shot.path(ids),
 			shot
 		});
-		// A clip keeps its motion; only the cookie banner goes
-		await page.addStyleTag({ content: shot.record ? HIDE_BANNER_CSS : FREEZE_CSS });
+		await page.addStyleTag({ content: FREEZE_CSS });
 		// Live queries keep connections open, so there is no network idle to wait for
 		await page.waitForTimeout(SETTLE_MS);
 
@@ -179,43 +157,9 @@ async function captureShot(shot: Shot, options: CaptureOptions) {
 		await shot.prepare?.(ctx);
 		await page.evaluate(() => document.fonts.ready);
 		await page.waitForTimeout(400);
-		if (shot.record) return await recordClip({ shot, ctx, options, contexts, opened });
 		await saveScreenshot(page, shot, options);
 	} finally {
 		for (const context of contexts) await context.close();
-	}
-}
-
-/** Runs the clip's actions on the recorded page, then encodes the part after the page load */
-async function recordClip({
-	shot,
-	ctx,
-	options,
-	contexts,
-	opened
-}: {
-	shot: Shot;
-	ctx: PrepareContext;
-	options: CaptureOptions;
-	contexts: BrowserContext[];
-	opened: number;
-}) {
-	const from = (Date.now() - opened) / 1000;
-	await shot.record?.(ctx);
-	await ctx.page.waitForTimeout(1000);
-	const video = ctx.page.video();
-	for (const context of contexts.splice(0)) await context.close();
-	if (!video) throw new Error(`${shot.id} was not recorded`);
-	const base = clipBase({
-		id: shot.id,
-		locale: options.locale,
-		theme: options.theme,
-		dir: CLIPS_DIR
-	});
-	await mkdir(dirname(base), { recursive: true });
-	for (const args of encodeCommands({ input: await video.path(), from, base })) {
-		const result = spawnSync('ffmpeg', args, { stdio: 'ignore' });
-		if (result.status !== 0) throw new Error(`ffmpeg failed for ${base}`);
 	}
 }
 
@@ -224,26 +168,31 @@ async function recordClip({
  * starting with it, e.g. `chair/`; the shots for munify.cloud run only when it asks
  * for them (`marketing/`).
  */
+// fallow-ignore-next-line complexity -- drives a running app in a browser; only a recording run (docs:screenshots marketing/) exercises it
 export async function capture(baseUrl: string, filter?: string) {
 	const shots = shotsToCapture({
-		shots: [...SHOTS, ...MARKETING_SHOTS, ...MARKETING_CLIPS],
+		shots: [...SHOTS, ...MARKETING_SHOTS],
 		filter
 	});
 	const failures: string[] = [];
+	const browser = await chromium.launch();
 	try {
-		const browser = await chromium.launch();
-		try {
-			const states = await loginAll(browser, baseUrl);
-			for (const shot of shots) {
-				failures.push(...(await captureVariants(shot, { browser, baseUrl, states })));
-				console.info(`captured ${shot.id}`);
+		const states = await loginAll(browser, baseUrl);
+		for (const shot of shots) {
+			failures.push(...(await captureVariants(shot, { browser, baseUrl, states })));
+			console.info(`captured ${shot.id}`);
+		}
+		if (wantsVideo(filter)) {
+			for (const locale of VIDEO_LOCALES) {
+				try {
+					await recordVideo({ browser, baseUrl, states, locale, t: await translator(locale) });
+				} catch (error) {
+					failures.push(`video (${locale}): ${String(error)}`);
+				}
 			}
-		} finally {
-			await browser.close();
 		}
 	} finally {
-		// The raw recordings, also after a failed launch or shutdown; the encoded clips are in CLIPS_DIR
-		await rm(VIDEO_DIR, { recursive: true, force: true });
+		await browser.close();
 	}
 	return failures;
 }

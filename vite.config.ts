@@ -115,7 +115,7 @@ export default defineConfig({
 	},
 	// Unit tests live next to the code; e2e/ holds the Playwright specs (`bun run test:e2e`)
 	test: {
-		include: ['src/**/*.{test,spec}.{js,ts}'],
+		include: ['src/**/*.{test,spec}.{js,ts}', 'scripts/**/*.test.ts'],
 		// `bun run coverage`, which fallow scores complexity against (its CRAP scores) instead of
 		// estimating coverage
 		coverage: {

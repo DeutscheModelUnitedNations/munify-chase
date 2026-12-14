@@ -49,5 +49,12 @@ export type Shot = {
 	/** Captures only this element instead of the viewport */
 	clip?: string | ((page: Page, t: Translate) => Locator);
 	viewport?: { width: number; height: number };
+	/**
+	 * Makes the shot a clip for munify.cloud: the page is recorded while these run, after
+	 * `prepare`, and saved as MP4, WebM and a poster (`marketingClip`)
+	 */
+	record?: (ctx: PrepareContext) => Promise<void>;
+	/** Device pixel ratio, 1 unless set */
+	scale?: number;
 	fullPage?: boolean;
 };

@@ -11,7 +11,10 @@
 
 	let { committeeId, committee, mode, children }: Props = $props();
 
-	const getSession = latchedBallotSession(await liveVoteWithBallots(committeeId));
+	// Await on its own line: inside the call, Svelte runs latchedBallotSession after the await
+	// outside the component's effect context, and its $effect throws effect_orphan
+	const live = await liveVoteWithBallots(committeeId);
+	const getSession = latchedBallotSession(live);
 	let session = $derived(getSession());
 
 	let tally = $derived(presentationTally({ committee, session }));

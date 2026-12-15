@@ -121,14 +121,38 @@ export function descriptionOf(body: string | null): string {
 	return text.length > DESCRIPTION_LIMIT ? `${text.slice(0, DESCRIPTION_LIMIT)}\n[…]` : text;
 }
 
+/** How much of one pull request's new UI texts the prompt carries */
+const UI_TEXTS_LIMIT = 4000;
+
+export type ChangedFile = { filename: string; patch?: string | null };
+
+/**
+ * The UI texts a pull request added or changed, from the diff of the German and English message
+ * files: the app's own labels, so the notes can quote them instead of guessing. Empty without.
+ */
+export function uiTextsOf(files: ChangedFile[]): string {
+	const sections = files.flatMap(({ filename, patch }) => {
+		const locale = /(?:^|\/)messages\/(de|en)\.json$/.exec(filename)?.[1];
+		if (!locale || !patch) return [];
+		const added = patch
+			.split('\n')
+			.filter((line) => line.startsWith('+') && !line.startsWith('+++'))
+			.map((line) => line.slice(1).trim().replace(/,$/, ''))
+			.filter((line) => line.startsWith('"'));
+		return added.length > 0 ? [`${locale}:\n${added.join('\n')}`] : [];
+	});
+	const text = sections.join('\n\n');
+	return text.length > UI_TEXTS_LIMIT ? `${text.slice(0, UI_TEXTS_LIMIT)}\n[…]` : text;
+}
+
 export const SYSTEM_PROMPT = `You write the release notes that munify.cloud shows for an app of the MUNify suite, open-source software for Model United Nations conferences by Deutsche Model United Nations e.V.
 
-Readers are conference organisers, chairs and team members, not developers. From the merged pull requests (title, GitHub category and description), write what changed for them, in German and in English with the same content.
+Readers are conference organisers, chairs and team members, not developers. From the merged pull requests (title, GitHub category, description and the UI texts they added to the app), write what changed for them, in German and in English with the same content.
 
 - focus: one sentence on what the release is about as a whole, starting "Diese Version konzentriert sich auf" / "This version focuses on".
 - groups: the features and improvements, grouped by who they are for (for example the team, reviewers, chairs, delegates, participants, supervisors), the most affected audience first. The heading names the audience ("Für das Team", "Für Reviewende", "For chairs"). A change that matters to two audiences appears where it matters most; mention it in a second group only when that audience does something different with it.
 - items: one per pull request; split a pull request only where it reaches different audiences, and then into one item per audience. A short title, then at most three sentences saying what people can do now and where to find it in the app. Give the essentials an organiser needs, not every detail of the pull request: no full lists of options, limits or edge cases. "new" for what did not exist, "improved" for what works better.
-- Words: call pages, buttons, states and outcomes exactly as the pull requests quote them from the app (for example a German label in quotes), never by a synonym of your own. Where a pull request quotes no German term, use the plain word an organiser would.
+- Words: call pages, buttons, states and outcomes exactly as the app labels them, never by a synonym of your own. The "UI texts" of a pull request are the labels it added, as key and text in German (de) and English (en): use the German ones in the German notes and the English ones in the English notes. Where neither they nor the description name a term, use the plain word an organiser would.
 - before: for a change that alters how people already work (something behaves differently, a step moves or goes away), one sentence on how it worked until now, so readers understand the change. null for anything else, such as an addition that changes nothing existing.
 - fixes: problems users would have noticed, one sentence each, saying what works again, without the technical cause or what stays unchanged. Leave out fixes of internals (error reporting, logging, tests).
 - Leave out internals everywhere: refactors, dependencies, tests, CI, code structure, library names, API and database details, issue numbers, pull request numbers.
@@ -137,7 +161,7 @@ Readers are conference organisers, chairs and team members, not developers. From
 - German: informal ("ihr", "euch"), gender-inclusive neutral forms ("Teilnehmende", "Vorsitzende", "Reviewende"), otherwise the gender asterisk.
 - Do not invent anything the pull requests do not say.`;
 
-export type DescribedPullRequest = ListedPullRequest & { description: string };
+export type DescribedPullRequest = ListedPullRequest & { description: string; uiTexts: string };
 
 export function promptFor({
 	app,
@@ -148,12 +172,13 @@ export function promptFor({
 	version: string;
 	pullRequests: DescribedPullRequest[];
 }): string {
-	const sections = pullRequests.map(({ title, category, description }) =>
+	const sections = pullRequests.map(({ title, category, description, uiTexts }) =>
 		[
 			`## ${title}`,
 			category ? `Category: ${category}` : null,
 			'',
-			description || '(no description)'
+			description || '(no description)',
+			uiTexts ? `\n### UI texts\n\n${uiTexts}` : null
 		]
 			.filter((line) => line !== null)
 			.join('\n')

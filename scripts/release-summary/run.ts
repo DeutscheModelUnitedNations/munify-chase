@@ -17,6 +17,7 @@ import {
 	SummarySchema,
 	SYSTEM_PROMPT,
 	withSummary,
+	uiTextsOf,
 	type DescribedPullRequest
 } from './summary';
 
@@ -29,6 +30,7 @@ if (!RELEASE_TAG || !GITHUB_REPOSITORY || !GITHUB_TOKEN) {
 
 const ReleaseSchema = z.object({ id: z.number(), body: z.string().nullable() });
 const PullRequestSchema = z.object({ body: z.string().nullable() });
+const FilesSchema = z.array(z.object({ filename: z.string(), patch: z.string().nullish() }));
 
 async function github(path: string, init?: { method: string; body: string }): Promise<unknown> {
 	const response = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}${path}`, {
@@ -50,15 +52,20 @@ if (listed.length === 0) {
 	process.exit(0);
 }
 
-const pullRequests: DescribedPullRequest[] = await Promise.all(
-	listed.map(async (pullRequest) => ({
+async function describe(pullRequest: (typeof listed)[number]): Promise<DescribedPullRequest> {
+	if (pullRequest.number === null) return { ...pullRequest, description: '', uiTexts: '' };
+	const [details, files] = await Promise.all([
+		github(`/pulls/${pullRequest.number}`),
+		github(`/pulls/${pullRequest.number}/files?per_page=100`)
+	]);
+	return {
 		...pullRequest,
-		description:
-			pullRequest.number === null
-				? ''
-				: descriptionOf(PullRequestSchema.parse(await github(`/pulls/${pullRequest.number}`)).body)
-	}))
-);
+		description: descriptionOf(PullRequestSchema.parse(details).body),
+		uiTexts: uiTextsOf(FilesSchema.parse(files))
+	};
+}
+
+const pullRequests = await Promise.all(listed.map(describe));
 
 const client = new Anthropic();
 const message = await client.beta.messages.parse({

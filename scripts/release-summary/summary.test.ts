@@ -5,6 +5,7 @@ import {
 	notesMarkdown,
 	promptFor,
 	pullRequestsOf,
+	uiTextsOf,
 	withSummary,
 	type Summary
 } from './summary';
@@ -107,13 +108,43 @@ describe('promptFor', () => {
 				app: 'CHASE',
 				version: '3.1.0',
 				pullRequests: [
-					{ title: 'fix: a', number: 2, category: 'Bug Fixes', description: 'Fixes a.' },
-					{ title: 'feat: b', number: null, category: null, description: '' }
+					{
+						title: 'fix: a',
+						number: 2,
+						category: 'Bug Fixes',
+						description: 'Fixes a.',
+						uiTexts: 'de:\n"x": "Kein Review"'
+					},
+					{ title: 'feat: b', number: null, category: null, description: '', uiTexts: '' }
 				]
 			})
 		).toBe(
-			'App: CHASE\nVersion: 3.1.0\n\n# Merged pull requests\n\n## fix: a\nCategory: Bug Fixes\n\nFixes a.\n\n## feat: b\n\n(no description)'
+			'App: CHASE\nVersion: 3.1.0\n\n# Merged pull requests\n\n## fix: a\nCategory: Bug Fixes\n\nFixes a.\n\n### UI texts\n\nde:\n"x": "Kein Review"\n\n## feat: b\n\n(no description)'
 		);
+	});
+});
+
+describe('uiTextsOf', () => {
+	it('lists the German and English texts a pull request added', () => {
+		const patch = (lines: string[]) => ['@@ -1,3 +1,4 @@', ...lines].join('\n');
+		expect(
+			uiTextsOf([
+				{
+					filename: 'messages/de.json',
+					patch: patch([' \t"old": "Alt",', '-\t"gone": "Weg",', '+\t"noReview": "Kein Review",'])
+				},
+				{ filename: 'messages/en.json', patch: patch(['+\t"noReview": "No review"']) },
+				{ filename: 'messages/pt.json', patch: patch(['+\t"noReview": "Sem revisão"']) },
+				{ filename: 'src/a.ts', patch: patch(['+const a = "x";']) },
+				{ filename: 'messages/de.json', patch: null }
+			])
+		).toBe('de:\n"noReview": "Kein Review"\n\nen:\n"noReview": "No review"');
+	});
+
+	it('is empty without message changes and shortens long ones', () => {
+		expect(uiTextsOf([{ filename: 'src/a.ts', patch: '+x' }])).toBe('');
+		const long = `+"k": "${'a'.repeat(5000)}"`;
+		expect(uiTextsOf([{ filename: 'messages/de.json', patch: long }]).endsWith('\n[…]')).toBe(true);
 	});
 });
 

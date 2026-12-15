@@ -201,11 +201,12 @@ export async function composeVideo({
 		// Let the master's encoder finish before the next locale starts, then drop the master
 		encoder.stdin.end();
 		await encoded.catch(() => undefined);
-		await rm(master, { force: true });
+		// A failing cleanup must not hide the render's own error
+		await rm(master, { force: true }).catch(() => undefined);
 		throw error;
 	} finally {
 		encoder.stdin.end();
-		await page.close();
+		await page.close().catch(() => undefined);
 	}
 	await encoded;
 	for (const args of encodeCommands({ master, music, duration: totalDuration(segments), base })) {

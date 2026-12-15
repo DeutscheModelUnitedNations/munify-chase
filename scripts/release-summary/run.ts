@@ -52,16 +52,29 @@ if (listed.length === 0) {
 	process.exit(0);
 }
 
+/** Every file a pull request changes: GitHub pages them by 100 (up to 3000) */
+async function changedFilesOf(number: number): Promise<z.infer<typeof FilesSchema>> {
+	const files: z.infer<typeof FilesSchema> = [];
+	for (let page = 1; page <= 30; page++) {
+		const batch = FilesSchema.parse(
+			await github(`/pulls/${number}/files?per_page=100&page=${page}`)
+		);
+		files.push(...batch);
+		if (batch.length < 100) break;
+	}
+	return files;
+}
+
 async function describe(pullRequest: (typeof listed)[number]): Promise<DescribedPullRequest> {
 	if (pullRequest.number === null) return { ...pullRequest, description: '', uiTexts: '' };
 	const [details, files] = await Promise.all([
 		github(`/pulls/${pullRequest.number}`),
-		github(`/pulls/${pullRequest.number}/files?per_page=100`)
+		changedFilesOf(pullRequest.number)
 	]);
 	return {
 		...pullRequest,
 		description: descriptionOf(PullRequestSchema.parse(details).body),
-		uiTexts: uiTextsOf(FilesSchema.parse(files))
+		uiTexts: uiTextsOf(files)
 	};
 }
 

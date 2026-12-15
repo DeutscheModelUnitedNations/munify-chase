@@ -58,7 +58,7 @@ export function screenshotFile({
 
 /** Whether a run records the video: with all of munify.cloud's media (`marketing/`) or alone */
 export function wantsVideo(filter?: string) {
-	return filter === PREFIX || (filter?.startsWith(VIDEO) ?? false);
+	return filter === PREFIX || filter === VIDEO;
 }
 
 /** The items `names` picks (all without names), in their order; an unknown name is an error */

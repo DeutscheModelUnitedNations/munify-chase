@@ -95,6 +95,10 @@ describe('wantsVideo', () => {
 		expect(wantsVideo('chair/')).toBe(false);
 		expect(wantsVideo('marketing/speakers-list')).toBe(false);
 	});
+
+	it('takes only the exact name', () => {
+		expect(wantsVideo('marketing/videography')).toBe(false);
+	});
 });
 
 describe('selectByName', () => {

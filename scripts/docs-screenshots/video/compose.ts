@@ -100,7 +100,7 @@ export function encodeCommands({
 }
 
 /** Writes `chunk` to ffmpeg's stdin, waiting while its buffer is full */
-function feed(stdin: Writable, chunk: Buffer) {
+function feed({ stdin, chunk }: { stdin: Writable; chunk: Buffer }) {
 	return new Promise<void>((resolve, reject) => {
 		stdin.write(chunk, (error) => (error ? reject(error) : resolve()));
 	});
@@ -182,6 +182,19 @@ export async function composeVideo({
 	});
 	// Rejects at once when ffmpeg cannot start; awaited below, or with the render's own error
 	encoded.catch(() => undefined);
+	// A write to an ffmpeg that went away fails its callback, which `feed` reports; unhandled, the
+	// stream's own error event would end the process
+	encoder.stdin.on('error', () => undefined);
+	// Why ffmpeg went away, when a write fails because of it (ENOENT, a crash); waits a moment
+	// for it to exit, and answers nothing for an ffmpeg that is still running
+	const encoderFailure = () =>
+		Promise.race([
+			encoded.then(
+				() => undefined,
+				(error: unknown) => error
+			),
+			new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 5000))
+		]);
 	const hook = text.hook;
 	const outroLines = text.outro.length;
 	const draw = async (time: number) => {
@@ -195,7 +208,10 @@ export async function composeVideo({
 		const frames = frameCount(segments);
 		for (let index = 0; index < frames; index++) {
 			// The poster is the first frame, so players show it before they start
-			await feed(encoder.stdin, index === 0 ? poster : await draw(index / FPS));
+			const chunk = index === 0 ? poster : await draw(index / FPS);
+			await feed({ stdin: encoder.stdin, chunk }).catch(async (error: unknown) => {
+				throw (await encoderFailure()) ?? error;
+			});
 		}
 	} catch (error) {
 		// Let the master's encoder finish before the next locale starts, then drop the master

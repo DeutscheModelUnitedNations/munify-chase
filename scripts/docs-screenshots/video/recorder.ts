@@ -43,6 +43,30 @@ export async function startRecording({ page, dir }: { page: Page; dir: string })
 	};
 }
 
+type Recording = Awaited<ReturnType<typeof startRecording>>;
+
+/**
+ * Stops a scene's recorders, every one also when another fails, so no frame write is pending
+ * once it returns (a retry may reuse the directory); throws the first failure
+ */
+export async function stopRecordings({
+	window,
+	phone,
+	from
+}: {
+	window: Recording;
+	phone?: Recording;
+	from: number;
+}) {
+	const [windowFrames, phoneFrames] = await Promise.allSettled([
+		window.stop({ from }),
+		phone?.stop({ from })
+	]);
+	if (windowFrames.status === 'rejected') throw windowFrames.reason;
+	if (phoneFrames.status === 'rejected') throw phoneFrames.reason;
+	return { window: windowFrames.value, phone: phoneFrames.value };
+}
+
 // A pointer drawn by the page itself, so it is in the recording; it glides to where the mouse
 // goes and rings on a click
 const POINTER_SCRIPT = `(() => {
@@ -72,7 +96,7 @@ export const showPointer = (context: BrowserContext) => context.addInitScript(PO
 const GLIDE_MS = 550;
 
 /** Moves the pointer to the middle of `target`, visibly */
-export async function pointAt(page: Page, target: Locator) {
+export async function pointAt({ page, target }: { page: Page; target: Locator }) {
 	const box = await target.boundingBox();
 	if (!box) throw new Error(`Nothing to point at: ${target}`);
 	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -80,20 +104,21 @@ export async function pointAt(page: Page, target: Locator) {
 }
 
 /** Glides to `target` and clicks it */
-export async function clickOn(page: Page, target: Locator) {
+export async function clickOn({ page, target }: { page: Page; target: Locator }) {
 	await target.scrollIntoViewIfNeeded();
-	await pointAt(page, target);
+	await pointAt({ page, target });
 	await target.click();
 }
 
 /** Types like a person, one key at a time */
-export const typeSlowly = (page: Page, text: string) => page.keyboard.type(text, { delay: 90 });
+export const typeSlowly = ({ page, text }: { page: Page; text: string }) =>
+	page.keyboard.type(text, { delay: 90 });
 
 /**
  * The scene's clock: `at(seconds)` waits until that long after the scene started, so actions
  * land where the storyboard (and the music's beat) puts them
  */
-export function sceneClock(page: Page, startedAt: number) {
+export function sceneClock({ page, startedAt }: { page: Page; startedAt: number }) {
 	return {
 		startedAt,
 		async at(seconds: number) {

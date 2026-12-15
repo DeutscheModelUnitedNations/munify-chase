@@ -32,6 +32,7 @@ import {
 	sceneClock,
 	showPointer,
 	startRecording,
+	stopRecordings,
 	typeSlowly
 } from './video/recorder';
 import {
@@ -216,11 +217,12 @@ const voteOf = (index: number) => (index % 4 === 2 ? 'CON' : 'PRO');
 
 /** Calls the next speaker, confirming that the comments on the speech lapse when asked */
 async function nextSpeech({ page, t }: { page: Page; t: Translate }) {
-	await clickOn(page, page.getByRole('button', { name: t('nextSpeaker') }).first());
+	await clickOn({ page, target: page.getByRole('button', { name: t('nextSpeaker') }).first() });
 	const confirm = page
 		.locator('[data-alert-dialog-content]')
 		.getByRole('button', { name: t('nextSpeaker') });
-	if (await confirm.isVisible({ timeout: 1500 }).catch(() => false)) await clickOn(page, confirm);
+	if (await confirm.isVisible({ timeout: 1500 }).catch(() => false))
+		await clickOn({ page, target: confirm });
 }
 
 const SCENES: Scene[] = [
@@ -243,14 +245,14 @@ const SCENES: Scene[] = [
 		record: async ({ page, at, t }) => {
 			await at(0.6);
 			await page.keyboard.press('Alt+a');
-			await pointAt(page, page.locator('input:focus'));
-			await typeSlowly(page, 'Kenya');
+			await pointAt({ page, target: page.locator('input:focus') });
+			await typeSlowly({ page, text: 'Kenya' });
 			await at(2.6);
 			await page.keyboard.press('Enter');
 			await at(4.4);
 			await nextSpeech({ page, t });
 			await at(6.4);
-			await clickOn(page, page.getByRole('button', { name: t('timer') }).first());
+			await clickOn({ page, target: page.getByRole('button', { name: t('timer') }).first() });
 		}
 	},
 	{
@@ -322,13 +324,16 @@ const SCENES: Scene[] = [
 		record: async ({ page, phone, at, t, ids, prepared }) => {
 			const delegates = prepared.delegates ?? [];
 			await at(0.6);
-			await clickOn(page, page.getByText(t('deviceBasedVoting')).first());
+			await clickOn({ page, target: page.getByText(t('deviceBasedVoting')).first() });
 			await at(2.0);
-			await clickOn(page, page.getByRole('button', { name: t('startVote') }).first());
+			await clickOn({ page, target: page.getByRole('button', { name: t('startVote') }).first() });
 			const sessionId = await activeVoteId(ids);
 			if (!phone) throw new Error('The vote scene needs the phone');
 			await at(4.5);
-			await clickOn(phone, phone.locator(MODAL).getByRole('button', { name: t('pro') }));
+			await clickOn({
+				page: phone,
+				target: phone.locator(MODAL).getByRole('button', { name: t('pro') })
+			});
 			for (const [index, api] of delegates.entries()) {
 				await at(5 + index * 0.2);
 				const response = await api.post('/api/graphql', {
@@ -357,7 +362,7 @@ const SCENES: Scene[] = [
 		path: chair('presence'),
 		record: async ({ page, at, t }) => {
 			await at(0.6);
-			await clickOn(page, page.getByRole('button', { name: t('rollCall') }).first());
+			await clickOn({ page, target: page.getByRole('button', { name: t('rollCall') }).first() });
 			const keys = 'LLLJLLLLJLLLL';
 			for (const [index, key] of [...keys].entries()) {
 				await at(2.5 + index * 0.5);
@@ -384,12 +389,12 @@ const SCENES: Scene[] = [
 		phone: { role: 'delegate', path: participant },
 		record: async ({ page, at, t }) => {
 			await at(0.8);
-			await clickOn(page, page.locator('button[role="tab"]:has(i.ph-coffee)'));
+			await clickOn({ page, target: page.locator('button[role="tab"]:has(i.ph-coffee)') });
 			await at(2.0);
 			// The second row: minutes from now
-			await clickOn(page, page.getByRole('button', { name: '15', exact: true }).last());
+			await clickOn({ page, target: page.getByRole('button', { name: '15', exact: true }).last() });
 			await at(3.5);
-			await clickOn(page, page.getByRole('button', { name: t('submitStatus') }));
+			await clickOn({ page, target: page.getByRole('button', { name: t('submitStatus') }) });
 		}
 	},
 	{
@@ -412,20 +417,26 @@ const SCENES: Scene[] = [
 		setup: (ids) => setActiveDraftResolution(ids, ids.amendmentPhasePaperId),
 		record: async ({ page, at, t }) => {
 			await at(0.6);
-			await clickOn(page, page.getByRole('tab', { name: t('amendments') }).first());
+			await clickOn({ page, target: page.getByRole('tab', { name: t('amendments') }).first() });
 			await at(3.0);
-			await clickOn(page, page.getByRole('button', { name: t('decideManually') }).first());
+			await clickOn({
+				page,
+				target: page.getByRole('button', { name: t('decideManually') }).first()
+			});
 			await at(4.6);
 			// Every amendment has its menu; only the opened one is visible
-			await clickOn(
+			await clickOn({
 				page,
-				page
+				target: page
 					.getByRole('button', { name: t('accept'), exact: true })
 					.filter({ visible: true })
 					.first()
-			);
+			});
 			await at(6.4);
-			await clickOn(page, page.getByRole('button', { name: t('confirm'), exact: true }).last());
+			await clickOn({
+				page,
+				target: page.getByRole('button', { name: t('confirm'), exact: true }).last()
+			});
 		}
 	}
 ];
@@ -542,17 +553,24 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
 		const dir = join(FRAMES_DIR, options.locale, scene.name);
 		await rm(dir, { recursive: true, force: true });
 		const window = await startRecording({ page, dir: join(dir, 'window') });
-		const phoneRecorder = phone
-			? await startRecording({ page: phone, dir: join(dir, 'phone') })
-			: undefined;
-		const startedAt = now();
-		const { at } = sceneClock(page, startedAt);
-		await scene.record({ page, phone, ids, t: options.t, at, openAs, prepared });
-		await at(scene.duration + 0.3);
-		return {
-			window: await window.stop({ from: startedAt }),
-			phone: await phoneRecorder?.stop({ from: startedAt })
-		};
+		let phoneRecorder: Awaited<ReturnType<typeof startRecording>> | undefined;
+		let startedAt = now();
+		try {
+			phoneRecorder = phone
+				? await startRecording({ page: phone, dir: join(dir, 'phone') })
+				: undefined;
+			startedAt = now();
+			const { at } = sceneClock({ page, startedAt });
+			await scene.record({ page, phone, ids, t: options.t, at, openAs, prepared });
+			await at(scene.duration + 0.3);
+		} catch (error) {
+			// Every recorder stops, its writes done, before the error reaches the retry
+			await stopRecordings({ window, phone: phoneRecorder, from: startedAt }).catch(
+				() => undefined
+			);
+			throw error;
+		}
+		return await stopRecordings({ window, phone: phoneRecorder, from: startedAt });
 	} finally {
 		await prepared.dispose?.();
 		for (const context of contexts) await context.close();
@@ -564,6 +582,18 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
  * more (Vite occasionally reloads a page while optimizing dependencies).
  */
 export async function recordVideo(options: RecordOptions) {
+	try {
+		await recordAndCompose(options);
+	} finally {
+		// The raw frames go either way; a failing cleanup must not hide the recording's own error
+		await rm(join(FRAMES_DIR, options.locale), { recursive: true, force: true }).catch(
+			() => undefined
+		);
+	}
+	console.info(`composed the video (${options.locale})`);
+}
+
+async function recordAndCompose(options: RecordOptions) {
 	const scenes = selectByName({ items: SCENES, names: SCENE_FILTER });
 	const recordings = [];
 	for (const scene of scenes) {
@@ -597,6 +627,4 @@ export async function recordVideo(options: RecordOptions) {
 			locale: options.locale
 		})
 	});
-	await rm(join(FRAMES_DIR, options.locale), { recursive: true, force: true });
-	console.info(`composed the video (${options.locale})`);
 }

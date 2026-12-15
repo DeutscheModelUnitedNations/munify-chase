@@ -124,7 +124,7 @@ export function descriptionOf(body: string | null): string {
 /** How much of one pull request's new UI texts the prompt carries */
 const UI_TEXTS_LIMIT = 4000;
 
-export type ChangedFile = { filename: string; patch?: string | null };
+type ChangedFile = { filename: string; patch?: string | null };
 
 /**
  * The UI texts a pull request added or changed, from the diff of the German and English message

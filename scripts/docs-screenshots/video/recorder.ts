@@ -18,10 +18,16 @@ export async function startRecording({ page, dir }: { page: Page; dir: string })
 	const session = await page.context().newCDPSession(page);
 	const frames: { file: string; drawn: number }[] = [];
 	const writes: Promise<void>[] = [];
+	// A failed write is kept for `stop`, which reports it; unhandled, it would end the process
+	let writeError: unknown;
 	session.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
 		const file = join(dir, `${String(frames.length).padStart(5, '0')}.jpg`);
 		frames.push({ file, drawn: metadata.timestamp ?? now() });
-		writes.push(writeFile(file, Buffer.from(data, 'base64')));
+		writes.push(
+			writeFile(file, Buffer.from(data, 'base64')).catch((error: unknown) => {
+				writeError ??= error;
+			})
+		);
 		// Unacknowledged, Chrome stops sending frames; the page may close before the answer
 		session.send('Page.screencastFrameAck', { sessionId }).catch(() => undefined);
 	});
@@ -31,6 +37,7 @@ export async function startRecording({ page, dir }: { page: Page; dir: string })
 			await session.send('Page.stopScreencast').catch(() => undefined);
 			await Promise.all(writes);
 			await session.detach().catch(() => undefined);
+			if (writeError) throw new Error(`Writing a frame failed: ${String(writeError)}`);
 			return frames.map(({ file, drawn }) => ({ file, time: drawn - from }));
 		}
 	};

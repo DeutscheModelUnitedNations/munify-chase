@@ -9,7 +9,13 @@
  * The music is cut to its beat: 120 BPM, the first downbeat at 3.02 s, so the intro lasts until
  * the second bar and every scene is a whole number of bars (2 s).
  */
-import { request, type Browser, type BrowserContext, type Page } from 'playwright';
+import {
+	request,
+	type APIRequestContext,
+	type Browser,
+	type BrowserContext,
+	type Page
+} from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { rm } from 'node:fs/promises';
@@ -18,6 +24,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from '../../src/api/db/schema';
 import { committeeMembersWithRepresentation } from '../../src/api/db/seedQueries';
 import { composeVideo, outputBase, type Music } from './video/compose';
+import { selectByName } from './marketing';
 import {
 	clickOn,
 	now,
@@ -49,6 +56,7 @@ const FONTS = join(ROOT, 'node_modules/@fontsource/outfit/files');
 export const VIDEO_LOCALES = (['en', 'de'] as const).filter(
 	(locale) => !process.env.DOCS_LOCALES || process.env.DOCS_LOCALES.split(',').includes(locale)
 );
+/** Scenes to record alone (`DOCS_VIDEO_SCENES=projector,status`), a preview of the video */
 const SCENE_FILTER = process.env.DOCS_VIDEO_SCENES?.split(',');
 
 const MUSIC: Music = {
@@ -74,7 +82,12 @@ const chair = (path: string) => (ids: StageIds) =>
 const participant = (ids: StageIds) => `/app/${ids.conferenceId}/participant/${ids.committeeId}`;
 
 /** What a scene's `prepare` hands to its `record`: a page off camera, signed-in delegates */
-type Prepared = { controls?: Page; delegates?: DelegateApi[] };
+type Prepared = {
+	controls?: Page;
+	delegates?: DelegateApi[];
+	/** Releases what `prepare` opened outside the scene's browser contexts */
+	dispose?: () => Promise<void>;
+};
 
 type SceneContext = {
 	page: Page;
@@ -141,6 +154,16 @@ type DelegateApi = Awaited<ReturnType<typeof delegateApi>>;
 
 async function delegateApi({ baseUrl, country }: { baseUrl: string; country: string }) {
 	const api = await request.newContext({ baseURL: baseUrl });
+	try {
+		await signInDelegate({ api, country });
+	} catch (error) {
+		await api.dispose();
+		throw error;
+	}
+	return api;
+}
+
+async function signInDelegate({ api, country }: { api: APIRequestContext; country: string }) {
 	const form = await api.get('/app');
 	const params = /name="params" value="([^"]*)"/.exec(await form.text())?.[1];
 	if (!params) throw new Error('The mock provider showed no login form');
@@ -152,21 +175,40 @@ async function delegateApi({ baseUrl, country }: { baseUrl: string; country: str
 			custom: '1'
 		}
 	});
-	return api;
+}
+
+/** Signs every delegate in; when one fails, the others are released before the error */
+async function delegateApis({ baseUrl, countries }: { baseUrl: string; countries: string[] }) {
+	const settled = await Promise.allSettled(
+		countries.map((country) => delegateApi({ baseUrl, country }))
+	);
+	const delegates = settled.flatMap((result) =>
+		result.status === 'fulfilled' ? [result.value] : []
+	);
+	const failed = settled.find((result) => result.status === 'rejected');
+	if (failed) {
+		for (const api of delegates) await api.dispose();
+		throw failed.reason;
+	}
+	return delegates;
 }
 
 const CAST_VOTE = `mutation ($sessionId: ID!, $vote: VotechoiceEnum!) {
 	castDeviceVote(sessionId: $sessionId, vote: $vote) { id }
 }`;
 
-/** The committee's running vote */
+/** The committee's running vote, once the chair's start has reached the server */
 async function activeVoteId(ids: StageIds) {
-	const [committee] = await db
-		.select({ id: schema.committee.activeVotingSessionId })
-		.from(schema.committee)
-		.where(eq(schema.committee.id, ids.committeeId));
-	if (!committee?.id) throw new Error('No vote running');
-	return committee.id;
+	const deadline = Date.now() + 10_000;
+	while (Date.now() < deadline) {
+		const [committee] = await db
+			.select({ id: schema.committee.activeVotingSessionId })
+			.from(schema.committee)
+			.where(eq(schema.committee.id, ids.committeeId));
+		if (committee?.id) return committee.id;
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+	throw new Error('No vote running');
 }
 
 // Most in favour, some against, in a fixed order (the vote the chair starts has no abstentions)
@@ -268,8 +310,12 @@ const SCENES: Scene[] = [
 			const countries = await keepPresent({ ids, count: 36 });
 			// Signed in before the recording: a login takes longer than a vote
 			const baseUrl = new URL(page.url()).origin;
+			const delegates = await delegateApis({ baseUrl, countries });
 			return {
-				delegates: await Promise.all(countries.map((country) => delegateApi({ baseUrl, country })))
+				delegates,
+				dispose: async () => {
+					for (const api of delegates) await api.dispose();
+				}
 			};
 		},
 		// fallow-ignore-next-line complexity -- drives a running app in a browser; only a recording run (docs:screenshots marketing/) exercises it
@@ -291,7 +337,6 @@ const SCENES: Scene[] = [
 				const body: { errors?: { message: string }[] } = await response.json();
 				if (body.errors) throw new Error(`A vote failed: ${body.errors[0].message}`);
 			}
-			for (const api of delegates) await api.dispose();
 		}
 	},
 	{
@@ -466,6 +511,7 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
 	await endRollCalls(ids);
 	await scene.setup?.(ids);
 	const contexts: BrowserContext[] = [];
+	let prepared: Prepared = {};
 	const open = async ({
 		role,
 		path,
@@ -490,7 +536,7 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
 			? await open({ role: scene.phone.role, path: scene.phone.path(ids), device: 'phone' })
 			: undefined;
 		const openAs = (role: Role, path: string) => open({ role, path, device: 'window' });
-		const prepared = (await scene.prepare?.({ page, phone, ids, t: options.t, openAs })) ?? {};
+		prepared = (await scene.prepare?.({ page, phone, ids, t: options.t, openAs })) ?? {};
 		await page.waitForTimeout(SETTLE_MS);
 
 		const dir = join(FRAMES_DIR, options.locale, scene.name);
@@ -508,6 +554,7 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
 			phone: await phoneRecorder?.stop({ from: startedAt })
 		};
 	} finally {
+		await prepared.dispose?.();
 		for (const context of contexts) await context.close();
 	}
 }
@@ -517,7 +564,7 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
  * more (Vite occasionally reloads a page while optimizing dependencies).
  */
 export async function recordVideo(options: RecordOptions) {
-	const scenes = SCENES.filter((scene) => !SCENE_FILTER || SCENE_FILTER.includes(scene.name));
+	const scenes = selectByName({ items: SCENES, names: SCENE_FILTER });
 	const recordings = [];
 	for (const scene of scenes) {
 		const recording = await recordScene({ scene, options }).catch(() =>
@@ -544,7 +591,11 @@ export async function recordVideo(options: RecordOptions) {
 		},
 		music: MUSIC,
 		posterAt: POSTER_AT,
-		base: outputBase({ dir: OUT_DIR, locale: options.locale })
+		// A preview never replaces the video the website workflow copies
+		base: outputBase({
+			dir: SCENE_FILTER ? join(OUT_DIR, 'preview') : OUT_DIR,
+			locale: options.locale
+		})
 	});
 	await rm(join(FRAMES_DIR, options.locale), { recursive: true, force: true });
 	console.info(`composed the video (${options.locale})`);

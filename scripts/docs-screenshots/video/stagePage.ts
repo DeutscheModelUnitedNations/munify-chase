@@ -84,9 +84,9 @@ export function stageHtml({
 		.join('');
 	return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
-@font-face { font-family: Outfit; font-weight: 300; src: url('${assetUrl(fonts.light)}') format('woff2'); }
-@font-face { font-family: Outfit; font-weight: 400; src: url('${assetUrl(fonts.regular)}') format('woff2'); }
-@font-face { font-family: Outfit; font-weight: 600; src: url('${assetUrl(fonts.semibold)}') format('woff2'); }
+@font-face { font-family: Outfit; font-weight: 300; src: url("${assetUrl(fonts.light)}") format('woff2'); }
+@font-face { font-family: Outfit; font-weight: 400; src: url("${assetUrl(fonts.regular)}") format('woff2'); }
+@font-face { font-family: Outfit; font-weight: 600; src: url("${assetUrl(fonts.semibold)}") format('woff2'); }
 * { margin: 0; box-sizing: border-box; }
 body { width: ${FRAME.width}px; height: ${FRAME.height}px; overflow: hidden; position: relative;
 	font-family: Outfit, sans-serif; font-weight: 300; background: ${PAPER}; color: ${NAVY};
@@ -101,7 +101,7 @@ body[data-ground='navy'] { background: ${NAVY}; color: #fff; }
 	display: flex; align-items: center; gap: 14px; }
 .stripe { display: inline-block; width: 28px; height: 4px; background: ${ACCENT}; }
 .title { top: 46px; font-size: 52px; font-weight: 300; color: ${BLUE}; line-height: 1.1; white-space: nowrap; }
-.text { top: 114px; font-size: 26px; line-height: 1.3; opacity: 0.75; white-space: nowrap; }
+.text { top: 114px; font-size: 26px; line-height: 1.3; --base-opacity: 0.75; white-space: nowrap; }
 .window { background: #fff; border: 1px solid #D4D2E0; overflow: hidden; }
 .window img, .phone img { position: absolute; display: block; }
 .phone { background: ${NAVY}; padding: 14px; }
@@ -110,8 +110,8 @@ body[data-ground='navy'] { background: ${NAVY}; color: #fff; }
 .outro-logo { left: 50%; top: 330px; width: 600px; margin-left: -300px; }
 .lead, .line, .credit { position: absolute; left: 0; right: 0; text-align: center; }
 .lead { top: 540px; font-size: 56px; }
-.line { top: 630px; font-size: 32px; opacity: 0.85; }
-.credit { top: 990px; font-size: 20px; opacity: 0.55; }
+.line { top: 630px; font-size: 32px; --base-opacity: 0.85; }
+.credit { top: 990px; font-size: 20px; --base-opacity: 0.55; }
 .line + .line { top: 684px; }
 </style></head>
 <body data-ground="navy">
@@ -128,7 +128,9 @@ window.__apply = async (state) => {
 		const s = state.elements[el.dataset.el];
 		if (!s) { el.style.visibility = 'hidden'; continue; }
 		el.style.visibility = 'visible';
-		el.style.opacity = String(s.opacity);
+		// The fade scales an element's own opacity (dimmed captions and credits)
+		const base = Number(getComputedStyle(el).getPropertyValue('--base-opacity')) || 1;
+		el.style.opacity = String(s.opacity * base);
 		el.style.transform = s.dy ? 'translateY(' + s.dy + 'px)' : '';
 		if (s.src) {
 			const img = el.querySelector('img');

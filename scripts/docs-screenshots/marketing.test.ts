@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { localesOf, marketingShot, screenshotFile, shotsToCapture, wantsVideo } from './marketing';
+import {
+	localesOf,
+	marketingShot,
+	screenshotFile,
+	selectByName,
+	shotsToCapture,
+	wantsVideo
+} from './marketing';
 import type { Shot } from './types';
 
 const page: Shot = { id: 'chair/speakers-list', role: 'admin', path: () => '/app' };
@@ -87,5 +94,24 @@ describe('wantsVideo', () => {
 		expect(wantsVideo()).toBe(false);
 		expect(wantsVideo('chair/')).toBe(false);
 		expect(wantsVideo('marketing/speakers-list')).toBe(false);
+	});
+});
+
+describe('selectByName', () => {
+	const items = [{ name: 'speakers-list' }, { name: 'projector' }, { name: 'status' }];
+
+	it('keeps every item without names', () => {
+		expect(selectByName({ items })).toBe(items);
+	});
+
+	it('keeps the named items in their order', () => {
+		expect(selectByName({ items, names: ['status', 'projector'] })).toEqual([
+			{ name: 'projector' },
+			{ name: 'status' }
+		]);
+	});
+
+	it('refuses a name it does not know', () => {
+		expect(() => selectByName({ items, names: ['projetor'] })).toThrow('Unknown names: projetor');
 	});
 });

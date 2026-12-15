@@ -177,8 +177,11 @@ export async function composeVideo({
 		{ stdio: ['pipe', 'ignore', 'inherit'] }
 	);
 	const encoded = new Promise<void>((resolve, reject) => {
+		encoder.on('error', reject);
 		encoder.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('ffmpeg failed'))));
 	});
+	// Rejects at once when ffmpeg cannot start; awaited below, or with the render's own error
+	encoded.catch(() => undefined);
 	const hook = text.hook;
 	const outroLines = text.outro.length;
 	const draw = async (time: number) => {
@@ -194,6 +197,12 @@ export async function composeVideo({
 			// The poster is the first frame, so players show it before they start
 			await feed(encoder.stdin, index === 0 ? poster : await draw(index / FPS));
 		}
+	} catch (error) {
+		// Let the master's encoder finish before the next locale starts, then drop the master
+		encoder.stdin.end();
+		await encoded.catch(() => undefined);
+		await rm(master, { force: true });
+		throw error;
 	} finally {
 		encoder.stdin.end();
 		await page.close();

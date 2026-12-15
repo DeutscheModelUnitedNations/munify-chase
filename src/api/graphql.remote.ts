@@ -2,6 +2,7 @@ import { execute } from 'graphql';
 import { z } from 'zod';
 import { command, getRequestEvent, query } from '$app/server';
 import { GET } from '../routes/api/graphql/+server';
+import { localDemoAnswer } from './localDemoAnswer';
 
 // TODO batch this?
 // https://the-guild.dev/graphql/yoga-server/docs/features/request-batching
@@ -13,6 +14,13 @@ const graphqlRequestSchema = z.object({
 
 const performQuery = async (p: z.infer<typeof graphqlRequestSchema>) => {
 	const requestEvent = await getRequestEvent();
+
+	const demo = localDemoAnswer({
+		pathname: requestEvent.url.pathname,
+		query: p.query,
+		variables: p.variables
+	});
+	if (demo) return demo;
 
 	const envelop = GET.getEnveloped(requestEvent);
 	const contextValue = envelop.contextFactory ? await envelop.contextFactory() : undefined;

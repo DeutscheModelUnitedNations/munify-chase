@@ -62,7 +62,8 @@ async function remoteResult({
 /**
  * Whether the page being rendered is the offline demo. `page` can only be read while a
  * component renders, so a query a component starts after an `await` cannot read it and
- * failed the whole page with a 500 (the participant view). Such a query goes to the API.
+ * failed the whole page with a 500 (the participant view). Such a query goes to the remote
+ * function, which answers a demo page itself (`#api/localDemoAnswer`) and never runs the resolvers.
  */
 function isLocalDemoRender() {
 	try {

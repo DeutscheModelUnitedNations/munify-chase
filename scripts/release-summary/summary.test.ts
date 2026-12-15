@@ -153,7 +153,7 @@ describe('notesMarkdown', () => {
 		expect(notesMarkdown({ notes: SUMMARY.de, locale: 'de' })).toBe(
 			[
 				'Diese Version konzentriert sich auf Abstimmungen.',
-				'#### Für Vorsitzende\n\n- **Neu: Namentliche Abstimmungen**<br>\n  _Bisher:_ Bisher gab es nur offene Abstimmungen.<br>\n  Ihr ruft jede Delegation einzeln auf.',
+				'#### Für Vorsitzende\n\n- **Neu: Namentliche Abstimmungen**<br>_Bisher:_ Bisher gab es nur offene Abstimmungen.<br>Ihr ruft jede Delegation einzeln auf.',
 				'<details><summary>Fehlerbehebungen (1)</summary>\n\n- Der Timer läuft wieder genau.\n\n</details>'
 			].join('\n\n')
 		);
@@ -161,7 +161,7 @@ describe('notesMarkdown', () => {
 
 	it('leaves out empty groups and an empty fix list', () => {
 		expect(notesMarkdown({ notes: SUMMARY.en, locale: 'en' })).toBe(
-			'This version focuses on votes.\n\n#### For chairs\n\n- **Improved: Roll-call votes**<br>\n  Call each delegation.'
+			'This version focuses on votes.\n\n#### For chairs\n\n- **Improved: Roll-call votes**<br>Call each delegation.'
 		);
 	});
 });

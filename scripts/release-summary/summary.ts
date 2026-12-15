@@ -213,10 +213,12 @@ export function notesMarkdown({ notes, locale }: { notes: Notes; locale: NotesLo
 		.filter((group) => group.items.length > 0)
 		.map((group) => {
 			const items = group.items.map((item) => {
+				// One line per item: GitHub renders release bodies with hard line breaks, so a newline
+				// after `<br>` would break twice.
 				const lines = [`- **${labels[item.kind]}: ${item.title}**`];
-				if (item.before) lines.push(`  _${labels.before}:_ ${item.before}`);
-				lines.push(`  ${item.text}`);
-				return lines.join('<br>\n');
+				if (item.before) lines.push(`_${labels.before}:_ ${item.before}`);
+				lines.push(item.text);
+				return lines.join('<br>');
 			});
 			return `#### ${group.audience}\n\n${items.join('\n')}`;
 		});

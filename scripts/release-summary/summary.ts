@@ -53,32 +53,52 @@ const SKIPPED = /^(deps|chore|ci|build|test|refactor|style)\b/i;
 
 type ListedPullRequest = { title: string; number: number | null; category: string | null };
 
+/** The lines of the "What's Changed" section */
+function changedLinesOf(body: string): string[] {
+	const start = body.search(/^##\s+What'?s Changed/m);
+	if (start < 0) return [];
+	const [, ...lines] = body.slice(start).split('\n');
+	const end = lines.findIndex((line) => /^##?\s/.test(line));
+	return end < 0 ? lines : lines.slice(0, end);
+}
+
+/** A category heading without its emoji, or null for a line that is none */
+function categoryOf(line: string): string | null | undefined {
+	const heading = /^###\s+(.*)$/.exec(line)?.[1];
+	return heading === undefined ? undefined : heading.replace(/^[^\p{L}]+/u, '').trim() || null;
+}
+
+/** One listed pull request without credits and link, or null for housekeeping and other lines */
+function listedOf({
+	line,
+	category
+}: {
+	line: string;
+	category: string | null;
+}): ListedPullRequest | null {
+	const item = /^\s*[*-]\s+(.*)$/.exec(line)?.[1];
+	if (!item) return null;
+	const number = /\/pull\/(\d+)\s*$/.exec(item)?.[1];
+	const title = item
+		.replace(/\s+by\s+@[\w[\]-]+(?:(?:,\s*|\s+and\s+|\s+with\s+)@[\w[\]-]+)*/, '')
+		.replace(/\s+in\s+https?:\/\/\S+\s*$/, '')
+		.trim();
+	if (title === '' || SKIPPED.test(title)) return null;
+	return { title, number: number ? Number(number) : null, category };
+}
+
 /**
  * The pull requests GitHub lists under "What's Changed", with their category heading, without
  * authors, links and housekeeping
  */
 export function pullRequestsOf(body: string): ListedPullRequest[] {
-	const start = body.search(/^##\s+What'?s Changed/m);
-	if (start < 0) return [];
-	const [, ...lines] = body.slice(start).split('\n');
-	const end = lines.findIndex((line) => /^##?\s/.test(line));
 	let category: string | null = null;
 	const listed: ListedPullRequest[] = [];
-	for (const line of end < 0 ? lines : lines.slice(0, end)) {
-		const heading = /^###\s+(.*)$/.exec(line)?.[1];
-		if (heading) {
-			category = heading.replace(/^[^\p{L}]+/u, '').trim() || null;
-			continue;
-		}
-		const item = /^\s*[*-]\s+(.*)$/.exec(line)?.[1];
-		if (!item) continue;
-		const number = /\/pull\/(\d+)\s*$/.exec(item)?.[1];
-		const title = item
-			.replace(/\s+by\s+@[\w[\]-]+(?:(?:,\s*|\s+and\s+|\s+with\s+)@[\w[\]-]+)*/, '')
-			.replace(/\s+in\s+https?:\/\/\S+\s*$/, '')
-			.trim();
-		if (title === '' || SKIPPED.test(title)) continue;
-		listed.push({ title, number: number ? Number(number) : null, category });
+	for (const line of changedLinesOf(body)) {
+		const heading = categoryOf(line);
+		if (heading !== undefined) category = heading;
+		const pullRequest = heading === undefined ? listedOf({ line, category }) : null;
+		if (pullRequest) listed.push(pullRequest);
 	}
 	return listed;
 }
@@ -107,9 +127,10 @@ Readers are conference organisers, chairs and team members, not developers. From
 
 - focus: one sentence on what the release is about as a whole, starting "Diese Version konzentriert sich auf" / "This version focuses on".
 - groups: the features and improvements, grouped by who they are for (for example the team, reviewers, chairs, delegates, participants, supervisors), the most affected audience first. The heading names the audience ("Für das Team", "Für Reviewende", "For chairs"). A change that matters to two audiences appears where it matters most; mention it in a second group only when that audience does something different with it.
-- items: a short title, then text saying what people can do now and where to find it in the app. Be thorough: name the options, states and places a user meets, in their words. "new" for what did not exist, "improved" for what works better.
+- items: one per pull request; split a pull request only where it reaches different audiences, and then into one item per audience. A short title, then at most three sentences saying what people can do now and where to find it in the app. Give the essentials an organiser needs, not every detail of the pull request: no full lists of options, limits or edge cases. "new" for what did not exist, "improved" for what works better.
+- Words: call pages, buttons, states and outcomes exactly as the pull requests quote them from the app (for example a German label in quotes), never by a synonym of your own. Where a pull request quotes no German term, use the plain word an organiser would.
 - before: for a change that alters how people already work (something behaves differently, a step moves or goes away), one sentence on how it worked until now, so readers understand the change. null for anything else, such as an addition that changes nothing existing.
-- fixes: problems users would have noticed, one sentence each, saying what works again. Leave out fixes of internals (error reporting, logging, tests).
+- fixes: problems users would have noticed, one sentence each, saying what works again, without the technical cause or what stays unchanged. Leave out fixes of internals (error reporting, logging, tests).
 - Leave out internals everywhere: refactors, dependencies, tests, CI, code structure, library names, API and database details, issue numbers, pull request numbers.
 - If nothing matters to users, the focus says in one sentence that the release brings maintenance and smaller fixes, and groups and fixes stay empty.
 - Plain text in every field, no Markdown.

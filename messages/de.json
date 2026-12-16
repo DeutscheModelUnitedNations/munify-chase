@@ -900,6 +900,7 @@
 	"presence": "Anwesenheit",
 	"presenceExportLinkedFallback": "Erweitert: DELEGATOR liest die Anwesenheit selbst. Die Datei brauchst du nur ohne Verbindung.",
 	"present": "Anwesend",
+	"presentAmendment": "Präsentieren",
 	"presentationMode": "Präsentationsansicht",
 	"presentationMoreRequests": "+{count} weitere",
 	"presentationShowRequests": "Anträge anzeigen",

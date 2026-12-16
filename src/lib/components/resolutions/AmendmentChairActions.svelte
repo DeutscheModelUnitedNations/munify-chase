@@ -35,7 +35,7 @@
 {:else}
 	<button class="btn btn-xs btn-ghost" disabled={busy || pending} onclick={onpresent}>
 		<i aria-hidden="true" class="ph-fill ph-eye"></i>
-		{m.present()}
+		{m.presentAmendment()}
 	</button>
 {/if}
 <div class="join ml-auto" data-tour="chair-paper.decide">

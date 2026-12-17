@@ -461,9 +461,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Adds a short German and English summary for organisers to the release body
-  # (scripts/release-summary/), which munify.cloud shows in its news, then asks
-  # the website to rebuild. Either step is skipped while its secret is missing.
+  # Adds German and English release notes for organisers to the release body
+  # (scripts/release-summary/: a focus sentence, features by audience, fixes), written
+  # from the PR descriptions, which munify.cloud shows in its news, then asks
+  # the website to rebuild and announces the release in Slack (`postToSlack.ts`, the
+  # webhook's channel, `SLACK_RELEASE_LOCALE` de/en). Each step is skipped while its secret is missing.
   release-summary:
     if: github.ref_type == 'tag'
     needs: [release]
@@ -496,6 +498,20 @@ jobs:
             exit 0
           fi
           gh api repos/DeutscheModelUnitedNations/munify-website/dispatches -f event_type=app-released
+
+      - name: Announce in Slack
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          SLACK_RELEASE_WEBHOOK_URL: ${{ secrets.SLACK_RELEASE_WEBHOOK_URL }}
+          SLACK_RELEASE_LOCALE: ${{ vars.SLACK_RELEASE_LOCALE }}
+        run: |
+          if [ -z "$SLACK_RELEASE_WEBHOOK_URL" ]; then
+            echo "::warning::SLACK_RELEASE_WEBHOOK_URL is not set, the release is not announced in Slack"
+            exit 0
+          fi
+          bun scripts/release-summary/postToSlack.ts
 
   # ============================================
   # LAYER 4: NATIVE CLIENT BUILD (tag push only)

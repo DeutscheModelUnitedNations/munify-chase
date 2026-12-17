@@ -70,7 +70,9 @@ describe('releaseTextOf', () => {
 describe('slackMessage', () => {
 	it('lays out the notes with header, groups, fixes and the munify.cloud button', () => {
 		const { text, blocks } = message(releaseTextOf({ body: BODY, locale: 'de' }));
-		expect(text).toBe('🚀 MUNify DELEGATOR 3.1.0 ist erschienen');
+		expect(text).toBe(
+			'🚀 MUNify DELEGATOR 3.1.0 ist erschienen\nDiese Version konzentriert sich auf Abstimmungen.\nGanzes Changelog auf munify.cloud: https://munify.cloud/neuigkeiten#delegator-3.1.0'
+		);
 		expect(blocks[0]).toMatchObject({ type: 'header' });
 		expect(texts(blocks)).toContain('17. Dezember 2026');
 		expect(texts(blocks)).toContain('*Für Vorsitzende*');

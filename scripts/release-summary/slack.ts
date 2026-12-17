@@ -190,7 +190,10 @@ const APP_NAMES = { chase: 'MUNify CHASE', delegator: 'MUNify DELEGATOR' } as co
 
 type SlackMessage = { text: string; blocks: Block[] };
 
-/** The message for Slack's incoming webhook: `text` for notifications, `blocks` to show */
+/**
+ * The message for Slack's incoming webhook: `blocks` to show, `text` for notifications and screen
+ * readers (which read it instead of the blocks)
+ */
 export function slackMessage({
 	app,
 	version,
@@ -225,8 +228,10 @@ export function slackMessage({
 			? [...content.slice(0, CONTENT_BLOCKS - 1), section('…')]
 			: content;
 	const newsUrl = newsUrlOf({ app, version, locale });
+	// Notifications and screen readers read `text`, not the blocks: give them the gist and the link
+	const gist = text === null ? labels.noNotes : 'notes' in text ? text.notes.focus : text.summary;
 	return {
-		text: `🚀 ${title}`,
+		text: `🚀 ${title}\n${escape(gist)}\n${labels.changelog}: ${newsUrl}`,
 		blocks: [
 			{ type: 'header', text: { type: 'plain_text', text: headerText(title), emoji: true } },
 			{

@@ -461,8 +461,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Adds a short German and English summary for organisers to the release body
-  # (scripts/release-summary/), which munify.cloud shows in its news, then asks
+  # Adds German and English release notes for organisers to the release body
+  # (scripts/release-summary/: a focus sentence, features by audience, fixes), written
+  # from the PR descriptions, which munify.cloud shows in its news, then asks
   # the website to rebuild and announces the release in Slack (`postToSlack.ts`, the
   # webhook's channel, `SLACK_RELEASE_LOCALE` de/en). Each step is skipped while its secret is missing.
   release-summary:

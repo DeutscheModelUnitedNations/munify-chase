@@ -1,74 +1,267 @@
 /**
- * The release summary for munify.cloud: a few sentences in German and English that tell
- * conference organisers what a release changes for them. The site reads them from the release
- * body between `<!-- munify-summary:<locale> -->` markers; everything else stays as GitHub wrote it.
+ * The release notes for munify.cloud: what a release changes for conference organisers, in German
+ * and English, written by Claude from the release's pull requests. They go into the release body
+ * between `<!-- munify-notes -->` markers: Markdown for readers on GitHub and, in a comment, the
+ * same notes as JSON, which the website reads and lays out itself. Everything else in the body
+ * stays as GitHub wrote it; the website lists GitHub's change list as the detailed changelog.
  */
 import { z } from 'zod';
 
-const SUMMARY_LOCALES = ['de', 'en'] as const;
+type NotesLocale = 'de' | 'en';
+
+const ItemSchema = z.object({
+	kind: z
+		.enum(['new', 'improved'])
+		.describe('"new" for something that did not exist, "improved" for a better existing feature'),
+	title: z.string().describe('A few words naming the change, no trailing full stop'),
+	before: z
+		.string()
+		.nullable()
+		.describe(
+			'How it worked until now, one sentence, only where the change alters how people work; else null'
+		),
+	text: z.string().describe('What people can do now and where, one to three sentences')
+});
+
+const NotesSchema = z.object({
+	focus: z
+		.string()
+		.describe(
+			'One sentence on what the release is about, starting "Diese Version konzentriert sich auf" or "This version focuses on"'
+		),
+	groups: z
+		.array(
+			z.object({
+				audience: z.string().describe('Who it is for, as a heading: "Für das Team", "For chairs"'),
+				items: z.array(ItemSchema)
+			})
+		)
+		.describe('Features and improvements by audience, the most affected audience first'),
+	fixes: z
+		.array(z.string())
+		.describe('Fixed problems users would have noticed, one sentence each; internal ones left out')
+});
+type Notes = z.infer<typeof NotesSchema>;
 
 export const SummarySchema = z.object({
-	de: z.string().describe('German summary, informal "ihr", gender-inclusive'),
-	en: z.string().describe('English summary')
+	de: NotesSchema.describe('German, informal "ihr", gender-inclusive'),
+	en: NotesSchema.describe('English, the same content as the German')
 });
-type Summary = z.infer<typeof SummarySchema>;
+export type Summary = z.infer<typeof SummarySchema>;
 
 const SKIPPED = /^(deps|chore|ci|build|test|refactor|style)\b/i;
 
-/** The PR titles GitHub lists under "What's Changed", without authors, links and housekeeping */
-export function changeLinesOf(body: string): string[] {
+type ListedPullRequest = { title: string; number: number | null; category: string | null };
+
+/** The lines of the "What's Changed" section */
+function changedLinesOf(body: string): string[] {
 	const start = body.search(/^##\s+What'?s Changed/m);
 	if (start < 0) return [];
 	const [, ...lines] = body.slice(start).split('\n');
 	const end = lines.findIndex((line) => /^##?\s/.test(line));
-	return (end < 0 ? lines : lines.slice(0, end))
-		.map((line) => /^\s*[*-]\s+(.*)$/.exec(line)?.[1] ?? '')
-		.map((item) =>
-			item
-				.replace(/\s+by\s+@[\w[\]-]+(?:(?:,\s*|\s+and\s+|\s+with\s+)@[\w[\]-]+)*/, '')
-				.replace(/\s+in\s+https?:\/\/\S+\s*$/, '')
-				.trim()
-		)
-		.filter((item) => item !== '' && !SKIPPED.test(item));
+	return end < 0 ? lines : lines.slice(0, end);
+}
+
+/** A category heading without its emoji, or null for a line that is none */
+function categoryOf(line: string): string | null | undefined {
+	const heading = /^###\s+(.*)$/.exec(line)?.[1];
+	return heading === undefined ? undefined : heading.replace(/^[^\p{L}]+/u, '').trim() || null;
+}
+
+/** One listed pull request without credits and link, or null for housekeeping and other lines */
+function listedOf({
+	line,
+	category
+}: {
+	line: string;
+	category: string | null;
+}): ListedPullRequest | null {
+	const item = /^\s*[*-]\s+(.*)$/.exec(line)?.[1];
+	if (!item) return null;
+	const number = /\/pull\/(\d+)\s*$/.exec(item)?.[1];
+	const title = item
+		.replace(/\s+by\s+@[\w[\]-]+(?:(?:,\s*|\s+and\s+|\s+with\s+)@[\w[\]-]+)*/, '')
+		.replace(/\s+in\s+https?:\/\/\S+\s*$/, '')
+		.trim();
+	if (title === '' || SKIPPED.test(title)) return null;
+	return { title, number: number ? Number(number) : null, category };
+}
+
+/**
+ * The pull requests GitHub lists under "What's Changed", with their category heading, without
+ * authors, links and housekeeping
+ */
+export function pullRequestsOf(body: string): ListedPullRequest[] {
+	let category: string | null = null;
+	const listed: ListedPullRequest[] = [];
+	for (const line of changedLinesOf(body)) {
+		const heading = categoryOf(line);
+		if (heading !== undefined) category = heading;
+		const pullRequest = heading === undefined ? listedOf({ line, category }) : null;
+		if (pullRequest) listed.push(pullRequest);
+	}
+	return listed;
+}
+
+/** How much of one pull request's description the prompt carries */
+const DESCRIPTION_LIMIT = 6000;
+
+/**
+ * A pull request's description as the prompt carries it: without HTML comments, session links and
+ * "Generated by" footers, shortened to `DESCRIPTION_LIMIT`
+ */
+export function descriptionOf(body: string | null): string {
+	const text = (body ?? '')
+		.replace(/<!--[\s\S]*?-->/g, '')
+		.replace(/^.*https:\/\/claude\.ai\/code\/\S*.*$/gm, '')
+		.replace(/^_?Generated by \[Claude Code\].*$/gm, '')
+		.replace(/^---\s*$/gm, '')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+	return text.length > DESCRIPTION_LIMIT ? `${text.slice(0, DESCRIPTION_LIMIT)}\n[…]` : text;
+}
+
+/** How much of one pull request's new UI texts the prompt carries */
+const UI_TEXTS_LIMIT = 4000;
+
+type ChangedFile = { filename: string; patch?: string | null };
+
+/**
+ * The UI texts a pull request added or changed, from the diff of the German and English message
+ * files: the app's own labels, so the notes can quote them instead of guessing. Empty without.
+ */
+export function uiTextsOf(files: ChangedFile[]): string {
+	const sections = files.flatMap(({ filename, patch }) => {
+		const locale = /(?:^|\/)messages\/(de|en)\.json$/.exec(filename)?.[1];
+		if (!locale || !patch) return [];
+		const added = patch
+			.split('\n')
+			.filter((line) => line.startsWith('+') && !line.startsWith('+++'))
+			.map((line) => line.slice(1).trim().replace(/,$/, ''))
+			.filter((line) => line.startsWith('"'));
+		return added.length > 0 ? [`${locale}:\n${added.join('\n')}`] : [];
+	});
+	const text = sections.join('\n\n');
+	return text.length > UI_TEXTS_LIMIT ? `${text.slice(0, UI_TEXTS_LIMIT)}\n[…]` : text;
 }
 
 export const SYSTEM_PROMPT = `You write the release notes that munify.cloud shows for an app of the MUNify suite, open-source software for Model United Nations conferences by Deutsche Model United Nations e.V.
 
-Readers are conference organisers, chairs and team members, not developers. From the list of merged pull requests, write what changed for them: what they can now do, what works better, what was fixed that they would have noticed. Name who it is for (chairs, delegates, the team) where that helps.
+Readers are conference organisers, chairs and team members, not developers. From the merged pull requests (title, GitHub category, description and the UI texts they added to the app), write what changed for them, in German and in English with the same content.
 
-- One to three short sentences per language, plain prose, no lists, no headings, no Markdown.
-- Leave out internals: refactors, dependencies, tests, CI, code structure, library names, issue numbers.
-- If nothing in the list matters to users, say in one sentence that the release brings maintenance and smaller fixes.
-- German: informal ("ihr", "euch"), gender-inclusive neutral forms ("Teilnehmende", "Vorsitzende"), otherwise the gender asterisk.
-- Do not invent anything the list does not say.`;
+- focus: one sentence on what the release is about as a whole, starting "Diese Version konzentriert sich auf" / "This version focuses on".
+- groups: the features and improvements, grouped by who they are for (for example the team, reviewers, chairs, delegates, participants, supervisors), the most affected audience first. The heading names the audience ("Für das Team", "Für Reviewende", "For chairs"). A change that matters to two audiences appears where it matters most; mention it in a second group only when that audience does something different with it.
+- items: one per pull request; split a pull request only where it reaches different audiences, and then into one item per audience. A short title, then at most three sentences saying what people can do now and where to find it in the app. Give the essentials an organiser needs, not every detail of the pull request: no full lists of options, limits or edge cases. "new" for what did not exist, "improved" for what works better.
+- Words: call pages, buttons, states and outcomes exactly as the app labels them, never by a synonym of your own. The "UI texts" of a pull request are the labels it added, as key and text in German (de) and English (en): use the German ones in the German notes and the English ones in the English notes. Where neither they nor the description name a term, use the plain word an organiser would.
+- before: for a change that alters how people already work (something behaves differently, a step moves or goes away), one sentence on how it worked until now, so readers understand the change. null for anything else, such as an addition that changes nothing existing.
+- fixes: problems users would have noticed, one sentence each, saying what works again, without the technical cause or what stays unchanged. Leave out fixes of internals (error reporting, logging, tests).
+- Leave out internals everywhere: refactors, dependencies, tests, CI, code structure, library names, API and database details, issue numbers, pull request numbers.
+- If nothing matters to users, the focus says in one sentence that the release brings maintenance and smaller fixes, and groups and fixes stay empty.
+- Plain text in every field, no Markdown.
+- German: informal ("ihr", "euch"), gender-inclusive neutral forms ("Teilnehmende", "Vorsitzende", "Reviewende"), otherwise the gender asterisk.
+- Do not invent anything the pull requests do not say.`;
+
+export type DescribedPullRequest = ListedPullRequest & { description: string; uiTexts: string };
 
 export function promptFor({
 	app,
 	version,
-	changes
+	pullRequests
 }: {
 	app: string;
 	version: string;
-	changes: string[];
+	pullRequests: DescribedPullRequest[];
 }): string {
-	return `App: ${app}\nVersion: ${version}\n\nMerged pull requests:\n${changes.map((change) => `- ${change}`).join('\n')}`;
+	const sections = pullRequests.map(({ title, category, description, uiTexts }) =>
+		[
+			`## ${title}`,
+			category ? `Category: ${category}` : null,
+			'',
+			description || '(no description)',
+			uiTexts ? `\n### UI texts\n\n${uiTexts}` : null
+		]
+			.filter((line) => line !== null)
+			.join('\n')
+	);
+	return `App: ${app}\nVersion: ${version}\n\n# Merged pull requests\n\n${sections.join('\n\n')}`;
 }
 
-function markerBlock({ locale, text }: { locale: string; text: string }) {
-	return `<!-- munify-summary:${locale} -->\n${text.trim()}\n<!-- /munify-summary:${locale} -->`;
-}
+const LABELS: Record<
+	NotesLocale,
+	{ new: string; improved: string; before: string; fixes: string; language: string }
+> = {
+	de: {
+		new: 'Neu',
+		improved: 'Besser',
+		before: 'Bisher',
+		fixes: 'Fehlerbehebungen',
+		language: 'Deutsch'
+	},
+	en: {
+		new: 'New',
+		improved: 'Improved',
+		before: 'Before',
+		fixes: 'Fixes',
+		language: 'English'
+	}
+};
 
-const MARKERS = /<!-- munify-summary:(\w+) -->[\s\S]*?<!-- \/munify-summary:\1 -->\n*/g;
+/** One locale's notes as Markdown for the GitHub release page */
+export function notesMarkdown({ notes, locale }: { notes: Notes; locale: NotesLocale }): string {
+	const labels = LABELS[locale];
+	const groups = notes.groups
+		.filter((group) => group.items.length > 0)
+		.map((group) => {
+			const items = group.items.map((item) => {
+				// One line per item: GitHub renders release bodies with hard line breaks, so a newline
+				// after `<br>` would break twice.
+				const lines = [`- **${labels[item.kind]}: ${item.title}**`];
+				if (item.before) lines.push(`_${labels.before}:_ ${item.before}`);
+				lines.push(item.text);
+				return lines.join('<br>');
+			});
+			return `#### ${group.audience}\n\n${items.join('\n')}`;
+		});
+	const fixes =
+		notes.fixes.length > 0
+			? `<details><summary>${labels.fixes} (${notes.fixes.length})</summary>\n\n${notes.fixes.map((fix) => `- ${fix}`).join('\n')}\n\n</details>`
+			: null;
+	return [notes.focus, ...groups, fixes].filter((part) => part !== null).join('\n\n');
+}
 
 /**
- * The release body with the summary in it: an earlier summary is replaced, a new one goes right
- * after the title block (the first `</div>`) or at the top.
+ * The notes as JSON inside an HTML comment. `--` never appears in it (JSON may spell a hyphen
+ * `-`), so no text can end the comment early.
+ */
+export function notesData(summary: Summary): string {
+	return `<!-- munify-notes-data ${JSON.stringify(summary).replaceAll('--', '-\\u002d')} -->`;
+}
+
+function notesBlock(summary: Summary): string {
+	return [
+		'<!-- munify-notes -->',
+		notesData(summary),
+		notesMarkdown({ notes: summary.en, locale: 'en' }),
+		`<details><summary>${LABELS.de.language}</summary>\n\n${notesMarkdown({ notes: summary.de, locale: 'de' })}\n\n</details>`,
+		'<!-- /munify-notes -->'
+	].join('\n\n');
+}
+
+/** Earlier notes, and the prose summaries releases carried before them */
+const EARLIER = [
+	/<!-- munify-notes -->[\s\S]*?<!-- \/munify-notes -->\n*/g,
+	/<!-- munify-summary:(\w+) -->[\s\S]*?<!-- \/munify-summary:\1 -->\n*/g
+];
+
+/**
+ * The release body with the notes in it: earlier notes are replaced, new ones go right after the
+ * title block (the first `</div>`) or at the top.
  */
 export function withSummary({ body, summary }: { body: string; summary: Summary }): string {
-	const blocks = SUMMARY_LOCALES.map((locale) => markerBlock({ locale, text: summary[locale] }));
-	const rest = body.replace(MARKERS, '');
+	const block = notesBlock(summary);
+	const rest = EARLIER.reduce((text, pattern) => text.replace(pattern, ''), body);
 	const titleEnd = rest.indexOf('</div>');
-	if (titleEnd < 0) return `${blocks.join('\n')}\n\n${rest}`;
+	if (titleEnd < 0) return `${block}\n\n${rest}`;
 	const cut = titleEnd + '</div>'.length;
-	return `${rest.slice(0, cut)}\n\n${blocks.join('\n')}\n${rest.slice(cut)}`;
+	return `${rest.slice(0, cut)}\n\n${block}\n${rest.slice(cut)}`;
 }

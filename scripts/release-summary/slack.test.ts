@@ -70,9 +70,20 @@ describe('releaseTextOf', () => {
 describe('slackMessage', () => {
 	it('lays out the notes with header, groups, fixes and the munify.cloud button', () => {
 		const { text, blocks } = message(releaseTextOf({ body: BODY, locale: 'de' }));
-		expect(text).toBe(
-			'🚀 MUNify DELEGATOR 3.1.0 ist erschienen\nDiese Version konzentriert sich auf Abstimmungen.\nGanzes Changelog auf munify.cloud: https://munify.cloud/neuigkeiten#delegator-3.1.0'
-		);
+		expect(text.split('\n')[0]).toBe('🚀 MUNify DELEGATOR 3.1.0 ist erschienen');
+		// Screen readers read `text` instead of the blocks: it holds everything they show
+		for (const part of [
+			'17. Dezember 2026. Release auf GitHub: https://github.com/x/y/releases/tag/v3.1.0',
+			'Diese Version konzentriert sich auf Abstimmungen.',
+			'Für Vorsitzende:',
+			'- Besser: Namentliche Abstimmungen. Bisher: Ihr musstet &lt;alle&gt; zählen. Ruft jede Delegation auf &amp; zählt.',
+			'Fehlerbehebungen:',
+			'- Der Timer läuft wieder genau.',
+			'Ganzes Changelog auf munify.cloud: https://munify.cloud/neuigkeiten#delegator-3.1.0'
+		]) {
+			expect(text).toContain(part);
+		}
+		expect(text).not.toContain('Leer');
 		expect(blocks[0]).toMatchObject({ type: 'header' });
 		expect(texts(blocks)).toContain('17. Dezember 2026');
 		expect(texts(blocks)).toContain('*Für Vorsitzende*');

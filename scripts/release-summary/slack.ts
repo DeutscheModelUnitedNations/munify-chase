@@ -127,6 +127,8 @@ function escape(text: string): string {
 	return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
+/** Slack shortens `text` past 40000 characters; stay well below */
+const TEXT_LIMIT = 30000;
 /** Slack refuses section texts over 3000 characters */
 const SECTION_LIMIT = 3000;
 /** Slack refuses messages over 50 blocks; the frame takes a few */
@@ -174,6 +176,32 @@ function notesBlocks({ notes, locale }: { notes: Notes; locale: SlackLocale }): 
 				})
 			: [];
 	return [section(escape(notes.focus)), ...groups, ...fixes];
+}
+
+/** The whole content as plain lines, for `text`: screen readers read it instead of the blocks */
+function plainLines({ text, locale }: { text: ReleaseText; locale: SlackLocale }): string[] {
+	const labels = LABELS[locale];
+	if (text === null) return [labels.noNotes];
+	if (!('notes' in text)) return [text.summary];
+	const { notes } = text;
+	const groups = notes.groups
+		.filter((group) => group.items.length > 0)
+		.flatMap((group) => [
+			'',
+			`${group.audience}:`,
+			...group.items.map((item) =>
+				[
+					`- ${labels[item.kind]}: ${item.title}.`,
+					item.before ? `${labels.before}: ${item.before}` : null,
+					item.text
+				]
+					.filter((part) => part !== null)
+					.join(' ')
+			)
+		]);
+	const fixes =
+		notes.fixes.length > 0 ? ['', `${labels.fixes}:`, ...notes.fixes.map((fix) => `- ${fix}`)] : [];
+	return [notes.focus, ...groups, ...fixes];
 }
 
 /** Slack refuses header texts over 150 characters (a very long prerelease tag) */
@@ -228,10 +256,17 @@ export function slackMessage({
 			? [...content.slice(0, CONTENT_BLOCKS - 1), section('…')]
 			: content;
 	const newsUrl = newsUrlOf({ app, version, locale });
-	// Notifications and screen readers read `text`, not the blocks: give them the gist and the link
-	const gist = text === null ? labels.noNotes : 'notes' in text ? text.notes.focus : text.summary;
+	// Screen readers read `text` instead of the blocks: it carries everything the blocks show
+	const fallback = [
+		`🚀 ${title}`,
+		`${date}. ${labels.github}: ${releaseUrl}`,
+		'',
+		...plainLines({ text, locale }),
+		'',
+		`${labels.changelog}: ${newsUrl}`
+	];
 	return {
-		text: `🚀 ${title}\n${escape(gist)}\n${labels.changelog}: ${newsUrl}`,
+		text: escape(fallback.join('\n')).slice(0, TEXT_LIMIT),
 		blocks: [
 			{ type: 'header', text: { type: 'plain_text', text: headerText(title), emoji: true } },
 			{

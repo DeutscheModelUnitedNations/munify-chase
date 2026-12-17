@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-	clipBase,
-	encodeCommands,
 	localesOf,
-	marketingClip,
 	marketingShot,
-	recordingOf,
 	screenshotFile,
-	shotsToCapture
+	selectByName,
+	shotsToCapture,
+	wantsVideo
 } from './marketing';
 import type { Shot } from './types';
 
@@ -83,73 +81,42 @@ describe('screenshotFile', () => {
 	});
 });
 
-describe('marketingClip', () => {
-	const record = async () => {};
-
-	it('records the page unclipped at 1600 px', () => {
-		const clip = marketingClip({ shot: dialog, name: 'vote', record });
-		expect(clip).toMatchObject({
-			id: 'marketing/clips/vote',
-			viewport: { width: 1600, height: 1000 },
-			scale: 1,
-			clip: undefined,
-			record
-		});
+describe('wantsVideo', () => {
+	it("records the video with all of munify.cloud's media", () => {
+		expect(wantsVideo('marketing/')).toBe(true);
+		expect(wantsVideo('marketing')).toBe(true);
 	});
 
-	it('takes its own viewport', () => {
-		const viewport = { width: 430, height: 860 };
-		expect(marketingClip({ shot: dialog, name: 'v', viewport, record }).viewport).toBe(viewport);
+	it('records it alone when asked for', () => {
+		expect(wantsVideo('marketing/video')).toBe(true);
 	});
 
-	it('is captured with the munify.cloud shots, in German and English', () => {
-		const clip = marketingClip({ shot: page, name: 'v', record });
-		expect(shotsToCapture({ shots: [page, clip] })).toEqual([page]);
-		expect(shotsToCapture({ shots: [page, clip], filter: 'marketing/' })).toEqual([clip]);
-		expect(localesOf({ id: clip.id, locales: ['en', 'de', 'pt'] })).toEqual(['en', 'de']);
+	it('leaves it out of manual runs and single marketing shots', () => {
+		expect(wantsVideo()).toBe(false);
+		expect(wantsVideo('chair/')).toBe(false);
+		expect(wantsVideo('marketing/speakers-list')).toBe(false);
+	});
+
+	it('takes only the exact name', () => {
+		expect(wantsVideo('marketing/videography')).toBe(false);
 	});
 });
 
-describe('recordingOf', () => {
-	it('records clips at their viewport', () => {
-		const clip = marketingClip({ shot: page, name: 'v', record: async () => {} });
-		expect(recordingOf({ shot: clip, dir: '/tmp/v' })).toEqual({
-			dir: '/tmp/v',
-			size: { width: 1600, height: 1000 }
-		});
+describe('selectByName', () => {
+	const items = [{ name: 'speakers-list' }, { name: 'projector' }, { name: 'status' }];
+
+	it('keeps every item without names', () => {
+		expect(selectByName({ items })).toBe(items);
 	});
 
-	it('records nothing for screenshots', () => {
-		expect(recordingOf({ shot: page, dir: '/tmp/v' })).toBeUndefined();
-		expect(recordingOf({ dir: '/tmp/v' })).toBeUndefined();
-	});
-});
-
-describe('clipBase', () => {
-	it('files clips by name', () => {
-		expect(
-			clipBase({ id: 'marketing/clips/vote', locale: 'de', theme: 'dark', dir: '/clips' })
-		).toBe('/clips/de/dark/vote');
-	});
-});
-
-describe('encodeCommands', () => {
-	const commands = encodeCommands({ input: '/tmp/a.webm', from: 3.456, base: '/clips/x' });
-
-	it('cuts the page load from every output', () => {
-		for (const args of commands) {
-			expect(args.slice(0, 5)).toEqual(['-y', '-ss', '3.46', '-i', '/tmp/a.webm']);
-		}
-	});
-
-	it('writes MP4, WebM and the poster', () => {
-		expect(commands.map((args) => args.at(-1))).toEqual([
-			'/clips/x.mp4',
-			'/clips/x.webm',
-			'/clips/x.jpg'
+	it('keeps the named items in their order', () => {
+		expect(selectByName({ items, names: ['status', 'projector'] })).toEqual([
+			{ name: 'projector' },
+			{ name: 'status' }
 		]);
-		expect(commands[0]).toContain('libx264');
-		expect(commands[1]).toContain('libvpx-vp9');
-		expect(commands[2]).toContain('-frames:v');
+	});
+
+	it('refuses a name it does not know', () => {
+		expect(() => selectByName({ items, names: ['projetor'] })).toThrow('Unknown names: projetor');
 	});
 });

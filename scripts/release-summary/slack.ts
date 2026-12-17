@@ -257,16 +257,19 @@ export function slackMessage({
 			: content;
 	const newsUrl = newsUrlOf({ app, version, locale });
 	// Screen readers read `text` instead of the blocks: it carries everything the blocks show
-	const fallback = [
-		`🚀 ${title}`,
-		`${date}. ${labels.github}: ${releaseUrl}`,
-		'',
-		...plainLines({ text, locale }),
-		'',
-		`${labels.changelog}: ${newsUrl}`
-	];
+	// A cut keeps the link to the changelog at the end
+	const ending = escape(`\n\n${labels.changelog}: ${newsUrl}`);
+	const body = escape(
+		[
+			`🚀 ${title}`,
+			`${date}. ${labels.github}: ${releaseUrl}`,
+			'',
+			...plainLines({ text, locale })
+		].join('\n')
+	);
+	const room = TEXT_LIMIT - ending.length;
 	return {
-		text: escape(fallback.join('\n')).slice(0, TEXT_LIMIT),
+		text: (body.length > room ? `${body.slice(0, room - 1)}…` : body) + ending,
 		blocks: [
 			{ type: 'header', text: { type: 'plain_text', text: headerText(title), emoji: true } },
 			{

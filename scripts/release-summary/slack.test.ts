@@ -138,7 +138,14 @@ describe('slackMessage', () => {
 				fixes: []
 			}
 		};
-		const { blocks } = message(many);
+		const { text: fallback, blocks } = message(many);
+		expect(fallback.length).toBeLessThanOrEqual(30000);
+		expect(fallback).toContain('…');
+		expect(
+			fallback.endsWith(
+				'Ganzes Changelog auf munify.cloud: https://munify.cloud/neuigkeiten#delegator-3.1.0'
+			)
+		).toBe(true);
 		expect(blocks.length).toBeLessThanOrEqual(50);
 		for (const block of blocks) {
 			const text = block.text;

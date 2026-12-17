@@ -15,8 +15,11 @@ const graphqlRequestSchema = z.object({
 const performQuery = async (p: z.infer<typeof graphqlRequestSchema>) => {
 	const requestEvent = await getRequestEvent();
 
+	// A query may not read `event.url` (SvelteKit throws). While a page renders, the request is that
+	// page's, so its URL says whether it is the offline demo; over HTTP it is the remote endpoint,
+	// never a demo path, and the browser answers demo operations itself (localDemoExchange).
 	const demo = localDemoAnswer({
-		pathname: requestEvent.url.pathname,
+		pathname: new URL(requestEvent.request.url).pathname,
 		query: p.query,
 		variables: p.variables
 	});

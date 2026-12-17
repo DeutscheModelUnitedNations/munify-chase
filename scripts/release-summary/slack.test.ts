@@ -91,9 +91,26 @@ describe('slackMessage', () => {
 		expect(texts(blocks)).toContain('https://munify.cloud/en/news#delegator-3.1.0');
 	});
 
-	it('shows a summary or a maintenance note without notes', () => {
+	it('shows a summary, or without notes a pointer that claims nothing about the release', () => {
 		expect(texts(message({ summary: 'Kurz.' }).blocks)).toContain('Kurz.');
-		expect(texts(message(null).blocks)).toContain('Wartung');
+		expect(texts(message(null).blocks)).toContain('steht auf munify.cloud');
+		expect(texts(message(null).blocks)).not.toContain('Wartung');
+	});
+
+	it('keeps the header within 150 characters for a long prerelease tag', () => {
+		const { blocks } = slackMessage({
+			app: 'chase',
+			version: `1.2.3-${'a'.repeat(200)}`,
+			publishedAt: PUBLISHED,
+			releaseUrl: 'https://github.com/x/y/releases/tag/v1',
+			text: null,
+			locale: 'de'
+		});
+		const header = blocks[0]?.text;
+		const text =
+			typeof header === 'object' && header !== null && 'text' in header ? String(header.text) : '';
+		expect([...text].length).toBeLessThanOrEqual(150);
+		expect(text.endsWith('…')).toBe(true);
 	});
 
 	it('stays within Slack limits for long notes', () => {

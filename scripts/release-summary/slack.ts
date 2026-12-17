@@ -2,7 +2,8 @@
  * The Slack message announcing a release to the team: what the release is about, the features
  * and improvements by audience, the fixes, and a button to the release on munify.cloud's news
  * page. Built from the notes `summary.ts` wrote into the release body (`munify-notes-data`), from
- * an older prose summary (`munify-summary:<locale>`), or, without either, as a maintenance note.
+ * an older prose summary (`munify-summary:<locale>`), or, without either (maintenance only, or the
+ * notes could not be written), with a pointer to munify.cloud that claims neither.
  * The same file lives in MUNify CHASE and DELEGATOR.
  */
 
@@ -89,7 +90,7 @@ const LABELS = {
 		improved: 'Besser',
 		before: 'Bisher',
 		fixes: 'Fehlerbehebungen',
-		maintenance: 'Diese Version bringt Wartung und kleinere Verbesserungen.',
+		noNotes: 'Was sich geändert hat, steht auf munify.cloud.',
 		changelog: 'Ganzes Changelog auf munify.cloud',
 		github: 'Release auf GitHub',
 		dateLocale: 'de-DE'
@@ -100,7 +101,7 @@ const LABELS = {
 		improved: 'Improved',
 		before: 'Before',
 		fixes: 'Fixes',
-		maintenance: 'This version brings maintenance and smaller improvements.',
+		noNotes: 'What changed is on munify.cloud.',
 		changelog: 'Full changelog on munify.cloud',
 		github: 'Release on GitHub',
 		dateLocale: 'en-GB'
@@ -175,6 +176,16 @@ function notesBlocks({ notes, locale }: { notes: Notes; locale: SlackLocale }): 
 	return [section(escape(notes.focus)), ...groups, ...fixes];
 }
 
+/** Slack refuses header texts over 150 characters (a very long prerelease tag) */
+const HEADER_LIMIT = 150;
+
+function headerText(title: string): string {
+	const text = [...`🚀 ${title}`];
+	return text.length > HEADER_LIMIT
+		? `${text.slice(0, HEADER_LIMIT - 1).join('')}…`
+		: text.join('');
+}
+
 const APP_NAMES = { chase: 'MUNify CHASE', delegator: 'MUNify DELEGATOR' } as const;
 
 type SlackMessage = { text: string; blocks: Block[] };
@@ -205,7 +216,7 @@ export function slackMessage({
 	});
 	const content =
 		text === null
-			? [section(labels.maintenance)]
+			? [section(labels.noNotes)]
 			: 'notes' in text
 				? notesBlocks({ notes: text.notes, locale })
 				: [section(escape(text.summary))];
@@ -217,7 +228,7 @@ export function slackMessage({
 	return {
 		text: `🚀 ${title}`,
 		blocks: [
-			{ type: 'header', text: { type: 'plain_text', text: `🚀 ${title}`, emoji: true } },
+			{ type: 'header', text: { type: 'plain_text', text: headerText(title), emoji: true } },
 			{
 				type: 'context',
 				elements: [{ type: 'mrkdwn', text: `${date}  ·  <${releaseUrl}|${labels.github}>` }]

@@ -20,7 +20,11 @@ export async function startRecording({ page, dir }: { page: Page; dir: string })
 	const writes: Promise<void>[] = [];
 	// A failed write is kept for `stop`, which reports it; unhandled, it would end the process
 	let writeError: unknown;
+	// Set once `stop` begins: a frame still on its way then is dropped, so every frame `stop`
+	// answers has its write awaited
+	let stopping = false;
 	session.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+		if (stopping) return;
 		const file = join(dir, `${String(frames.length).padStart(5, '0')}.jpg`);
 		frames.push({ file, drawn: metadata.timestamp ?? now() });
 		writes.push(
@@ -34,9 +38,10 @@ export async function startRecording({ page, dir }: { page: Page; dir: string })
 	await session.send('Page.startScreencast', { format: 'jpeg', quality: 92 });
 	return {
 		async stop({ from }: { from: number }): Promise<RecordedFrame[]> {
+			stopping = true;
 			await session.send('Page.stopScreencast').catch(() => undefined);
-			await Promise.all(writes);
 			await session.detach().catch(() => undefined);
+			await Promise.all(writes);
 			if (writeError) throw new Error(`Writing a frame failed: ${String(writeError)}`);
 			// Composition cannot use it; failing here lets the scene be recorded again
 			if (frames.length === 0) throw new Error(`No frame was recorded into ${dir}`);

@@ -95,6 +95,7 @@ type SceneContext = {
 	phone?: Page;
 	ids: StageIds;
 	t: Translate;
+	locale: VideoLocale;
 	/** Waits until that many seconds into the scene */
 	at: (seconds: number) => Promise<void>;
 	/** Milliseconds left until that many seconds into the scene; throws once that has passed */
@@ -258,11 +259,12 @@ const SCENES: Scene[] = [
 		},
 		role: 'admin',
 		path: chair('speakers-list'),
-		record: async ({ page, at, t }) => {
+		record: async ({ page, at, t, locale }) => {
 			await at(0.6);
 			await page.keyboard.press('Alt+a');
 			await pointAt({ page, target: page.locator('input:focus') });
-			await typeSlowly({ page, text: 'Kenya' });
+			// Enter adds the delegation whose name matches exactly, and names are translated
+			await typeSlowly({ page, text: locale === 'de' ? 'Kenia' : 'Kenya' });
 			await at(2.6);
 			await page.keyboard.press('Enter');
 			await at(4.4);
@@ -571,7 +573,9 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
 			? await open({ role: scene.phone.role, path: scene.phone.path(ids), device: 'phone' })
 			: undefined;
 		const openAs = (role: Role, path: string) => open({ role, path, device: 'window' });
-		prepared = (await scene.prepare?.({ page, phone, ids, t: options.t, openAs })) ?? {};
+		prepared =
+			(await scene.prepare?.({ page, phone, ids, t: options.t, locale: options.locale, openAs })) ??
+			{};
 		await page.waitForTimeout(SETTLE_MS);
 
 		const dir = join(FRAMES_DIR, options.locale, scene.name);
@@ -590,7 +594,17 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
 				if (ms <= 0) throw new Error(`${scene.name} missed its mark at ${seconds} s`);
 				return ms;
 			};
-			await scene.record({ page, phone, ids, t: options.t, at, left, openAs, prepared });
+			await scene.record({
+				page,
+				phone,
+				ids,
+				t: options.t,
+				locale: options.locale,
+				at,
+				left,
+				openAs,
+				prepared
+			});
 			await at(scene.duration + 0.3);
 		} catch (error) {
 			// Every recorder stops, its writes done, before the error reaches the retry

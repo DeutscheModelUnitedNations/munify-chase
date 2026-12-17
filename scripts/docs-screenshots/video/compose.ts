@@ -4,7 +4,7 @@
  * every player shows it before playing. Kept identical in munify-chase and munify-delegator.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Writable } from 'node:stream';
 import type { Browser } from 'playwright';
@@ -106,22 +106,7 @@ function feed({ stdin, chunk }: { stdin: Writable; chunk: Buffer }) {
 	});
 }
 
-/**
- * Renders the video into `<base>.{mp4,webm,jpg}`. `posterAt` is the moment shown as the poster
- * and as the first frame.
- */
-export async function composeVideo({
-	browser,
-	segments,
-	layouts,
-	text,
-	recordings,
-	logo,
-	fonts,
-	music,
-	posterAt,
-	base
-}: {
+type StageInput = {
 	browser: Browser;
 	segments: Segment[];
 	layouts: SceneLayout[];
@@ -129,29 +114,43 @@ export async function composeVideo({
 	recordings: Recordings;
 	logo: string;
 	fonts: { light: string; regular: string; semibold: string };
-	music: Music;
 	posterAt: number;
-	base: string;
-}) {
-	await mkdir(dirname(base), { recursive: true });
-	const master = `${base}.master.mkv`;
-	const page = await browser.newPage({ viewport: FRAME, deviceScaleFactor: 1 });
-	const html = stageHtml({ text, layouts, logo, fonts });
-	await page.route(`${STAGE_ORIGIN}/**`, async (route) => {
-		const url = new URL(route.request().url());
-		if (url.pathname === '/') return route.fulfill({ body: html, contentType: 'text/html' });
-		const file = url.searchParams.get('file');
-		if (url.pathname !== '/asset' || !file) return route.abort();
-		const type = file.endsWith('.svg')
-			? 'image/svg+xml'
-			: file.endsWith('.woff2')
-				? 'font/woff2'
-				: 'image/jpeg';
-		return route.fulfill({ body: await readFile(file), contentType: type });
-	});
-	await page.goto(`${STAGE_ORIGIN}/`);
-	await page.evaluate(() => document.fonts.ready);
+};
 
+/** Opens the stage page; the caller closes it */
+async function openStage({
+	browser,
+	layouts,
+	text,
+	logo,
+	fonts
+}: Pick<StageInput, 'browser' | 'layouts' | 'text' | 'logo' | 'fonts'>) {
+	const page = await browser.newPage({ viewport: FRAME, deviceScaleFactor: 1 });
+	try {
+		const html = stageHtml({ text, layouts, logo, fonts });
+		await page.route(`${STAGE_ORIGIN}/**`, async (route) => {
+			const url = new URL(route.request().url());
+			if (url.pathname === '/') return route.fulfill({ body: html, contentType: 'text/html' });
+			const file = url.searchParams.get('file');
+			if (url.pathname !== '/asset' || !file) return route.abort();
+			const type = file.endsWith('.svg')
+				? 'image/svg+xml'
+				: file.endsWith('.woff2')
+					? 'font/woff2'
+					: 'image/jpeg';
+			return route.fulfill({ body: await readFile(file), contentType: type });
+		});
+		await page.goto(`${STAGE_ORIGIN}/`);
+		await page.evaluate(() => document.fonts.ready);
+		return page;
+	} catch (error) {
+		await page.close().catch(() => undefined);
+		throw error;
+	}
+}
+
+/** Starts the ffmpeg that writes the silent master from JPEG frames on its stdin */
+function startMasterEncoder(master: string) {
 	const encoder = spawn(
 		'ffmpeg',
 		[
@@ -180,14 +179,14 @@ export async function composeVideo({
 		encoder.on('error', reject);
 		encoder.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('ffmpeg failed'))));
 	});
-	// Rejects at once when ffmpeg cannot start; awaited below, or with the render's own error
+	// Rejects at once when ffmpeg cannot start; awaited by the caller, or with the render's own error
 	encoded.catch(() => undefined);
 	// A write to an ffmpeg that went away fails its callback, which `feed` reports; unhandled, the
 	// stream's own error event would end the process
 	encoder.stdin.on('error', () => undefined);
 	// Why ffmpeg went away, when a write fails because of it (ENOENT, a crash); waits a moment
 	// for it to exit, and answers nothing for an ffmpeg that is still running
-	const encoderFailure = () =>
+	const failure = () =>
 		Promise.race([
 			encoded.then(
 				() => undefined,
@@ -195,41 +194,80 @@ export async function composeVideo({
 			),
 			new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 5000))
 		]);
-	const hook = text.hook;
-	const outroLines = text.outro.length;
-	const draw = async (time: number) => {
-		const state = frameState({ segments, time, hook, outroLines, recordings });
-		await page.evaluate((s) => window.__apply?.(s), state);
-		return page.screenshot({ type: 'jpeg', quality: 94 });
-	};
+	return { stdin: encoder.stdin, encoded, failure };
+}
+
+/** Draws every frame on the stage page into the silent master, and the poster */
+async function renderMaster({
+	poster: posterFile,
+	master,
+	...input
+}: StageInput & { poster: string; master: string }) {
+	const { segments, text, recordings, posterAt } = input;
+	const page = await openStage(input);
 	try {
-		const poster = await draw(posterAt);
-		await writeFile(`${base}.jpg`, poster);
-		const frames = frameCount(segments);
-		for (let index = 0; index < frames; index++) {
-			// The poster is the first frame, so players show it before they start
-			const chunk = index === 0 ? poster : await draw(index / FPS);
-			await feed({ stdin: encoder.stdin, chunk }).catch(async (error: unknown) => {
-				throw (await encoderFailure()) ?? error;
-			});
+		const encoder = startMasterEncoder(master);
+		const hook = text.hook;
+		const outroLines = text.outro.length;
+		const draw = async (time: number) => {
+			const state = frameState({ segments, time, hook, outroLines, recordings });
+			await page.evaluate((s) => window.__apply?.(s), state);
+			return page.screenshot({ type: 'jpeg', quality: 94 });
+		};
+		try {
+			const poster = await draw(posterAt);
+			await writeFile(posterFile, poster);
+			const frames = frameCount(segments);
+			for (let index = 0; index < frames; index++) {
+				// The poster is the first frame, so players show it before they start
+				const chunk = index === 0 ? poster : await draw(index / FPS);
+				await feed({ stdin: encoder.stdin, chunk }).catch(async (error: unknown) => {
+					throw (await encoder.failure()) ?? error;
+				});
+			}
+		} catch (error) {
+			// Let the encoder finish before the next locale starts
+			encoder.stdin.end();
+			await encoder.encoded.catch(() => undefined);
+			throw error;
 		}
-	} catch (error) {
-		// Let the master's encoder finish before the next locale starts, then drop the master
 		encoder.stdin.end();
-		await encoded.catch(() => undefined);
-		// A failing cleanup must not hide the render's own error
-		await rm(master, { force: true }).catch(() => undefined);
-		throw error;
+		await encoder.encoded;
 	} finally {
-		encoder.stdin.end();
 		await page.close().catch(() => undefined);
 	}
-	await encoded;
-	for (const args of encodeCommands({ master, music, duration: totalDuration(segments), base })) {
-		const result = spawnSync('ffmpeg', args, { stdio: ['ignore', 'ignore', 'inherit'] });
-		if (result.status !== 0) throw new Error(`ffmpeg failed for ${base}`);
+}
+
+const OUTPUTS = ['jpg', 'mp4', 'webm'];
+
+/**
+ * Renders the video into `<base>.{mp4,webm,jpg}`. `posterAt` is the moment shown as the poster
+ * and as the first frame. The three files are written beside the published set and replace it
+ * only once both encodes succeeded, so a failed run leaves the previous set as it was.
+ */
+export async function composeVideo({
+	music,
+	base,
+	...input
+}: StageInput & { music: Music; base: string }) {
+	await mkdir(dirname(base), { recursive: true });
+	const master = `${base}.master.mkv`;
+	const staged = `${base}.next`;
+	try {
+		await renderMaster({ ...input, poster: `${staged}.jpg`, master });
+		const duration = totalDuration(input.segments);
+		for (const args of encodeCommands({ master, music, duration, base: staged })) {
+			const result = spawnSync('ffmpeg', args, { stdio: ['ignore', 'ignore', 'inherit'] });
+			if (result.status !== 0) throw new Error(`ffmpeg failed for ${base}`);
+		}
+		for (const extension of OUTPUTS) {
+			await rename(`${staged}.${extension}`, `${base}.${extension}`);
+		}
+	} finally {
+		// Temporary files only; a failing cleanup must not hide the run's own error
+		const leftovers = [master, ...OUTPUTS.map((extension) => `${staged}.${extension}`)];
+		await Promise.all(leftovers.map((file) => rm(file, { force: true }).catch(() => undefined)));
 	}
-	await rm(master, { force: true });
 }
 
 declare global {

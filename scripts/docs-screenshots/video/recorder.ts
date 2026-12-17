@@ -38,6 +38,8 @@ export async function startRecording({ page, dir }: { page: Page; dir: string })
 			await Promise.all(writes);
 			await session.detach().catch(() => undefined);
 			if (writeError) throw new Error(`Writing a frame failed: ${String(writeError)}`);
+			// Composition cannot use it; failing here lets the scene be recorded again
+			if (frames.length === 0) throw new Error(`No frame was recorded into ${dir}`);
 			return frames.map(({ file, drawn }) => ({ file, time: drawn - from }));
 		}
 	};

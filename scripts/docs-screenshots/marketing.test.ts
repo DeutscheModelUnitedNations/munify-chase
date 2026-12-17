@@ -84,6 +84,7 @@ describe('screenshotFile', () => {
 describe('wantsVideo', () => {
 	it("records the video with all of munify.cloud's media", () => {
 		expect(wantsVideo('marketing/')).toBe(true);
+		expect(wantsVideo('marketing')).toBe(true);
 	});
 
 	it('records it alone when asked for', () => {

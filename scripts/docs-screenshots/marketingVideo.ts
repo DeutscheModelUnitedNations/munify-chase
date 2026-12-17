@@ -97,6 +97,8 @@ type SceneContext = {
 	t: Translate;
 	/** Waits until that many seconds into the scene */
 	at: (seconds: number) => Promise<void>;
+	/** Milliseconds left until that many seconds into the scene; throws once that has passed */
+	left: (seconds: number) => number;
 	/** Opens a page that is not recorded, as `role` */
 	openAs: (role: Role, path: string) => Promise<Page>;
 	/** What `prepare` handed over */
@@ -116,7 +118,7 @@ type Scene = {
 	/** What delegates see on their phone, beside the window */
 	phone?: { role: Role; path: (ids: StageIds) => string };
 	/** Work before the recording starts; its answer reaches `record` as `prepared` */
-	prepare?: (ctx: Omit<SceneContext, 'at' | 'prepared'>) => Promise<Prepared>;
+	prepare?: (ctx: Omit<SceneContext, 'at' | 'left' | 'prepared'>) => Promise<Prepared>;
 	record: (ctx: SceneContext) => Promise<void>;
 };
 
@@ -158,11 +160,25 @@ async function delegateApi({ baseUrl, country }: { baseUrl: string; country: str
 	try {
 		await signInDelegate({ api, country });
 	} catch (error) {
-		await api.dispose();
+		// A failing dispose must not hide why the login failed
+		await api.dispose().catch(() => undefined);
 		throw error;
 	}
 	return api;
 }
+
+/** Runs every cleanup, also when an earlier one fails; throws the first failure */
+async function settleAll(cleanups: (() => Promise<unknown> | undefined)[]) {
+	const results = await Promise.allSettled(
+		cleanups.map((cleanup) => Promise.resolve().then(cleanup))
+	);
+	const failed = results.find(
+		(result): result is PromiseRejectedResult => result.status === 'rejected'
+	);
+	if (failed) throw failed.reason;
+}
+
+const disposeAll = (apis: APIRequestContext[]) => settleAll(apis.map((api) => () => api.dispose()));
 
 async function signInDelegate({ api, country }: { api: APIRequestContext; country: string }) {
 	const form = await api.get('/app');
@@ -188,7 +204,7 @@ async function delegateApis({ baseUrl, countries }: { baseUrl: string; countries
 	);
 	const failed = settled.find((result) => result.status === 'rejected');
 	if (failed) {
-		for (const api of delegates) await api.dispose();
+		await disposeAll(delegates).catch(() => undefined);
 		throw failed.reason;
 	}
 	return delegates;
@@ -315,13 +331,11 @@ const SCENES: Scene[] = [
 			const delegates = await delegateApis({ baseUrl, countries });
 			return {
 				delegates,
-				dispose: async () => {
-					for (const api of delegates) await api.dispose();
-				}
+				dispose: () => disposeAll(delegates)
 			};
 		},
 		// fallow-ignore-next-line complexity -- drives a running app in a browser; only a recording run (docs:screenshots marketing/) exercises it
-		record: async ({ page, phone, at, t, ids, prepared }) => {
+		record: async ({ page, phone, at, left, t, ids, prepared }) => {
 			const delegates = prepared.delegates ?? [];
 			await at(0.6);
 			await clickOn({ page, target: page.getByText(t('deviceBasedVoting')).first() });
@@ -334,14 +348,20 @@ const SCENES: Scene[] = [
 				page: phone,
 				target: phone.locator(MODAL).getByRole('button', { name: t('pro') })
 			});
-			for (const [index, api] of delegates.entries()) {
-				await at(5 + index * 0.2);
-				const response = await api.post('/api/graphql', {
-					data: { query: CAST_VOTE, variables: { sessionId, vote: voteOf(index) } }
-				});
-				const body: { errors?: { message: string }[] } = await response.json();
-				if (body.errors) throw new Error(`A vote failed: ${body.errors[0].message}`);
-			}
+			// Each vote goes out on its own mark, so a slow answer holds up none of the others
+			await Promise.all(
+				delegates.map(async (api, index) => {
+					await at(5 + index * 0.2);
+					const response = await api.post('/api/graphql', {
+						data: { query: CAST_VOTE, variables: { sessionId, vote: voteOf(index) } }
+					});
+					const body: { errors?: { message: string }[] } = await response.json();
+					if (body.errors) throw new Error(`A vote failed: ${body.errors[0].message}`);
+				})
+			);
+			// The chair's result must be complete on screen before the cut, else record again
+			await page.waitForTimeout(500);
+			left(15);
 		}
 	},
 	{
@@ -541,6 +561,10 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
 		contexts.push(context);
 		return openRecorded({ context, url: `${options.baseUrl}${path}` });
 	};
+	let recording: Awaited<ReturnType<typeof stopRecordings>>;
+	// Every cleanup runs, also when one fails; none hides the scene's own error
+	const cleanUp = () =>
+		settleAll([() => prepared.dispose?.(), ...contexts.map((context) => () => context.close())]);
 	try {
 		const page = await open({ role: scene.role, path: scene.path(ids), device: 'window' });
 		const phone = scene.phone
@@ -561,7 +585,12 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
 				: undefined;
 			startedAt = now();
 			const { at } = sceneClock({ page, startedAt });
-			await scene.record({ page, phone, ids, t: options.t, at, openAs, prepared });
+			const left = (seconds: number) => {
+				const ms = (startedAt + seconds - now()) * 1000;
+				if (ms <= 0) throw new Error(`${scene.name} missed its mark at ${seconds} s`);
+				return ms;
+			};
+			await scene.record({ page, phone, ids, t: options.t, at, left, openAs, prepared });
 			await at(scene.duration + 0.3);
 		} catch (error) {
 			// Every recorder stops, its writes done, before the error reaches the retry
@@ -570,11 +599,13 @@ async function recordScene({ scene, options }: { scene: Scene; options: RecordOp
 			);
 			throw error;
 		}
-		return await stopRecordings({ window, phone: phoneRecorder, from: startedAt });
-	} finally {
-		await prepared.dispose?.();
-		for (const context of contexts) await context.close();
+		recording = await stopRecordings({ window, phone: phoneRecorder, from: startedAt });
+	} catch (error) {
+		await cleanUp().catch(() => undefined);
+		throw error;
 	}
+	await cleanUp();
+	return recording;
 }
 
 /**

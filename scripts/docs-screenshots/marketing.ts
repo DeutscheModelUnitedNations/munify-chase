@@ -56,9 +56,12 @@ export function screenshotFile({
 		: `${dirs.manual}/${locale}/${theme}/${id}.jpg`;
 }
 
-/** Whether a run records the video: with all of munify.cloud's media (`marketing/`) or alone */
+/**
+ * Whether a run records the video: with all of munify.cloud's media (`marketing/`, or
+ * `marketing`, which selects the same shots) or alone
+ */
 export function wantsVideo(filter?: string) {
-	return filter === PREFIX || filter === VIDEO;
+	return filter === PREFIX || filter === PREFIX.slice(0, -1) || filter === VIDEO;
 }
 
 /** The items `names` picks (all without names), in their order; an unknown name is an error */

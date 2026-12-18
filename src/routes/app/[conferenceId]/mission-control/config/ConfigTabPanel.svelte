@@ -1,6 +1,6 @@
 <script module lang="ts">
 	export type ConfigTab =
-		'general' | 'users' | 'committees' | 'delegations' | 'nsa' | 'requestTypes';
+		'general' | 'users' | 'committees' | 'delegations' | 'nsa' | 'requestTypes' | 'aiAccess';
 </script>
 
 <script lang="ts">
@@ -11,6 +11,7 @@
 	import DelegationsTab from './DelegationsTab.svelte';
 	import NsaTab from './NsaTab.svelte';
 	import RequestTypesTab from './RequestTypesTab.svelte';
+	import AiAccessTab from './AiAccessTab.svelte';
 
 	interface Props {
 		/** The tab to show, none when it is not available */
@@ -41,4 +42,6 @@
 	<NsaTab conferenceId={conference.id} representations={conference.representations ?? []} />
 {:else if tab === 'requestTypes'}
 	<RequestTypesTab conferenceId={conference.id} requestTypes={conference.requestTypes ?? []} />
+{:else if tab === 'aiAccess'}
+	<AiAccessTab conferenceId={conference.id} />
 {/if}

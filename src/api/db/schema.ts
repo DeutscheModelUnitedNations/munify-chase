@@ -7,6 +7,7 @@ import {
 	date,
 	unique,
 	uniqueIndex,
+	index,
 	check,
 	pgEnum,
 	boolean,
@@ -59,7 +60,9 @@ export const conference = snakeCase.table('conference', {
 	endDate: date({ mode: 'date' }),
 	hasModeratedCaucus: boolean().notNull().default(false),
 	logoSvg: text(),
-	managedByDelegator: managedByDelegator()
+	managedByDelegator: managedByDelegator(),
+	/** Whether AI assistants may work in the conference through the MCP server (`docs/mcp.md`). */
+	mcpEnabled: boolean().notNull().default(false)
 });
 
 export const committeeStatus = pgEnum('committee_status', [
@@ -837,4 +840,36 @@ export const instanceLink = snakeCase.table(
 		remoteSigningKeys: jsonb().$type<{ kid: number; publicKey: string }[]>()
 	},
 	() => [uniqueIndex('instance_link_single_row').using('btree', sql`(true)`)]
+);
+
+export const mcpCallOutcome = pgEnum('mcp_call_outcome', ['OK', 'REFUSED', 'ERROR']);
+
+/**
+ * One tool call an AI assistant made in a conference through the MCP server (`#api/mcp/server`),
+ * for the conference admins to look through. Arguments are the tool's own, which never hold
+ * personal data.
+ */
+export const mcpAuditEntry = snakeCase.table(
+	'mcp_audit_entry',
+	{
+		id: text()
+			.$defaultFn(() => nanoid())
+			.primaryKey()
+			.notNull(),
+		createdAt: timestamp().defaultNow().notNull(),
+		conferenceId: text()
+			.notNull()
+			.references(() => conference.id, { onDelete: 'cascade' }),
+		/** Whose account the assistant acted with; kept when the account goes. */
+		userId: text().references(() => user.id, { onDelete: 'set null' }),
+		/** The OAuth client the assistant connected with. */
+		clientId: text(),
+		tool: text().notNull(),
+		arguments: jsonb().notNull(),
+		outcome: mcpCallOutcome().notNull(),
+		/** Why it was refused or failed, as the assistant was told. */
+		message: text(),
+		durationMs: integer().notNull()
+	},
+	(t) => [index('mcp_audit_entry_conference_id_created_at_idx').on(t.conferenceId, t.createdAt)]
 );

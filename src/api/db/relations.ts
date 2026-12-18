@@ -547,5 +547,11 @@ export const relations = defineRelations(schema, (r) => ({
 			to: r.conferenceUser.id,
 			optional: true
 		})
+	},
+	mcpAuditEntry: {
+		conference: r.one.conference({
+			from: r.mcpAuditEntry.conferenceId,
+			to: r.conference.id
+		})
 	}
 }));

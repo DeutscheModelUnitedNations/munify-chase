@@ -7,7 +7,7 @@ import {
 	pubsub as rumblePubsub,
 	schemaBuilder
 } from '#api/rumble';
-import { isTeamInConference } from '#api/services/authHelper';
+import { isTeamInConference, ownRows } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
@@ -19,10 +19,12 @@ const shareCodeGenerator = customAlphabet(SHARE_CODE_ALPHABET, 6);
 
 // the paper's team, creator and editors
 abilityBuilder.paperShareCode.allow('read').when((ctx) => {
-	const { user, rules } = paperTeamOrCreator(ctx);
 	return {
 		where: {
-			OR: [...rules, { paper: { editors: { conferenceUser: { user: { id: user.sub } } } } }]
+			OR: [
+				...paperTeamOrCreator(ctx),
+				ownRows(ctx, (id) => ({ paper: { editors: { conferenceUser: { user: { id } } } } }))
+			]
 		}
 	};
 });

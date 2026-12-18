@@ -7,7 +7,7 @@ import {
 	pubsub as rumblePubsub,
 	schemaBuilder
 } from '#api/rumble';
-import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
+import { isParticipantInConference, isTeamInConference, ownRows } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
@@ -32,12 +32,11 @@ abilityBuilder.resolutionComment.allow('read').when((ctx) => {
 });
 
 abilityBuilder.resolutionComment.allow(['update', 'delete']).when((ctx) => {
-	const user = ctx.mustBeLoggedIn();
 	return {
 		where: {
 			OR: [
 				{ paper: { committee: isTeamInConference(ctx) } },
-				{ author: { user: { id: user.sub } } }
+				ownRows(ctx, (id) => ({ author: { user: { id } } }))
 			]
 		}
 	};

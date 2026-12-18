@@ -68,7 +68,8 @@ export const docsNav: DocsNavEntry[] = [
 			'user-manual/admin/requests',
 			'user-manual/admin/users-roles',
 			'user-manual/admin/importing-delegator',
-			'user-manual/admin/attendance-statistics'
+			'user-manual/admin/attendance-statistics',
+			'user-manual/admin/ai-access'
 		]
 	},
 	'faq'

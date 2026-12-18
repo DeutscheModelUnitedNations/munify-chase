@@ -117,6 +117,23 @@ export const variables = defineEnvVars({
 			"The resource indicator of this instance's API, which DELEGATOR's tokens have to be issued for",
 		schema: z.url().optional()
 	},
+	MCP_RESOURCE: {
+		description:
+			'Public URL of the MCP server for AI assistants (`/mcp`, `docs/mcp.md`). Set it to switch the server on; it is also the API resource the OIDC provider issues their tokens for',
+		schema: z
+			.string()
+			.optional()
+			.transform((value) => value || undefined)
+			.pipe(z.url().optional())
+	},
+	MCP_SCOPES: {
+		description:
+			'Space-separated scopes the OIDC provider defines on the MCP API resource, advertised to MCP clients. Optional',
+		schema: z
+			.string()
+			.optional()
+			.transform((value) => value || undefined)
+	},
 	REDIS_URL: {
 		description:
 			'Redis connection string. When set, GraphQL subscriptions are shared across instances via Redis pub/sub',

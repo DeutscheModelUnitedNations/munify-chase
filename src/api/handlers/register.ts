@@ -30,6 +30,7 @@ import './ai';
 import './statistics';
 import './missionControlPulse';
 import './instanceLink';
+import './mcpAuditEntry';
 import { building, dev } from '$app/env';
 import { buildSchema, clientCreator } from '#api/rumble';
 import { writeSchemaFile } from '#api/services/schemaFile';

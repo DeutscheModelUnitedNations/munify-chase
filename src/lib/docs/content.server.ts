@@ -9,11 +9,16 @@ const sources = import.meta.glob<string>('/docs/*/**/*.md', {
 	eager: true
 });
 
+/** Every manual page's Markdown, keyed `/docs/<locale>/<slug>.md` (the MCP server's manual). */
+export function manualSources(): Record<string, string> {
+	return sources;
+}
+
 function sourceFor(locale: string, slug: string) {
 	return sources[`/docs/${locale}/${slug}.md`];
 }
 
-export type LoadedDoc = RenderedDoc & {
+type LoadedDoc = RenderedDoc & {
 	/** Locale the page was actually rendered in, differs from the request on fallback */
 	locale: string;
 };

@@ -127,13 +127,15 @@
 		{ id: 'committees', title: m.committees, icon: 'bank' },
 		{ id: 'delegations', title: m.delegations, icon: 'flag' },
 		{ id: 'nsa', title: m.nonStateActors, icon: 'users-three' },
-		{ id: 'requestTypes', title: m.requestTypes, icon: 'hand' }
+		{ id: 'requestTypes', title: m.requestTypes, icon: 'hand' },
+		{ id: 'aiAccess', title: m.aiAccess, icon: 'robot' }
 	];
 
-	// Not offered in the offline demo: other users make no sense on one device, and
-	// requests are not part of the demo, so request types would not be kept
+	// Not offered in the offline demo: other users make no sense on one device, requests are not
+	// part of the demo, so request types would not be kept, and no assistant reaches a device
 	const isTabAvailable = (tabId: string) =>
-		!isLocalConferenceActive() || (tabId !== 'users' && tabId !== 'requestTypes');
+		!isLocalConferenceActive() ||
+		(tabId !== 'users' && tabId !== 'requestTypes' && tabId !== 'aiAccess');
 
 	// Same as clicking the tab
 	registerCommands(() =>

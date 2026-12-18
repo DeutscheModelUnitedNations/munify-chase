@@ -1,0 +1,371 @@
+{
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"entityType": "tables",
+				"isRlsEnabled": false,
+				"name": "mcp_audit_entry",
+				"schema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"entityType": "enums",
+				"name": "mcp_call_outcome",
+				"schema": "public",
+				"values": ["OK", "REFUSED", "ERROR"]
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "false",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "mcp_enabled",
+				"notNull": true,
+				"schema": "public",
+				"table": "conference",
+				"type": "boolean",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "id",
+				"notNull": true,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": "now()",
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "created_at",
+				"notNull": true,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "timestamp",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "conference_id",
+				"notNull": true,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "user_id",
+				"notNull": false,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "client_id",
+				"notNull": false,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "tool",
+				"notNull": true,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "arguments",
+				"notNull": true,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "jsonb",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "outcome",
+				"notNull": true,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "mcp_call_outcome",
+				"typeSchema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "message",
+				"notNull": false,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "duration_ms",
+				"notNull": true,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"type": "integer",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": [
+					{
+						"asc": true,
+						"isExpression": false,
+						"nullsFirst": false,
+						"opclass": null,
+						"value": "conference_id"
+					},
+					{
+						"asc": true,
+						"isExpression": false,
+						"nullsFirst": false,
+						"opclass": null,
+						"value": "created_at"
+					}
+				],
+				"entityType": "indexes",
+				"isUnique": false,
+				"method": "btree",
+				"name": "mcp_audit_entry_conference_id_created_at_idx",
+				"nameExplicit": true,
+				"schema": "public",
+				"table": "mcp_audit_entry",
+				"where": null,
+				"with": ""
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["conference_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "mcp_audit_entry_conference_id_conference_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "CASCADE",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "mcp_audit_entry",
+				"tableTo": "conference"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["user_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "mcp_audit_entry_user_id_user_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "SET NULL",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "mcp_audit_entry",
+				"tableTo": "user"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["id"],
+				"entityType": "pks",
+				"name": "mcp_audit_entry_pkey",
+				"nameExplicit": false,
+				"schema": "public",
+				"table": "mcp_audit_entry"
+			}
+		}
+	],
+	"dialect": "postgres",
+	"footprints": [
+		{
+			"reads": ["n|sch|public"],
+			"statementTarget": ["enum", "public", "mcp_call_outcome"],
+			"statementType": "create_enum",
+			"writes": [
+				"s|enum|public.mcp_call_outcome",
+				"n|enum|public.mcp_call_outcome",
+				"e|enum|public.mcp_call_outcome",
+				"n|type|public.mcp_call_outcome"
+			]
+		},
+		{
+			"reads": ["n|sch|public", "n|enum|public.mcp_call_outcome"],
+			"statementTarget": ["table", "public", "mcp_audit_entry"],
+			"statementType": "create_table",
+			"writes": [
+				"s|tbl|public.mcp_audit_entry",
+				"n|tbl|public.mcp_audit_entry",
+				"e|tbl|public.mcp_audit_entry",
+				"n|rel|public.mcp_audit_entry",
+				"n|type|public.mcp_audit_entry",
+				"n|rel|public.mcp_audit_entry_pkey"
+			]
+		},
+		{
+			"reads": ["n|tbl|public.conference", "n|sch|public"],
+			"statementTarget": ["column", "public", "conference", "mcp_enabled"],
+			"statementType": "add_column",
+			"writes": [
+				"s|col|public.conference.mcp_enabled",
+				"n|col|public.conference.mcp_enabled",
+				"e|col|public.conference.mcp_enabled"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.mcp_audit_entry",
+				"n|sch|public",
+				"n|col|public.mcp_audit_entry.conference_id",
+				"n|col|public.mcp_audit_entry.created_at"
+			],
+			"statementTarget": [
+				"index",
+				"public",
+				"mcp_audit_entry",
+				"mcp_audit_entry_conference_id_created_at_idx"
+			],
+			"statementType": "create_index",
+			"writes": [
+				"s|idx|public.mcp_audit_entry_conference_id_created_at_idx",
+				"n|idx|public.mcp_audit_entry_conference_id_created_at_idx",
+				"e|idx|public.mcp_audit_entry_conference_id_created_at_idx",
+				"n|rel|public.mcp_audit_entry_conference_id_created_at_idx"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.mcp_audit_entry",
+				"n|sch|public",
+				"n|tbl|public.conference",
+				"n|sch|public",
+				"n|col|public.mcp_audit_entry.conference_id",
+				"n|col|public.conference.id",
+				"e|uniqueness|public.conference.id"
+			],
+			"statementTarget": ["table", "public", "mcp_audit_entry"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.mcp_audit_entry.mcp_audit_entry_conference_id_conference_id_fkey",
+				"n|fk|public.mcp_audit_entry.mcp_audit_entry_conference_id_conference_id_fkey",
+				"e|fk|public.mcp_audit_entry.mcp_audit_entry_conference_id_conference_id_fkey",
+				"n|con|public.mcp_audit_entry.mcp_audit_entry_conference_id_conference_id_fkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.mcp_audit_entry",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.mcp_audit_entry.user_id",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			],
+			"statementTarget": ["table", "public", "mcp_audit_entry"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.mcp_audit_entry.mcp_audit_entry_user_id_user_id_fkey",
+				"n|fk|public.mcp_audit_entry.mcp_audit_entry_user_id_user_id_fkey",
+				"e|fk|public.mcp_audit_entry.mcp_audit_entry_user_id_user_id_fkey",
+				"n|con|public.mcp_audit_entry.mcp_audit_entry_user_id_user_id_fkey"
+			]
+		}
+	],
+	"id": "af3a4505-6e19-4071-88ad-6db446f0feb1",
+	"prevIds": ["636bbbcb-974e-42eb-a000-c8f8478f979d"],
+	"type": "diff",
+	"version": "10"
+}

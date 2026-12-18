@@ -11,7 +11,7 @@ import {
 	isParticipantInConference,
 	isTeamInConference,
 	isPaperAuthor,
-	sessionUserId,
+	ownUserId,
 	linkedDelegator,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
@@ -64,7 +64,7 @@ abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
 });
 
 abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
-	const userId = sessionUserId(ctx);
+	const userId = ownUserId(ctx);
 	if (!userId) return undefined;
 	return {
 		where: {

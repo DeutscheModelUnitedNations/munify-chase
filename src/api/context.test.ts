@@ -16,14 +16,16 @@ type Oidc = NonNullable<RequestEvent['locals']['oidc']>;
 function event({
 	oidc,
 	linkCaller,
+	mcp,
 	headers = {}
 }: {
 	oidc?: Partial<Oidc>;
 	linkCaller?: boolean;
+	mcp?: RequestEvent['locals']['mcp'];
 	headers?: Record<string, string>;
 }) {
 	return {
-		locals: { oidc, linkCaller },
+		locals: { oidc, linkCaller, mcp },
 		request: new Request('https://chase.example', { headers })
 	} as unknown as RequestEvent;
 }
@@ -40,6 +42,15 @@ beforeEach(() => {
 });
 
 describe('context', () => {
+	test('an AI assistant acts with its account, without session or roles', () => {
+		const mcp = { userId: 'u1', email: 'chair@example.org', isAdmin: true, conferenceId: 'c1' };
+		const ctx = context(event({ oidc: session({ roles: ['admin'] }), mcp }));
+		expect(ctx.mustBeLoggedIn()).toEqual({ sub: 'u1', email: 'chair@example.org' });
+		expect(ctx.oidc).toBeUndefined();
+		expect(ctx.hasRole('admin')).toBe(false);
+		expect(ctx.mcp).toEqual(mcp);
+	});
+
 	test('grants the roles the access token claims, but never the link role', () => {
 		const ctx = context(event({ oidc: session({ roles: ['admin', 'delegator'] }) }));
 		expect(ctx.hasRole('admin')).toBe(true);

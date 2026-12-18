@@ -5164,6 +5164,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "mcpEnabled",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "members",
             "type": {
               "kind": "NON_NULL",
@@ -5490,6 +5502,14 @@ export const schema = {
           },
           {
             "name": "managedByDelegator",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "mcpEnabled",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -5900,6 +5920,14 @@ export const schema = {
           },
           {
             "name": "managedByDelegator",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "mcpEnabled",
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "BooleanWhereInputArgument",
@@ -9541,6 +9569,381 @@ export const schema = {
       },
       {
         "kind": "OBJECT",
+        "name": "Mcpauditentry",
+        "fields": [
+          {
+            "name": "arguments",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "clientId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "ID",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "conference",
+            "type": {
+              "kind": "OBJECT",
+              "name": "Conference",
+              "ofType": null
+            },
+            "args": [
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ConferenceOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ConferenceWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "conferenceId",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "ID",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "createdAt",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "DateTime",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "durationMs",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "id",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "ID",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "message",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "outcome",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "McpcalloutcomeEnum",
+                "kind": "ENUM",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "tool",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "userId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "ID",
+              "ofType": null
+            },
+            "args": []
+          }
+        ],
+        "interfaces": []
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "McpauditentryOrderInputArgument",
+        "inputFields": [
+          {
+            "name": "arguments",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "clientId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "conferenceId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "createdAt",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "durationMs",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "id",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "message",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "outcome",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "tool",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "userId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          }
+        ]
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "McpauditentryWhereInputArgument",
+        "inputFields": [
+          {
+            "name": "AND",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "McpauditentryWhereInputArgument",
+                  "kind": "INPUT_OBJECT",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "NOT",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "McpauditentryWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "OR",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "McpauditentryWhereInputArgument",
+                  "kind": "INPUT_OBJECT",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "arguments",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "JSONWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "clientId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "conference",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "ConferenceWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "conferenceId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "createdAt",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DateTimeWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "durationMs",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "id",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "message",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "outcome",
+            "type": {
+              "kind": "ENUM",
+              "name": "McpcalloutcomeEnum",
+              "ofType": null
+            }
+          },
+          {
+            "name": "tool",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "userId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDWhereInputArgument",
+              "ofType": null
+            }
+          }
+        ]
+      },
+      {
+        "kind": "ENUM",
+        "name": "McpcalloutcomeEnum",
+        "enumValues": [
+          {
+            "name": "ERROR"
+          },
+          {
+            "name": "OK"
+          },
+          {
+            "name": "REFUSED"
+          }
+        ]
+      },
+      {
+        "kind": "OBJECT",
         "name": "MissionControlCommitteeActivityEntry",
         "fields": [
           {
@@ -12755,6 +13158,14 @@ export const schema = {
                 "type": {
                   "kind": "SCALAR",
                   "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "mcpEnabled",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
                   "ofType": null
                 }
               },
@@ -16377,6 +16788,81 @@ export const schema = {
               }
             },
             "args": []
+          },
+          {
+            "name": "mcpAuditEntries",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Mcpauditentry",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "McpauditentryOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "McpauditentryWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "mcpAuditEntry",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Mcpauditentry",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
           },
           {
             "name": "missionControlPulse",
@@ -23166,6 +23652,81 @@ export const schema = {
                   "kind": "INPUT_OBJECT",
                   "name": "InstancelinkWhereInputArgument",
                   "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "mcpAuditEntries",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Mcpauditentry",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "McpauditentryOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "McpauditentryWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "mcpAuditEntry",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Mcpauditentry",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
                 }
               }
             ]

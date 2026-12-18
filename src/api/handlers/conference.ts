@@ -89,9 +89,16 @@ schemaBuilder.mutationFields((t) => ({
 			startDate: t.arg({ type: 'Date' }),
 			endDate: t.arg({ type: 'Date' }),
 			hasModeratedCaucus: t.arg.boolean(),
-			logoSvg: t.arg.string()
+			logoSvg: t.arg.string(),
+			mcpEnabled: t.arg.boolean({
+				description:
+					'Whether AI assistants may work in the conference through the MCP server. Never changed by an assistant.'
+			})
 		},
 		resolve: async (query, root, args, ctx) => {
+			if (args.mcpEnabled != null && ctx.mcp) {
+				throw new GraphQLError('AI access is switched in the app.');
+			}
 			// title, place and dates of a conference from DELEGATOR are changed there
 			const row = await db.query.conference.findFirst({
 				where: { id: args.id },
@@ -114,6 +121,7 @@ schemaBuilder.mutationFields((t) => ({
 					startDate: mappedArgs.startDate,
 					endDate: mappedArgs.endDate,
 					hasModeratedCaucus: mappedArgs.hasModeratedCaucus,
+					mcpEnabled: mappedArgs.mcpEnabled,
 					...logoSvgUpdate(args.logoSvg)
 				})
 				.where(

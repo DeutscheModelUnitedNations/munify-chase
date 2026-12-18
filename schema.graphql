@@ -613,6 +613,7 @@ type Conference {
   location: String
   logoSvg: String
   managedByDelegator: Boolean!
+  mcpEnabled: Boolean!
 
   """Get the conferenceMembers related to this conference"""
   members(limit: Int, offset: Int, orderBy: ConferencememberOrderInputArgument, where: ConferencememberWhereInputArgument): [Conferencemember!]!
@@ -644,6 +645,7 @@ input ConferenceOrderInputArgument {
   location: SortingParameter
   logoSvg: SortingParameter
   managedByDelegator: SortingParameter
+  mcpEnabled: SortingParameter
   pressWebsite: SortingParameter
   startDate: SortingParameter
   title: SortingParameter
@@ -684,6 +686,7 @@ input ConferenceWhereInputArgument {
   location: StringWhereInputArgument
   logoSvg: StringWhereInputArgument
   managedByDelegator: BooleanWhereInputArgument
+  mcpEnabled: BooleanWhereInputArgument
   members: ConferencememberWhereInputArgument
   pressWebsite: StringWhereInputArgument
   representations: RepresentationWhereInputArgument
@@ -1133,6 +1136,58 @@ type LongestSpeechToday {
   durationSeconds: Int!
 }
 
+type Mcpauditentry {
+  arguments: JSON!
+  clientId: ID
+
+  """Get the conferences related to this mcpAuditEntry"""
+  conference(orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): Conference
+  conferenceId: ID!
+  createdAt: DateTime!
+  durationMs: Int!
+  id: ID!
+  message: String
+  outcome: McpcalloutcomeEnum!
+  tool: String!
+  userId: ID
+}
+
+input McpauditentryOrderInputArgument {
+  arguments: SortingParameter
+  clientId: SortingParameter
+  conferenceId: SortingParameter
+  createdAt: SortingParameter
+  durationMs: SortingParameter
+  id: SortingParameter
+  message: SortingParameter
+  outcome: SortingParameter
+  tool: SortingParameter
+  userId: SortingParameter
+}
+
+input McpauditentryWhereInputArgument {
+  AND: [McpauditentryWhereInputArgument!]
+  NOT: McpauditentryWhereInputArgument
+  OR: [McpauditentryWhereInputArgument!]
+  arguments: JSONWhereInputArgument
+  clientId: IDWhereInputArgument
+  conference: ConferenceWhereInputArgument
+  conferenceId: IDWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  durationMs: IntWhereInputArgument
+  id: IDWhereInputArgument
+  message: StringWhereInputArgument
+  outcome: McpcalloutcomeEnum
+  tool: StringWhereInputArgument
+  userId: IDWhereInputArgument
+}
+
+enum McpcalloutcomeEnum {
+  ERROR
+  OK
+  REFUSED
+}
+
 type MissionControlCommitteeActivityEntry {
   committeeAbbreviation: String!
   committeeId: ID!
@@ -1268,7 +1323,21 @@ type Mutation {
   unlinkOperativeClauseVote(clauseId: String!, paperId: ID!): Boolean!
   updateAmendmentReviewItem(aiObsolete: Boolean, aiObsoleteReason: String, aiRewriteReason: String, aiRewriteSuggestion: String, phase: AmendmentreviewphaseEnum, reviewItemId: ID!, verdictObsolete: Boolean, verdictRewrite: String): Boolean!
   updateCommittee(abbreviation: String, activeAgendaItemId: ID, allowDelegationsToAddThemselvesToSpeakersList: Boolean, allowRequests: Boolean, displayRegionalGroups: Boolean, id: ID!, name: String, presentationLayout: String, presentationResolutionFontSize: Int, presentationRootFontSize: Int, presentationShowRequests: Boolean, showWhiteboard: Boolean, stateOfDebate: String, status: CommitteestatusEnum, statusHeadline: String, statusUntil: DateTime, whiteboardContent: String): Committee!
-  updateConference(endDate: Date, hasModeratedCaucus: Boolean, id: ID!, location: String, logoSvg: String, pressWebsite: String, startDate: Date, title: String): Conference!
+  updateConference(
+    endDate: Date
+    hasModeratedCaucus: Boolean
+    id: ID!
+    location: String
+    logoSvg: String
+
+    """
+    Whether AI assistants may work in the conference through the MCP server. Never changed by an assistant.
+    """
+    mcpEnabled: Boolean
+    pressWebsite: String
+    startDate: Date
+    title: String
+  ): Conference!
   updateConferenceUser(committeeMemberId: ID, conferenceMemberId: ID, conferenceUserType: ConferenceusertypeEnum!, id: ID!, name: String): Conferenceuser!
   updatePresenceEvent(committeeId: ID, id: ID!, note: String, present: Boolean, timestamp: DateTime): Presenceevent!
   updateRequestType(delegatesOnly: Boolean, enabled: Boolean, icon: String, id: ID!, name: String, priority: Int, showOnPresentation: Boolean): Requesttype!
@@ -1654,6 +1723,12 @@ type Query {
   """List all instanceLinks"""
   instanceLinks(limit: Int, offset: Int, orderBy: InstancelinkOrderInputArgument, where: InstancelinkWhereInputArgument): [Instancelink!]!
   isGlobalAdmin: Boolean!
+
+  """List all mcpAuditEntries"""
+  mcpAuditEntries(limit: Int, offset: Int, orderBy: McpauditentryOrderInputArgument, where: McpauditentryWhereInputArgument): [Mcpauditentry!]!
+
+  """Get a single mcpAuditEntry by ID"""
+  mcpAuditEntry(id: ID!): Mcpauditentry!
   missionControlPulse(conferenceId: ID!): MissionControlPulse
   myStats(conferenceId: ID!): PersonalStats
 
@@ -2403,6 +2478,12 @@ type Subscription {
 
   """List all instanceLinks"""
   instanceLinks(limit: Int, offset: Int, orderBy: InstancelinkOrderInputArgument, where: InstancelinkWhereInputArgument): [Instancelink!]!
+
+  """List all mcpAuditEntries"""
+  mcpAuditEntries(limit: Int, offset: Int, orderBy: McpauditentryOrderInputArgument, where: McpauditentryWhereInputArgument): [Mcpauditentry!]!
+
+  """Get a single mcpAuditEntry by ID"""
+  mcpAuditEntry(id: ID!): Mcpauditentry!
 
   """Get a single operativeClauseVote by ID"""
   operativeClauseVote(id: ID!): Operativeclausevote!

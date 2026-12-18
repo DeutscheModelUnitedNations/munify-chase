@@ -25,7 +25,7 @@ abilityBuilder.amendmentSponsor.allow(['delete']).when((ctx) => {
 
 abilityBuilder.amendmentSponsor.allow(['delete']).when((ctx) => {
 	const user = ctx.mustBeLoggedIn();
-	if (!user.email) return undefined;
+	if (!user.email || ctx.mcp) return undefined;
 	return {
 		where: {
 			committeeMember: { users: { userEmail: user.email } }

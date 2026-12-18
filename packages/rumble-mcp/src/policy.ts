@@ -39,6 +39,8 @@ export interface DataPolicy {
 	personalScalars: ReadonlySet<string>;
 	/** Input types that hold a person's data by definition: never an argument either. */
 	personalInputs: ReadonlySet<string>;
+	/** Queries the assistant may not use at all (a person's own figures, an AI call, a log). */
+	hiddenQueries: ReadonlySet<string>;
 	/** Below this many a count by a redacted attribute reads `<minGroupSize`. */
 	minGroupSize: number;
 	/** What such a small count reads. */
@@ -57,6 +59,7 @@ export interface DataPolicyOptions {
 	freeArgumentAllowed?: (argument: ArgumentCoordinate) => boolean;
 	personalScalars?: Iterable<string>;
 	personalInputs?: Iterable<string>;
+	hiddenQueries?: Iterable<string>;
 	/** Default 5. */
 	minGroupSize?: number;
 }
@@ -69,6 +72,7 @@ export function dataPolicy(options: DataPolicyOptions = {}): DataPolicy {
 		freeArgumentAllowed: options.freeArgumentAllowed ?? (() => false),
 		personalScalars: new Set(options.personalScalars ?? []),
 		personalInputs: new Set(options.personalInputs ?? []),
+		hiddenQueries: new Set(options.hiddenQueries ?? []),
 		minGroupSize,
 		smallGroup: `<${minGroupSize}`
 	};

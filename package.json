@@ -41,6 +41,7 @@
 		"@m1212e/urql-crosstab-sync": "^0.1.0",
 		"@mlc-ai/web-llm": "^0.2.89",
 		"@modelcontextprotocol/server": "2.4.0",
+		"rumble-mcp": "workspace:*",
 		"@opentelemetry/semantic-conventions": "^1.45.0",
 		"@phosphor-icons/core": "^2.1.1",
 		"@phosphor-icons/web": "^2.1.2",

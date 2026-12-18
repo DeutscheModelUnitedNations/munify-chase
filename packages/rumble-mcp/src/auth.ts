@@ -26,9 +26,11 @@ export interface OAuthOptions<Principal> {
 	resourceName: string;
 	/**
 	 * Who a verified token's holder is, for the tools; undefined refuses the token. The token is
-	 * already checked for issuer, audience, signature, expiry and a `sub`.
+	 * already checked for issuer, audience, signature, expiry and a `sub`. May look the account up.
 	 */
-	principalOf: (payload: JWTPayload & { sub: string }) => Principal | undefined;
+	principalOf: (
+		payload: JWTPayload & { sub: string }
+	) => Principal | undefined | Promise<Principal | undefined>;
 	/** Told why a token was refused (expired, wrong audience, …); an info, not an error. */
 	onRefused?: (reason: string) => void;
 	/** How long the provider's discovery may take before a request gives up. Default 10 s. */
@@ -133,7 +135,7 @@ export function createOAuth<Principal>(options: OAuthOptions<Principal>) {
 			if (!sub || !exp) {
 				throw new OAuthError(OAuthErrorCode.InvalidToken, 'The access token names no user.');
 			}
-			const principal = options.principalOf({ ...payload, sub });
+			const principal = await options.principalOf({ ...payload, sub });
 			if (principal === undefined) {
 				throw new OAuthError(OAuthErrorCode.InvalidToken, 'The access token names no user.');
 			}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { argumentProblems, singleQueryOperation } from './operationGuard';
+import { dataPolicy } from './policy';
 import { fixturePolicy, fixtureSchema, operationOf } from './testing/fixture';
 
 function problems(query: string, variables: Record<string, unknown> = {}) {
@@ -49,6 +50,19 @@ describe('argumentProblems', () => {
 			'lookup(email): this argument is not available to assistants, it could look up a person'
 		]);
 		expect(problems('{ searchCommittees(term: "GA") { id } }')).toEqual([]);
+	});
+
+	it('refuses hidden queries, at the root only', () => {
+		const { document, operation } = operationOf('{ stats(conferenceId: "c") { total } }');
+		expect(
+			argumentProblems({
+				policy: dataPolicy({ hiddenQueries: ['stats'] }),
+				schema: fixtureSchema,
+				document,
+				operation,
+				variables: {}
+			})
+		).toEqual(['stats: this query is not available to assistants']);
 	});
 
 	it('lets plain arguments (ids, numbers) through', () => {

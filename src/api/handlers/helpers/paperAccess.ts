@@ -1,7 +1,7 @@
 import { db } from '#api/db/db';
 import type { Context } from '#api/context';
 import type { schemaBuilder } from '#api/rumble';
-import { isTeamInConference } from '#api/services/authHelper';
+import { isTeamInConference, ownRows } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 
 export type ResolverContext = (typeof schemaBuilder)['$inferSchemaTypes']['Context'];
@@ -66,12 +66,8 @@ function chairedPaper({ ctx, paperId }: { ctx: ResolverContext; paperId: string 
  * table's ability.
  */
 export function paperTeamOrCreator(ctx: Context) {
-	const user = ctx.mustBeLoggedIn();
-	return {
-		user,
-		rules: [
-			{ paper: { committee: isTeamInConference(ctx) } },
-			{ paper: { creatorCommitteeMember: { users: { user: { id: user.sub } } } } }
-		]
-	};
+	return [
+		{ paper: { committee: isTeamInConference(ctx) } },
+		ownRows(ctx, (id) => ({ paper: { creatorCommitteeMember: { users: { user: { id } } } } }))
+	];
 }

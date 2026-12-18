@@ -5,7 +5,8 @@ import {
 	hasSyntheticSvelteRequestEvent,
 	SYNTHETIC_EVENT_FIELD
 } from './services/syntheticRequestEvent';
-import { OidcProviderUnavailableError } from '@m1212e/oidc';
+import { OidcProviderUnavailableError, type OIDCUser } from '@m1212e/oidc';
+import type { McpIdentity } from './mcp/identity';
 import { OIDC } from './services/OIDC';
 import { LINK_TOKEN_HEADER } from './services/link/linkAuth';
 import { LINK_ROLE, rolesOfClaim, type OidcRole } from './services/oidcRoles';
@@ -28,6 +29,8 @@ function claimedRoles(oidc: RequestEvent['locals']['oidc']): OidcRole[] {
 
 export function context(event: RequestEvent) {
 	const req = requestEventOf(event);
+	const mcp = req.locals.mcp;
+	if (mcp) return mcpContext(req, mcp);
 
 	// the link role comes from the linked DELEGATOR's token (`linkHandle`, `websocket.ts`), never
 	// from a session
@@ -46,6 +49,8 @@ export function context(event: RequestEvent) {
 		 * need one grant it nothing instead of failing the whole query (`sessionUserId`).
 		 */
 		linkRequest: !!linkToken,
+		/** Set while an AI assistant asks through the MCP server (`mcpContext`). */
+		mcp: undefined as McpIdentity | undefined,
 		mustBeLoggedIn: () => {
 			if (!req.locals.oidc?.user) {
 				throw new GraphQLError('Must be logged in');
@@ -57,6 +62,24 @@ export function context(event: RequestEvent) {
 			return OIDCRoleNames.includes(role);
 		},
 		isSessionLive: () => isSessionLive(req.locals.oidc)
+	};
+}
+
+/**
+ * An AI assistant's call through the MCP server: the account it acts with, without any OIDC role
+ * and without a session, and the conference the tool call is about. The rules in `authHelper` reach
+ * only that conference and only as its team (`ctx.mcp`).
+ */
+function mcpContext(req: RequestEvent, mcp: McpIdentity) {
+	const user: OIDCUser = { sub: mcp.userId, email: mcp.email };
+	return {
+		...req.locals,
+		oidc: undefined,
+		linkRequest: false,
+		mcp: mcp as McpIdentity | undefined,
+		mustBeLoggedIn: () => user,
+		hasRole: (_role: OidcRole) => false,
+		isSessionLive: () => Promise.resolve(true)
 	};
 }
 

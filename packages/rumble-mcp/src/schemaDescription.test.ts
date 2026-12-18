@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeSchema } from './schemaDescription';
+import { dataPolicy } from './policy';
 import { fixturePolicy, fixtureSchema } from './testing/fixture';
 
 function describe_(typeName: string | undefined) {
@@ -10,6 +11,17 @@ describe('describeSchema', () => {
 	it('lists the root queries', () => {
 		expect(describe_(undefined)).toMatchObject({
 			queries: expect.arrayContaining(['stats(conferenceId: ID!): Stats'])
+		});
+	});
+
+	it('leaves hidden queries out', () => {
+		const description = describeSchema({
+			policy: dataPolicy({ hiddenQueries: ['stats'] }),
+			schema: fixtureSchema,
+			typeName: undefined
+		});
+		expect(description).toMatchObject({
+			queries: expect.not.arrayContaining(['stats(conferenceId: ID!): Stats'])
 		});
 	});
 

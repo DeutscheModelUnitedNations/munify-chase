@@ -20,6 +20,7 @@ import {
 	mapNullFieldsToUndefined
 } from '@m1212e/rumble';
 import { and, eq, isNull, type InferSelectModel } from 'drizzle-orm';
+import { presentDelegationsOfLoaded } from './helpers/presentCount';
 import { calculateMajority } from '#lib/utils/majorities';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
@@ -58,20 +59,11 @@ abilityBuilder.committee.allow('delete').when((ctx) => {
 });
 
 type CommitteeParentWithOptionalMembers = InferSelectModel<typeof schema.committee> & {
-	members?: (InferSelectModel<typeof schema.committeeMember> & {
-		representation: InferSelectModel<typeof schema.representation>;
-	})[];
+	members?: Parameters<typeof presentDelegationsOfLoaded>[0];
 };
 
-const getTotalPresentCount = async (parent: CommitteeParentWithOptionalMembers) => {
-	if (
-		typeof parent.members?.at(0)?.present === 'boolean' &&
-		parent.members?.at(0)?.representation.type
-	) {
-		return parent.members.filter((x) => x.present && x.representation.type === 'DELEGATION').length;
-	}
-	return await countPresentDelegations(parent.id);
-};
+const getTotalPresentCount = async (parent: CommitteeParentWithOptionalMembers) =>
+	presentDelegationsOfLoaded(parent.members) ?? (await countPresentDelegations(parent.id));
 
 const ref = object({
 	table: 'committee',

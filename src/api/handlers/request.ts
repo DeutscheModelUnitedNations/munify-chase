@@ -1,7 +1,7 @@
 import { db, schema } from '#api/db/db';
 import type { Context } from '#api/context';
 import { abilityBuilder, schemaBuilder, object, pubsub as rumblePubsub, query } from '#api/rumble';
-import { isTeamInConference } from '#api/services/authHelper';
+import { isTeamInConference, ownRows } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { eq } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
@@ -22,10 +22,12 @@ import {
 
 /** The team of the committee, and whoever filed the request. */
 function teamOrSubmitter(ctx: Context) {
-	const userId = ctx.mustBeLoggedIn().sub;
 	return {
 		where: {
-			OR: [{ committee: isTeamInConference(ctx) }, { conferenceUser: { user: { id: userId } } }]
+			OR: [
+				{ committee: isTeamInConference(ctx) },
+				ownRows(ctx, (id) => ({ conferenceUser: { user: { id } } }))
+			]
 		}
 	};
 }

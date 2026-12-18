@@ -1,6 +1,6 @@
 import { db, schema } from '#api/db/db';
 import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
-import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
+import { isParticipantInConference, isTeamInConference, ownRows } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
@@ -16,12 +16,11 @@ abilityBuilder.paperSponsor.allow('read').when((ctx) => {
 });
 
 abilityBuilder.paperSponsor.allow('delete').when((ctx) => {
-	const user = ctx.mustBeLoggedIn();
 	return {
 		where: {
 			OR: [
 				{ paper: { committee: isTeamInConference(ctx) } },
-				{ committeeMember: { users: { user: { id: user.sub } } } }
+				ownRows(ctx, (id) => ({ committeeMember: { users: { user: { id } } } }))
 			]
 		}
 	};

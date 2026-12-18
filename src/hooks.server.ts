@@ -14,6 +14,7 @@ import { LINK_TOKEN_HEADER } from '#api/services/link/linkAuth';
 import { isLinkCall } from '#api/services/link/linkCaller';
 import { localePrefix } from '#api/services/localePrefix';
 import { tauriCors } from '#api/services/tauriCors';
+import { isMcpEndpoint } from '#api/mcp/endpoint';
 
 /** Picks the DELEGATOR link up again (`docs/plans/delegator-link.md`). */
 export const init: ServerInit = async () => {
@@ -24,9 +25,10 @@ export const init: ServerInit = async () => {
 };
 
 // The offline demo conference never has a real OIDC session (it's reachable without
-// logging in at all)
+// logging in at all). The MCP endpoint checks its own bearer tokens, issued to AI assistants for
+// its own resource, which the session handle would refuse with a 401.
 const oidcOrLocalDemoBypass: Handle = ({ event, resolve }) => {
-	if (isLocalConferencePath(event.url.pathname)) {
+	if (isLocalConferencePath(event.url.pathname) || isMcpEndpoint(event.url.pathname)) {
 		return resolve(event);
 	}
 	return OIDC.handle({ event, resolve });

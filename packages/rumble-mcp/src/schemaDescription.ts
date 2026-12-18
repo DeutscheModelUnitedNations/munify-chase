@@ -29,7 +29,9 @@ export function describeSchema({
 	typeName: string | undefined;
 }) {
 	if (!typeName) {
-		const queries = Object.values(schema.getQueryType()?.getFields() ?? {});
+		const queries = Object.values(schema.getQueryType()?.getFields() ?? {}).filter(
+			(field) => !policy.hiddenQueries.has(field.name)
+		);
 		return {
 			hint: 'Lists take where, orderBy, limit and offset. Ask for a type by name to see its fields. Fields marked [redacted] answer "[redacted]" whatever you do, and filtering, sorting or searching by them is refused.',
 			queries: queries.map(signature)

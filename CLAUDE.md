@@ -65,6 +65,14 @@ bun run preview          # Preview production build
 
 **Handler pattern**: Each handler file defines GraphQL types, access control rules, queries, mutations, and subscriptions for an entity using the Rumble DSL. Ability filters are async, so await them before chaining: `(await ctx.abilities.committee.filter('update')).merge(...)`. Current handlers: agendaItem, committee, committeeMember, conference, conferenceMember, conferenceUser, import, presenceEvent, register, representation, rollCallSession, speakerOnList, speakersList, time, user, votingSession.
 
+### MCP server for AI assistants (`src/api/mcp/`, `packages/rumble-mcp/`)
+
+`/mcp` serves AI assistants with the caller's own rights, read-only, built on the workspace package `rumble-mcp` (a reusable core for rumble apps, consumed as TypeScript source; its tests run with `bun run test`). Details in `docs/mcp.md`. What matters when changing the API:
+
+- **Under MCP (`ctx.mcp`) every rule reaches one conference, as its team** (`mcpConference` in `authHelper.ts`), and only while it switched AI access on (`conference.mcpEnabled`). A new rule built from `isTeamInConference` / `isAdmin` / `isParticipant` is confined by itself; a rule about the person themselves (their papers, sponsorships, requests, comments) goes through `ownRows` / `ownUserId`, which grant an assistant nothing.
+- **New fields holding a person's name, email or free notes about them** go into the redacted list of `src/api/mcp/policy.ts`; a query about the caller themselves or with free text into `hiddenQueries`.
+- Every call about a conference is logged in `mcp_audit_entry`, shown in the configuration's **AI access** tab.
+
 ### GraphQL client — offline-first (`src/lib/api/`)
 
 - **`client.ts`**: urql client. Exchange chain combines a **remote-functions exchange** (SSR runs queries/mutations via `graphql.remote.ts`), `offlineExchange` from `@urql/exchange-graphcache` with IndexedDB persistence (`makeDefaultStorage`), `crossTabSyncExchange` (`@m1212e/urql-crosstab-sync`) for cross-tab consistency, a `fetchExchange`, and a `subscriptionExchange` over `graphql-ws`.

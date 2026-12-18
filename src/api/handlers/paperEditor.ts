@@ -1,6 +1,6 @@
 import { db, schema } from '#api/db/db';
 import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
-import { isParticipantInConference } from '#api/services/authHelper';
+import { isParticipantInConference, ownRows } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { paperTeamOrCreator, paperWithAbility } from './helpers/paperAccess';
@@ -15,8 +15,11 @@ abilityBuilder.paperEditor.allow('read').when((ctx) => {
 
 // the paper's team and creator, and editors themselves
 abilityBuilder.paperEditor.allow('delete').when((ctx) => {
-	const { user, rules } = paperTeamOrCreator(ctx);
-	return { where: { OR: [...rules, { conferenceUser: { user: { id: user.sub } } }] } };
+	return {
+		where: {
+			OR: [...paperTeamOrCreator(ctx), ownRows(ctx, (id) => ({ conferenceUser: { user: { id } } }))]
+		}
+	};
 });
 
 const ref = object({ table: 'paperEditor' });

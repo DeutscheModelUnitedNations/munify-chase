@@ -299,6 +299,10 @@ function checkSelection({
 		const field = type.getFields()[node.name.value];
 		if (!field) continue;
 		const fieldPath = path ? `${path}.${field.name}` : field.name;
+		if (type === guard.schema.getQueryType() && guard.policy.hiddenQueries.has(field.name)) {
+			guard.problems.push(`${fieldPath}: this query is not available to assistants`);
+			continue;
+		}
 		checkFieldArguments({ guard, type, field, node, path: fieldPath });
 		const fieldType = getNamedType(field.type);
 		if (node.selectionSet && isObjectType(fieldType)) {

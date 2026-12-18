@@ -660,6 +660,7 @@ export type Conference = {
   location: String | null,
   logoSvg: String | null,
   managedByDelegator: Boolean,
+  mcpEnabled: Boolean,
   members: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -701,6 +702,7 @@ export type ConferenceOrderInputArgument = {
   location?: SortingParameter | null | undefined,
   logoSvg?: SortingParameter | null | undefined,
   managedByDelegator?: SortingParameter | null | undefined,
+  mcpEnabled?: SortingParameter | null | undefined,
   pressWebsite?: SortingParameter | null | undefined,
   startDate?: SortingParameter | null | undefined,
   title?: SortingParameter | null | undefined,
@@ -741,6 +743,7 @@ export type ConferenceWhereInputArgument = {
   location?: StringWhereInputArgument | null | undefined,
   logoSvg?: StringWhereInputArgument | null | undefined,
   managedByDelegator?: BooleanWhereInputArgument | null | undefined,
+  mcpEnabled?: BooleanWhereInputArgument | null | undefined,
   members?: ConferencememberWhereInputArgument | null | undefined,
   pressWebsite?: StringWhereInputArgument | null | undefined,
   representations?: RepresentationWhereInputArgument | null | undefined,
@@ -1199,6 +1202,55 @@ export type LongestSpeechToday = {
   durationSeconds: Int    
 };
 		
+export type Mcpauditentry = {
+  arguments: JSON,
+  clientId: ID | null,
+  conference: (p?: {
+    orderBy?: ConferenceOrderInputArgument | null | undefined,
+    where?: ConferenceWhereInputArgument | null | undefined
+  }) => Conference | null,
+  conferenceId: ID,
+  createdAt: DateTime,
+  durationMs: Int,
+  id: ID,
+  message: String | null,
+  outcome: McpcalloutcomeEnum,
+  tool: String,
+  userId: ID | null    
+};
+		
+export type McpauditentryOrderInputArgument = {
+  arguments?: SortingParameter | null | undefined,
+  clientId?: SortingParameter | null | undefined,
+  conferenceId?: SortingParameter | null | undefined,
+  createdAt?: SortingParameter | null | undefined,
+  durationMs?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  message?: SortingParameter | null | undefined,
+  outcome?: SortingParameter | null | undefined,
+  tool?: SortingParameter | null | undefined,
+  userId?: SortingParameter | null | undefined    
+};
+		
+export type McpauditentryWhereInputArgument = {
+  AND?: McpauditentryWhereInputArgument[] | undefined,
+  NOT?: McpauditentryWhereInputArgument | null | undefined,
+  OR?: McpauditentryWhereInputArgument[] | undefined,
+  arguments?: JSONWhereInputArgument | null | undefined,
+  clientId?: IDWhereInputArgument | null | undefined,
+  conference?: ConferenceWhereInputArgument | null | undefined,
+  conferenceId?: IDWhereInputArgument | null | undefined,
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  durationMs?: IntWhereInputArgument | null | undefined,
+  id?: IDWhereInputArgument | null | undefined,
+  message?: StringWhereInputArgument | null | undefined,
+  outcome?: McpcalloutcomeEnum | null | undefined,
+  tool?: StringWhereInputArgument | null | undefined,
+  userId?: IDWhereInputArgument | null | undefined    
+};
+		
+export type McpcalloutcomeEnum = "ERROR" | "OK" | "REFUSED";
+		
 export type MissionControlCommitteeActivityEntry = {
   committeeAbbreviation: String,
   committeeId: ID,
@@ -1573,6 +1625,7 @@ export type Mutation = {
     id: ID,
     location?: String | null | undefined,
     logoSvg?: String | null | undefined,
+    mcpEnabled?: Boolean | null | undefined,
     pressWebsite?: String | null | undefined,
     startDate?: Date | null | undefined,
     title?: String | null | undefined
@@ -2045,6 +2098,15 @@ export type Query = {
     where?: InstancelinkWhereInputArgument | null | undefined
   }) => Instancelink[],
   isGlobalAdmin: Boolean,
+  mcpAuditEntries: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: McpauditentryOrderInputArgument | null | undefined,
+    where?: McpauditentryWhereInputArgument | null | undefined
+  }) => Mcpauditentry[],
+  mcpAuditEntry: (p: {
+    id: ID
+  }) => Mcpauditentry,
   missionControlPulse: (p: {
     conferenceId: ID
   }) => MissionControlPulse | null,
@@ -2911,6 +2973,15 @@ export type Subscription = {
     orderBy?: InstancelinkOrderInputArgument | null | undefined,
     where?: InstancelinkWhereInputArgument | null | undefined
   }) => Instancelink[],
+  mcpAuditEntries: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: McpauditentryOrderInputArgument | null | undefined,
+    where?: McpauditentryWhereInputArgument | null | undefined
+  }) => Mcpauditentry[],
+  mcpAuditEntry: (p: {
+    id: ID
+  }) => Mcpauditentry,
   operativeClauseVote: (p: {
     id: ID
   }) => Operativeclausevote,
@@ -3291,7 +3362,7 @@ export const client = {
    */
   liveQuery: makeLiveQuery<Query, false>({
 	  urqlClient,
-	  availableSubscriptions: new Set(["agendaItem", "agendaItems", "amendment", "amendmentReviewItem", "amendmentReviewItems", "amendmentSponsor", "amendmentSponsors", "amendments", "committee", "committeeMember", "committeeMembers", "committees", "conference", "conferenceMember", "conferenceMembers", "conferenceUser", "conferenceUsers", "conferences", "instanceLink", "instanceLinks", "operativeClauseVote", "operativeClauseVotes", "paperContentSnapshot", "paperContentSnapshots", "paperEditor", "paperEditors", "paperShareCode", "paperShareCodes", "paperSponsor", "paperSponsors", "presenceEvent", "presenceEvents", "representation", "representations", "request", "requestType", "requestTypes", "requests", "resolutionComment", "resolutionComments", "resolutionPaper", "resolutionPapers", "rollCallSession", "rollCallSessions", "speakerOnList", "speakerOnLists", "speakersList", "speakersLists", "user", "users", "votingSession", "votingSessions", "votingVote", "votingVotes"]),
+	  availableSubscriptions: new Set(["agendaItem", "agendaItems", "amendment", "amendmentReviewItem", "amendmentReviewItems", "amendmentSponsor", "amendmentSponsors", "amendments", "committee", "committeeMember", "committeeMembers", "committees", "conference", "conferenceMember", "conferenceMembers", "conferenceUser", "conferenceUsers", "conferences", "instanceLink", "instanceLinks", "mcpAuditEntries", "mcpAuditEntry", "operativeClauseVote", "operativeClauseVotes", "paperContentSnapshot", "paperContentSnapshots", "paperEditor", "paperEditors", "paperShareCode", "paperShareCodes", "paperSponsor", "paperSponsors", "presenceEvent", "presenceEvents", "representation", "representations", "request", "requestType", "requestTypes", "requests", "resolutionComment", "resolutionComments", "resolutionPaper", "resolutionPapers", "rollCallSession", "rollCallSessions", "speakerOnList", "speakerOnLists", "speakersList", "speakersLists", "user", "users", "votingSession", "votingSessions", "votingVote", "votingVotes"]),
 		schema,
   }),
   /**

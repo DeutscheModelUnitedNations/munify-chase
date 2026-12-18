@@ -5,12 +5,15 @@ WORKDIR /build/dependencies
 COPY package.json bun.lock tsconfig.json ./
 # the patches `patchedDependencies` in package.json names; bun refuses to install without them
 COPY patches ./patches
+# the workspace packages' manifests (`workspaces` in package.json), which the lockfile names
+COPY packages/rumble-mcp/package.json ./packages/rumble-mcp/
 RUN bun install --frozen-lockfile
 
 FROM base AS runtime-dependencies
 WORKDIR /build/dependencies
 COPY package.json bun.lock ./
 COPY patches ./patches
+COPY packages/rumble-mcp/package.json ./packages/rumble-mcp/
 RUN bun install --frozen-lockfile --production
 
 FROM base AS builder

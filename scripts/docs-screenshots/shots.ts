@@ -30,7 +30,14 @@ const amendmentPhaseAsChair = {
 	storage: AI_OFF
 } satisfies Partial<Shot>;
 
+// The editor and preview stay empty until the Yjs document synced, which can outlast SETTLE_MS
+const waitForDocument = async ({ page, t }: Pick<PrepareContext, 'page' | 't'>) => {
+	await page.getByText(t('yjsSynced')).first().waitFor({ timeout: 30_000 });
+	await page.waitForTimeout(800);
+};
+
 const openAmendmentsTab = async ({ page, t }: Pick<PrepareContext, 'page' | 't'>) => {
+	await waitForDocument({ page, t });
 	await page
 		.getByRole('tab', { name: t('amendments') })
 		.first()

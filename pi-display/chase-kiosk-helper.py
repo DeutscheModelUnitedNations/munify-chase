@@ -40,6 +40,9 @@ PROVISION_HTTP_PORT = int(os.environ.get("PROVISION_HTTP_PORT", "80"))
 PROVISION_PROBE_URL = os.environ.get("PROVISION_PROBE_URL") or AUTHORITY
 PROVISION_FAILURE_THRESHOLD = int(os.environ.get("PROVISION_FAILURE_THRESHOLD", "6"))
 PROVISION_PROBE_INTERVAL = int(os.environ.get("PROVISION_PROBE_INTERVAL", "30"))
+# While the setup network is up: how long after the last phone used it to try the
+# saved WiFi again
+SAVED_WIFI_RETRY_SECONDS = int(os.environ.get("SAVED_WIFI_RETRY_SECONDS", "180"))
 # How long a plugged-in Ethernet cable gets to come online before the setup network opens
 ETHERNET_WAIT_SECONDS = int(os.environ.get("ETHERNET_WAIT_SECONDS", "5"))
 # How long after handing the session to Chromium its device row must exist;
@@ -86,7 +89,8 @@ HOTSPOT_CONNECTION = "chase-kiosk-hotspot"
 BRIDGE_HOTSPOT_CONNECTION = "chase-kiosk-bridge-hotspot"
 # NetworkManager's `wifi hotspot` mode hands out 10.42.0.0/24 with the
 # Pi at 10.42.0.1; this is hardcoded in NM and not configurable per-call.
-HOTSPOT_GATEWAY = "10.42.0.1"
+# (The variable is for the end-to-end tests, which have no such interface.)
+HOTSPOT_GATEWAY = os.environ.get("HOTSPOT_GATEWAY", "10.42.0.1")
 
 # Signalled by the portal when /connect receives credentials.
 _provision_event = threading.Event()
@@ -179,10 +183,12 @@ def discover() -> dict:
 
 
 def device_status(device_id: str) -> "str | None":
-    """"present", "absent" only on a definitive 404 from /api/kiosk/status,
+    """"present", "absent" only on a 404 that CHASE marks as its own,
     "unknown" when CHASE answered anything else (a 429 included: anyone can
     spend a display's rate budget, its id can be computed, so that must not
-    read as CHASE being down), None when CHASE could not be reached at all.
+    read as CHASE being down), None when CHASE could not be reached: no
+    answer, or one from the proxy in front of it (a 5xx while CHASE restarts,
+    a 404 without the mark while it has no route).
     Deliberately says nothing about
     `revoked` (that endpoint only ever reports existence, not revocation —
     see its docstring). "absent" gates dropping the refresh token, so a
@@ -194,7 +200,9 @@ def device_status(device_id: str) -> "str | None":
         with urllib.request.urlopen(url, timeout=10):
             return "present"
     except urllib.error.HTTPError as e:
-        return "absent" if e.code == 404 else "unknown"
+        if e.code == 404 and e.headers.get("X-Chase-Display") == "absent":
+            return "absent"
+        return None if e.code == 404 or e.code >= 500 else "unknown"
     except Exception:
         return None
 
@@ -641,10 +649,8 @@ def hotspot_up_retrying(
     the re-up immediately following a failed connect_wifi() attempt at a
     venue network, or after the AP+STA bridge iface is torn down — so a
     single hotspot_up() failure right there isn't necessarily permanent.
-    Callers that reach here after forget_active_wifi() has already dropped
-    the last saved WiFi profile have no working fallback network to give up
-    to, so this is deliberately given a generous budget rather than a quick
-    one. Re-raises the last error if every attempt fails.
+    Callers have no working network to give up to, so this is deliberately
+    given a generous budget rather than a quick one. Re-raises the last error if every attempt fails.
     """
     last_error: Exception = RuntimeError("unreachable")
     for attempt in range(1, attempts + 1):
@@ -685,43 +691,37 @@ def connect_wifi(ssid: str, psk: str, hidden: bool = False) -> tuple[bool, str]:
     return False, (res.stderr or res.stdout or "Connection failed").strip()
 
 
-def has_saved_wifi_profile() -> bool:
-    """True if NetworkManager has a saved WiFi client profile — active or
-    not — other than this helper's own setup/bridge hotspot connections.
+def saved_wifi_uuids() -> list[str]:
+    """NetworkManager's saved WiFi client profiles, active or not, the last
+    used first, without this helper's own setup/bridge hotspots.
 
-    Used to tell a genuinely fresh device (never provisioned, or just
-    factory-reset) apart from one that has a real venue network to retry:
-    only the latter is worth waiting/retrying for before falling back to
-    the setup AP. TYPE is a fixed nmcli vocabulary with no ':' in it, so
-    partitioning on the first ':' isolates it even though NAME (an SSID,
-    arbitrary) may itself contain escaped colons.
+    None at all means a genuinely fresh device (never provisioned, or just
+    factory-reset): only one with a real venue network is worth waiting and
+    retrying for before falling back to the setup AP.
     """
-    res = _nmcli("-t", "-f", "TYPE,NAME", "connection", "show", timeout=10)
-    for line in res.stdout.splitlines():
-        ctype, sep, rest = line.partition(":")
-        if not sep or ctype != "802-11-wireless":
-            continue
-        name = _nm_unescape(rest)
-        if name not in (HOTSPOT_CONNECTION, BRIDGE_HOTSPOT_CONNECTION):
-            return True
-    return False
-
-
-def forget_active_wifi() -> None:
-    """Delete any non-hotspot WLAN connection so the next loop re-provisions."""
-    # NAME last: an SSID may hold (escaped) colons, UUID, TYPE and DEVICE never do
-    res = _nmcli(
-        "-t", "-f", "UUID,TYPE,DEVICE,NAME",
-        "connection", "show", "--active",
-        timeout=10,
-    )
+    # NAME last: an SSID may hold (escaped) colons, UUID, TYPE and TIMESTAMP never do
+    res = _nmcli("-t", "-f", "UUID,TYPE,TIMESTAMP,NAME", "connection", "show", timeout=10)
+    found = []
     for line in res.stdout.splitlines():
         parts = line.split(":", 3)
-        if len(parts) < 4:
+        if len(parts) < 4 or parts[1] != "802-11-wireless":
             continue
-        uuid, ctype, device, name = parts[0], parts[1], parts[2], _nm_unescape(parts[3])
-        if ctype == "802-11-wireless" and name != HOTSPOT_CONNECTION and device == WLAN_IFACE:
-            _nmcli("connection", "delete", "uuid", uuid, timeout=10)
+        if _nm_unescape(parts[3]) not in (HOTSPOT_CONNECTION, BRIDGE_HOTSPOT_CONNECTION):
+            found.append((int(parts[2] or 0), parts[0]))
+    return [uuid for _, uuid in sorted(found, reverse=True)]
+
+
+def rejoin_saved_wifi(uuids: list[str]) -> bool:
+    """Join one of these saved networks; True once one brings connectivity.
+    The setup AP has to be down, the radio can't do both."""
+    for uuid in uuids:
+        try:
+            res = _nmcli("--wait", "20", "connection", "up", "uuid", uuid, timeout=25)
+        except subprocess.TimeoutExpired:
+            continue
+        if res.returncode == 0 and wait_for_connectivity(10):
+            return True
+    return False
 
 
 # --- Page rendering ---------------------------------------------------------
@@ -872,6 +872,8 @@ def provisioning_testing_kiosk_page(ssid: str) -> str:
         "<p style='opacity:.6;max-width:32rem;text-align:center;margin:0'>"
         "This display's own setup network is offline while it tests the "
         "connection. This can take up to a minute.</p>"
+        # Back to the setup page if the saved WiFi didn't work out
+        "<script>setTimeout(()=>location.reload(),5000)</script>"
         "</body>"
     )
 
@@ -996,7 +998,7 @@ def portal_form_page(networks: list[dict], message: str = "") -> str:
         f"<select id=ssid name=ssid required "
         f"onchange=\"document.getElementById('manualWrap').style.display="
         f"this.value==='{_MANUAL_SSID_VALUE}'?'block':'none'\">{options}</select>"
-        "<div id=manualWrap style='display:none'>"
+        f"<div id=manualWrap style='display:{'none' if networks else 'block'}'>"
         "<label for=manualSsid>Network name (SSID)</label>"
         "<input id=manualSsid name=manualSsid type=text autocomplete=off>"
         "</div>"
@@ -1065,6 +1067,8 @@ class PortalHandler(http.server.BaseHTTPRequestHandler):
     pending: "dict | None" = None
     pending_lock = threading.Lock()
     last_error: str = ""
+    # When a phone last asked for anything here (time.monotonic)
+    last_used: float = 0.0
     networks_cache: list = []
     networks_cache_at: float = 0.0
 
@@ -1098,6 +1102,7 @@ class PortalHandler(http.server.BaseHTTPRequestHandler):
         return cls.networks_cache
 
     def do_GET(self):  # noqa: N802
+        PortalHandler.last_used = time.monotonic()
         path = urllib.parse.urlparse(self.path).path
         if path in ("/", "/index.html"):
             self._html(200, portal_form_page(self._scan_cached(), PortalHandler.last_error))
@@ -1303,20 +1308,22 @@ def try_captive_portal_bridge(
 def run_provisioning(state: dict, device_id: str) -> None:
     """Bring up the AP, show the dual-QR screen, wait for /connect success.
 
-    Loops indefinitely and only ever returns on a successful connection.
-    main() calls this only after forget_active_wifi() has already dropped
-    the last saved WiFi profile, so its own "waiting for network" reconnect
-    loop has nothing left to reconnect to — falling out of here early used
-    to hand control back to it anyway, which meant a guaranteed
+    Loops indefinitely and only ever returns on a successful connection: one
+    set up here, a cable, or the saved WiFi. The radio can't look for that
+    while it is the AP, and NetworkManager doesn't on its own after
+    hotspot_up() disconnected it, so once no phone has used the setup page
+    for SAVED_WIFI_RETRY_SECONDS the AP makes way for a try. Without it a
+    short outage of the venue's network would leave every display here until
+    somebody set each one up again.
+
+    Every failure below — expected or not — is logged and retried in place:
+    returning early would hand control back to main()'s own wait of
     PROVISION_FAILURE_THRESHOLD * PROVISION_PROBE_INTERVAL (6 * 30s by
-    default) of dead waiting on every hiccup in here (NetworkManager
-    settling slowly after tearing down a just-failed venue connection, an
-    nmcli/iw call raising unexpectedly, ...) before the setup AP ever came
-    back. Every failure below — expected or not — is now logged and
-    retried in place instead.
+    default) before the setup AP came back.
     """
     ssid, psk = hotspot_credentials(state, device_id)
     portal_url = f"http://{HOTSPOT_GATEWAY}/"
+    last_try = time.monotonic()
 
     while True:
         # Each round, before the AP: a cable plugged in while hotspot_up
@@ -1370,6 +1377,22 @@ def run_provisioning(state: dict, device_id: str) -> None:
                             except Exception:
                                 pass
                             return
+                        idle_since = max(last_try, PortalHandler.last_used)
+                        if time.monotonic() - idle_since < SAVED_WIFI_RETRY_SECONDS:
+                            continue
+                        last_try = time.monotonic()
+                        saved = saved_wifi_uuids()[:3]
+                        if not saved:
+                            continue
+                        # The setup page reloads itself, so it follows
+                        write_page(provisioning_testing_kiosk_page("the saved WiFi"))
+                        hotspot_down()
+                        if rejoin_saved_wifi(saved):
+                            set_provision_status("success", "Connected")
+                            return
+                        hotspot_up_retrying(ssid, psk)
+                        write_page(provisioning_kiosk_page(ssid, psk, portal_url))
+                        last_try = time.monotonic()
                         continue
                     set_provision_status("testing", f"Testing {pending['ssid']}")
                     # The phone showing the portal loses this display's setup
@@ -1624,17 +1647,16 @@ def main() -> None:
                         consecutive_failures = 0
                         continue
                 try:
-                    no_saved_network = not has_saved_wifi_profile()
+                    no_saved_network = not saved_wifi_uuids()
                 except Exception as e:
                     # Can't tell — assume a profile exists (the prior,
                     # safer behavior: wait/retry rather than possibly
                     # jumping to the setup AP while still holding a
                     # perfectly good saved connection).
-                    print("chase-kiosk-helper: has_saved_wifi_profile:", repr(e), flush=True)
+                    print("chase-kiosk-helper: saved_wifi_uuids:", repr(e), flush=True)
             # Only the sign-in service (PROVISION_PROBE_URL) failing while the
             # internet answers is an outage there, not a dead network: keep
-            # the saved WiFi and keep waiting, or a Logto outage would wipe
-            # every display's network and need each set up again on site.
+            # waiting instead of asking for another WiFi.
             identity_outage = (
                 not no_saved_network
                 and consecutive_failures >= PROVISION_FAILURE_THRESHOLD
@@ -1656,20 +1678,9 @@ def main() -> None:
                 time.sleep(PROVISION_PROBE_INTERVAL)
                 continue
             if no_saved_network or consecutive_failures >= PROVISION_FAILURE_THRESHOLD:
-                # Sustained loss → re-provision. forget_active_wifi() drops
-                # the saved NM connection so the radio is free for AP mode.
-                try:
-                    forget_active_wifi()
-                except Exception as e:
-                    print("chase-kiosk-helper: forget_active_wifi:", repr(e), flush=True)
-                # run_provisioning() itself retries every failure it knows
-                # about and is not expected to raise, but forget_active_wifi()
-                # just dropped the only saved WiFi profile — if something
-                # here does raise anyway, falling through to the connectivity
-                # check below would just be a guaranteed
-                # PROVISION_FAILURE_THRESHOLD * PROVISION_PROBE_INTERVAL dead
-                # wait with nothing to reconnect to, so retry calling back in
-                # instead of letting that happen.
+                # Sustained loss → re-provision. The saved WiFi stays, so
+                # run_provisioning() can return to it. It retries every
+                # failure it knows about and is not expected to raise.
                 try:
                     run_provisioning(state, device_id)
                 except Exception as e:

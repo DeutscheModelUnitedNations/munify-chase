@@ -108,6 +108,9 @@ jobs:
       # and dev server (playwright.kiosk.config.ts), on the same postgres service
       - run: bun run test:e2e:kiosk
         if: ${{ !cancelled() }}
+      # The Pi's own helper script, against stand-ins for the network, CHASE and the provider
+      - run: bun run test:e2e:pi
+        if: ${{ !cancelled() }}
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

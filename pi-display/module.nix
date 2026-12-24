@@ -125,6 +125,10 @@ in
       message = "services.chaseKiosk.${name} must be an https:// URL (set allowPlainHttp for local testing).";
     }) [ "baseUrl" "oidcAuthority" ];
 
+    # What a display set to "Default timezone" in CHASE shows its times in.
+    # NixOS sets none, which means UTC. Override it in local.nix elsewhere.
+    time.timeZone = lib.mkDefault "Europe/Berlin";
+
     # --- Network: NetworkManager owns the WiFi stack so the helper can
     # toggle between client mode and hotspot mode via `nmcli` (no D-Bus).
     # No SSID is baked into the image; provisioning happens at first boot.
@@ -280,6 +284,16 @@ in
         # constantly; disable the feature outright rather than the UI for it.
         + "--disable-features=Translate,TranslateUI "
         + "http://127.0.0.1:8081/";
+    };
+    # cage ends with Chromium, and NixOS doesn't restart it: a crash would leave
+    # the screen dark until the helper's next token refresh. No start limit, or
+    # Chromium crashing a few times in a row would do the same.
+    systemd.services.cage-tty1 = {
+      startLimitIntervalSec = 0;
+      serviceConfig = {
+        Restart = "always";
+        RestartSec = 2;
+      };
     };
     services.cage.environment.WLR_LIBINPUT_NO_DEVICES = "1";
     services.cage.environment.XCURSOR_THEME = "transparent";

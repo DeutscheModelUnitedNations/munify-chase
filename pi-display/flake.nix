@@ -13,6 +13,11 @@
     {
       nixosModules.chase-kiosk = import ./module.nix;
 
+      checks.x86_64-linux.kiosk = import ./test.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        module = self.nixosModules.chase-kiosk;
+      };
+
       # Build with:
       #   ./build-image.sh        (guided: prompts WiFi + base URL)
       # or directly:

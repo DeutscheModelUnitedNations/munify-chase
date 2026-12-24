@@ -1,0 +1,87 @@
+name: Website screenshots
+
+# Captures the screenshots and records the video munify.cloud shows of CHASE
+# (scripts/docs-screenshots/marketing.ts, marketingVideo.ts)
+# on every release and opens (or updates) a PR in munify-website when they changed.
+#
+# Needs a WEBSITE_SCREENSHOTS_TOKEN secret: a PAT or app token with contents and
+# pull-requests write on DeutscheModelUnitedNations/munify-website. Without it the job stops
+# after capturing, with a warning.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-bun
+      - run: cp .env.example .env
+      - run: bunx svelte-kit sync
+      - run: bunx playwright install --with-deps chromium
+      # The video is encoded with the system's ffmpeg (preinstalled on GitHub's runners)
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: bun run docs:screenshots marketing/
+
+      - id: token
+        env:
+          TOKEN: ${{ secrets.WEBSITE_SCREENSHOTS_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::WEBSITE_SCREENSHOTS_TOKEN is not set, no PR for munify-website"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.token.outputs.present == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: DeutscheModelUnitedNations/munify-website
+          token: ${{ secrets.WEBSITE_SCREENSHOTS_TOKEN }}
+          path: website
+
+      - if: steps.token.outputs.present == 'true'
+        run: |
+          rm -rf website/src/lib/assets/videos/chase
+          mkdir -p website/src/lib/assets/screenshots/chase website/src/lib/assets/videos/chase
+          cp -r marketing-screenshots/. website/src/lib/assets/screenshots/chase/
+          cp -r marketing-video/en marketing-video/de website/src/lib/assets/videos/chase/
+
+      - if: steps.token.outputs.present == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          path: website
+          token: ${{ secrets.WEBSITE_SCREENSHOTS_TOKEN }}
+          branch: screenshots/chase
+          add-paths: |
+            src/lib/assets/screenshots/chase
+            src/lib/assets/videos/chase
+          commit-message: 'docs (screenshots): CHASE ${{ github.ref_name }}'
+          title: 'docs (screenshots): CHASE ${{ github.ref_name }}'
+          body: Screenshots and the video of CHASE captured by its `Website screenshots` workflow at ${{ github.ref_name }}.
+          labels: documentation
+          delete-branch: true

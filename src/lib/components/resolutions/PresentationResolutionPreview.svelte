@@ -186,9 +186,9 @@
 				<span class="font-mono text-base-content/60 text-lg">{amendment.documentNumber}</span>
 			{/if}
 		</div>
-		<span class="flex-1 text-center text-2xl font-semibold"
-			>{m.proposedAmendmentPresentation()}</span
-		>
+		<span class="flex-1 text-center text-2xl font-semibold">
+			{m.proposedAmendmentPresentation()}
+		</span>
 		{#if amendment.proposer?.representation}
 			<div class="ml-auto flex items-center gap-2 rounded-box bg-base-200 py-1 pl-1 pr-3 text-base">
 				<Flag representation={amendment.proposer.representation} size="sm" />
@@ -222,9 +222,10 @@
 {#snippet clausePill(colors: string, icon: string)}
 	<div class="mx-auto flex w-fit items-center gap-2 rounded-full {colors} px-4 py-2">
 		<i aria-hidden="true" class="ph-fill ph-{icon} text-lg"></i>
-		<span class="text-lg font-semibold"
-			>{m.operativeClausePresentation()} {resolvedActiveAmendIdx + 1}</span
-		>
+		<span class="text-lg font-semibold">
+			{m.operativeClausePresentation()}
+			{resolvedActiveAmendIdx + 1}
+		</span>
 	</div>
 {/snippet}
 
@@ -261,9 +262,9 @@
 {#snippet addedClause(amendment: ActiveAmendment)}
 	<div class="mx-auto flex w-fit items-center gap-2 rounded-full bg-green-700 px-4 py-2 text-white">
 		<i aria-hidden="true" class="ph-fill ph-plus text-lg"></i>
-		<span class="text-lg font-semibold"
-			>{m.insertAfterPresentation({ index: (amendment.targetPosition ?? 0) + 1 })}</span
-		>
+		<span class="text-lg font-semibold">
+			{m.insertAfterPresentation({ index: (amendment.targetPosition ?? 0) + 1 })}
+		</span>
 	</div>
 	<div class="flex-1 overflow-auto p-4">
 		{#if amendment.newContent}
@@ -284,9 +285,10 @@
 	<div class="flex flex-1 flex-col items-center justify-center gap-6 overflow-auto p-4">
 		<div class="flex w-fit items-center gap-2 rounded-full bg-info px-4 py-2 text-info-content">
 			<i aria-hidden="true" class="ph-fill ph-arrows-down-up text-lg"></i>
-			<span class="text-lg font-semibold"
-				>{m.operativeClausePresentation()} {resolvedActiveAmendIdx + 1}</span
-			>
+			<span class="text-lg font-semibold">
+				{m.operativeClausePresentation()}
+				{resolvedActiveAmendIdx + 1}
+			</span>
 		</div>
 		{#if targetClause}
 			<div class="w-full rounded-lg border-2 border-info/30 border-l-4 border-l-info bg-white p-4">
@@ -295,11 +297,11 @@
 		{/if}
 		<div class="flex items-center gap-3 rounded-full bg-info px-6 py-3 text-info-content">
 			<i aria-hidden="true" class="ph-fill ph-arrow-down text-2xl"></i>
-			<span class="text-xl font-semibold"
-				>{m.moveToPositionPresentation({
+			<span class="text-xl font-semibold">
+				{m.moveToPositionPresentation({
 					position: (amendment.targetPosition ?? 0) + 1
-				})}</span
-			>
+				})}
+			</span>
 		</div>
 	</div>
 {/snippet}

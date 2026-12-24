@@ -19,13 +19,13 @@
 	{#each rows.slice(0, 15) as row, i (row.representationId)}
 		<tr>
 			<td class="text-base-content/40 tabular-nums">{i + 1}</td>
-			<td class="truncate text-sm"
-				>{repLabel({
+			<td class="truncate text-sm">
+				{repLabel({
 					name: row.representationName,
 					alpha2: row.alpha2Code,
 					id: row.representationId
-				})}</td
-			>
+				})}
+			</td>
 			<SpeakingCells {row} />
 		</tr>
 	{/each}

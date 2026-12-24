@@ -46,12 +46,12 @@
 			<WhiteboardEditor bind:whiteboardContent={newWhiteboardContent} />
 		</div>
 		<div class="modal-action sticky bottom-0 justify-between">
-			<button class="btn btn-error" onclick={() => close()}
-				><i aria-hidden="true" class="ph-fill ph-x"></i>{m.abort()}</button
-			>
-			<button class="btn btn-primary" onclick={publishChanges}
-				><i aria-hidden="true" class="ph-fill ph-paper-plane-tilt"></i>{m.publishChanges()}</button
-			>
+			<button class="btn btn-error" onclick={() => close()}>
+				<i aria-hidden="true" class="ph-fill ph-x"></i>{m.abort()}
+			</button>
+			<button class="btn btn-primary" onclick={publishChanges}>
+				<i aria-hidden="true" class="ph-fill ph-paper-plane-tilt"></i>{m.publishChanges()}
+			</button>
 		</div>
 	</div>
 </dialog>

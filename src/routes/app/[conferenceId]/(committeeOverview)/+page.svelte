@@ -76,7 +76,8 @@
 		<i aria-hidden="true" class="ph-duotone ph-question text-base-content/40 text-7xl"></i>
 		<h1 class="m-0 text-3xl font-bold">{m.conferenceNotFoundHeadline()}</h1>
 		<p class="text-base-content/70 m-0 max-w-md text-center">{m.conferenceNotFoundBody()}</p>
-		<a class="btn btn-primary" href={resolve('/app/(launcher)')}>{m.conferenceNotFoundBackLink()}</a
-		>
+		<a class="btn btn-primary" href={resolve('/app/(launcher)')}>
+			{m.conferenceNotFoundBackLink()}
+		</a>
 	</div>
 {/if}

@@ -40,9 +40,9 @@
 					style="width: {Math.max(6, Math.round((item.value / max) * 100))}%"
 				></div>
 			</div>
-			<span class="text-base-content/70 w-14 flex-none text-right tabular-nums"
-				>{item.valueLabel}</span
-			>
+			<span class="text-base-content/70 w-14 flex-none text-right tabular-nums">
+				{item.valueLabel}
+			</span>
 		</div>
 	{/each}
 </div>

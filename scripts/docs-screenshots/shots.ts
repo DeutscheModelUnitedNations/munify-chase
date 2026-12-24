@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { marketingShot } from './marketing';
 import { setActiveDraftResolution, startDeviceVote, startSpeech } from './stage';
 import type { PrepareContext, Shot, StageIds } from './types';
 
@@ -29,7 +30,14 @@ const amendmentPhaseAsChair = {
 	storage: AI_OFF
 } satisfies Partial<Shot>;
 
+// The editor and preview stay empty until the Yjs document synced, which can outlast SETTLE_MS
+const waitForDocument = async ({ page, t }: Pick<PrepareContext, 'page' | 't'>) => {
+	await page.getByText(t('yjsSynced')).first().waitFor({ timeout: 30_000 });
+	await page.waitForTimeout(800);
+};
+
 const openAmendmentsTab = async ({ page, t }: Pick<PrepareContext, 'page' | 't'>) => {
+	await waitForDocument({ page, t });
 	await page
 		.getByRole('tab', { name: t('amendments') })
 		.first()
@@ -316,4 +324,23 @@ export const SHOTS: Shot[] = [
 		clip: MODAL
 	},
 	{ id: 'participant/statistics', role: 'delegate', path: conference('statistics') }
+];
+
+const manualShot = (id: string) => {
+	const shot = SHOTS.find((s) => s.id === id);
+	if (!shot) throw new Error(`No manual shot ${id}`);
+	return shot;
+};
+
+/**
+ * The screenshots munify.cloud shows of CHASE, by the name the site files them under
+ * (src/lib/assets/screenshots/chase/<locale>/<theme>/<name>.jpg in munify-website).
+ * `bun run docs:screenshots marketing/` captures them; the Website screenshots workflow
+ * does on every release and opens a PR there.
+ */
+export const MARKETING_SHOTS: Shot[] = [
+	marketingShot({ shot: manualShot('chair/speakers-list'), name: 'speakers-list' }),
+	marketingShot({ shot: manualShot('chair/presentation-default'), name: 'presentation-default' }),
+	marketingShot({ shot: manualShot('chair/amendment-review'), name: 'amendment-review' }),
+	marketingShot({ shot: manualShot('participant/device-vote'), name: 'device-vote' })
 ];

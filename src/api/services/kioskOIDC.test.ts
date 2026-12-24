@@ -181,6 +181,28 @@ describe('kioskOIDCHandle', () => {
 		expect(upsertUserFromClaims).toHaveBeenCalledTimes(2);
 	});
 
+	test.each([
+		['an error page', () => new Response('Bad gateway', { status: 502 })],
+		['something that is no JSON', () => new Response('<html></html>')],
+		['JSON that is no key set', () => Response.json({ error: 'unavailable' })]
+	])('cannot tell whether a display is live while its keys are %s', async (_, answer) => {
+		const token = await accessToken(DISPLAY_APP);
+		vi.resetModules();
+		vi.stubGlobal('fetch', (input: string | URL | Request) =>
+			Promise.resolve(
+				String(input instanceof Request ? input.url : input).endsWith('/openid-configuration')
+					? Response.json({ issuer: ISSUER, jwks_uri: `${ISSUER}/jwks` })
+					: answer()
+			)
+		);
+		try {
+			const { isDisplaySessionLive } = await import('./kioskOIDC');
+			await expect(isDisplaySessionLive({ accessToken: token })).rejects.toThrow();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	test('signs a request out when it cannot check its token, instead of keeping its session', async () => {
 		const token = await accessToken(WEB_APP);
 		vi.resetModules();

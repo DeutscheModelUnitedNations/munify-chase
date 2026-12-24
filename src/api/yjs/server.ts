@@ -37,7 +37,7 @@ const REAUTH_INTERVAL_MS = 30_000;
 
 // `ctx` is undefined when upgrade-time auth failed (native client without a
 // session cookie); onAuthenticate resolves it from the in-band Bearer token.
-export interface YjsConnectionContext {
+interface YjsConnectionContext {
 	ctx: Context | undefined;
 }
 
@@ -78,12 +78,13 @@ async function authorize(paperId: string, ctx: Context): Promise<AuthResult> {
 
 	// Display kiosks are always read-only, scoped the same way the
 	// resolutionPaper/amendment read abilities scope them — a conference
-	// with a non-revoked display device — never the team/author write paths
-	// below.
+	// with a non-revoked display device, working papers left out — never the
+	// team/author write paths below.
 	if (isDisplayKiosk(ctx)) {
 		const paper = await db.query.resolutionPaper.findFirst({
 			where: {
 				id: paperId,
+				status: { ne: 'WORKING_PAPER' },
 				committee: readableInConference(ctx)
 			}
 		});

@@ -22,7 +22,10 @@ describe('GET /api/kiosk/status', () => {
 		findFirst.mockResolvedValueOnce({ id: deviceA });
 		expect((await probe(deviceA)).status).toBe(204);
 		findFirst.mockResolvedValueOnce(undefined);
-		expect((await probe(deviceA)).status).toBe(404);
+		const deleted = await probe(deviceA);
+		expect(deleted.status).toBe(404);
+		// What tells it from a proxy's 404 (chase-kiosk-helper.py, device_status)
+		expect(deleted.headers.get('X-Chase-Display')).toBe('absent');
 	});
 
 	test('rejects a missing or malformed id without touching the database', async () => {

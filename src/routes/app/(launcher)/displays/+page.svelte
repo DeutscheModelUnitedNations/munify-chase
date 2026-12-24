@@ -99,14 +99,24 @@
 	// Not supported in some very old browsers; the select just shows the
 	// current/empty option then, since staff use this page on their own
 	// up-to-date browser, not the kiosk appliance.
-	// The list leaves UTC out, though every browser formats with it.
+	// Chromium leaves UTC out of the list, though it formats with it; Safari and Firefox have it.
 	const supportedTimezones: string[] = (() => {
 		try {
-			return ['UTC', ...Intl.supportedValuesOf('timeZone')];
+			return [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])];
 		} catch {
 			return ['UTC'];
 		}
 	})();
+	/**
+	 * After picking a display's conference: the committee was the old one's, and a display without
+	 * a timezone takes the organizer's, as its own system doesn't know where it hangs.
+	 */
+	function conferencePicked(draft: Draft<(typeof locales)[number]>) {
+		draft.committeeId = '';
+		if (draft.conferenceId && !draft.timezone) {
+			draft.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		}
+	}
 	/** The zones to offer for a display: also one it has that this browser doesn't list */
 	function timezonesFor(current: string): string[] {
 		return current && !supportedTimezones.includes(current)
@@ -356,7 +366,7 @@
 												<select
 													class="select select-sm select-bordered w-56"
 													bind:value={draft.conferenceId}
-													onchange={() => (draft.committeeId = '')}
+													onchange={() => conferencePicked(draft)}
 													disabled={!isGlobalAdminUser && !canClaim(d)}
 													title={isGlobalAdminUser || canClaim(d)
 														? ''

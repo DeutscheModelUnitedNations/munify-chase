@@ -62,6 +62,14 @@ describe('userRowOfClaims', () => {
 		expect(result.fullName).toBeNull();
 	});
 
+	test('stores the email in lower case, as conference users are', () => {
+		const { fields } = userRowOfClaims({
+			claims: { sub: 'u1', email: 'Max.Muster@Example.org' },
+			defaultLocale
+		});
+		expect(fields.email).toBe('max.muster@example.org');
+	});
+
 	test('ignores claims that are not strings', () => {
 		const { fields } = userRowOfClaims({
 			claims: { sub: 'u1', email: 'a@b.c', given_name: 42, username: ['x'] },

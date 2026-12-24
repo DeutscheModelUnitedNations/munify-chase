@@ -25,7 +25,7 @@ Em **Telas**, cada tela tem uma linha. Os administradores globais veem todas as 
   - **Todos os comitês**: um cartão por comité com o ponto da agenda e o estado.
   - **Controlo de Missão**: o painel da conferência com os mosaicos que escolher.
   - **Um comité**: a vista de apresentação desse comité, a mesma que a mesa projeta.
-- **Idioma** e **Fuso horário**: sem eles, a tela usa os seus próprios. O relógio mostra o fuso horário, e o Controlo de Missão conta "hoje" a partir da meia-noite desse fuso.
+- **Idioma** e **Fuso horário**: sem eles, a tela usa os seus próprios. Ao escolher uma conferência, o seu fuso horário é preenchido se a tela ainda não tiver nenhum. O relógio mostra o fuso horário, e o Controlo de Missão conta "hoje" a partir da meia-noite desse fuso.
 
 Clique em **Guardar**. A tela muda em segundos, sem reiniciar.
 

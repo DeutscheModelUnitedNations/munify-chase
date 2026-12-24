@@ -79,7 +79,13 @@ abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
 
 abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
 	if (isDisplayKiosk(ctx)) {
-		return { where: { committee: readableInConference(ctx) } };
+		// Never an unfinished one: no screen shows it (committee.ts refuses to present one)
+		return {
+			where: {
+				status: { ne: 'WORKING_PAPER' as const },
+				committee: readableInConference(ctx)
+			}
+		};
 	}
 	return {
 		where: {

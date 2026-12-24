@@ -25,7 +25,7 @@ On **Displays** every display has a row. Global Admins see every display, and yo
   - **All committees**: a card per committee with its agenda item and status.
   - **Mission Control**: the conference dashboard with the tiles you choose.
   - **A committee**: that committee's presentation view, the same a chair puts on the projector.
-- **Language** and **Timezone**: without them the display uses its own. The clock shows the timezone, and Mission Control counts "today" from its midnight.
+- **Language** and **Timezone**: without them the display uses its own. Picking a conference fills in your timezone if the display has none yet. The clock shows the timezone, and Mission Control counts "today" from its midnight.
 
 Click **Save**. The display changes within seconds, no restart needed.
 

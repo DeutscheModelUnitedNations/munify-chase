@@ -66,6 +66,12 @@ function rateLimited(key: string, max: number): boolean {
  */
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
+/**
+ * Marks this endpoint's own 404. A proxy without a route for a moment, or a CHASE release without
+ * this endpoint, answers 404 as well, and the Pi must not take that for a deleted display.
+ */
+const ABSENT = { ...NO_STORE, 'X-Chase-Display': 'absent' };
+
 export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 	const deviceId = url.searchParams.get('deviceId');
 	if (!deviceId || !isValidNanoid(deviceId)) {
@@ -85,7 +91,7 @@ export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 	});
 
 	if (!device) {
-		return new Response('Not found', { status: 404, headers: NO_STORE });
+		return new Response('Not found', { status: 404, headers: ABSENT });
 	}
 
 	return new Response(null, { status: 204, headers: NO_STORE });

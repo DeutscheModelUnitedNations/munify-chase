@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
-import { DATABASE_URL, KIOSK_CLIENT_ID, OIDC_AUTHORITY, OIDC_PORT, PORT } from './e2e/kiosk/env';
+import {
+	DATABASE_URL,
+	KIOSK_CLIENT_ID,
+	OIDC_AUTHORITY,
+	OIDC_PORT,
+	OUTAGE_FILE,
+	PORT
+} from './e2e/kiosk/env';
 
 /**
  * The Pi display kiosk end to end (`bun run test:e2e:kiosk`). Unlike the accessibility checks it
@@ -24,12 +31,13 @@ export default defineConfig({
 	// The full Chromium build in headless mode, the same browser the Pi runs
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
 	webServer: {
-		command: `bun e2e/kiosk/prepare.ts && bunx vite dev --port ${PORT} --strictPort`,
+		command: `bun e2e/kiosk/prepare.ts && NODE_OPTIONS='--import ./e2e/kiosk/outage.mjs' bunx vite dev --port ${PORT} --strictPort`,
 		url: `http://localhost:${PORT}`,
 		reuseExistingServer: false,
 		timeout: 240_000,
 		env: {
 			DATABASE_URL,
+			OUTAGE_FILE,
 			NODE_ENV: 'development',
 			OIDC_MOCK_PORT: String(OIDC_PORT),
 			PUBLIC_OIDC_AUTHORITY: `${OIDC_AUTHORITY}/.well-known/openid-configuration`,

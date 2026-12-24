@@ -236,6 +236,14 @@ if (browser) {
 		// WS server (src/api/websocket.ts) always rejects its handshake with "Must be
 		// logged in" — retrying that forever would just spin a permanent reconnect loop.
 		shouldRetry: () => !isLocalConferenceActive(),
+		// The default gives up after five attempts (about 45 s) and ends every subscription, which
+		// only a reload brings back, and nobody is there to reload a display. The delay doubles
+		// up to 8 s, with a random part so that not everybody returns in the same moment.
+		retryAttempts: Infinity,
+		retryWait: (retries) =>
+			new Promise((resolve) =>
+				setTimeout(resolve, Math.min(2 ** retries, 8) * 1000 + Math.random() * 3000)
+			),
 		on: {
 			connected: () => {
 				if (pendingErrorTimer !== null) {

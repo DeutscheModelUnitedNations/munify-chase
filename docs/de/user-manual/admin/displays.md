@@ -25,7 +25,7 @@ Unter **Anzeigen** hat jede Anzeige eine Zeile. Globale Admins sehen alle Anzeig
   - **Alle Gremien**: eine Karte je Gremium mit Tagesordnungspunkt und Status.
   - **Mission Control**: das Konferenz-Dashboard mit den Kacheln, die du auswählst.
   - **Ein Gremium**: die Präsentationsansicht dieses Gremiums, wie sie der Vorsitz auf den Beamer legt.
-- **Sprache** und **Zeitzone**: Ohne Angabe nutzt die Anzeige ihre eigene. Die Uhr zeigt die Zeitzone, und Mission Control zählt „heute“ ab ihrer Mitternacht.
+- **Sprache** und **Zeitzone**: Ohne Angabe nutzt die Anzeige ihre eigene. Wählst du eine Konferenz, wird deine Zeitzone eingetragen, falls die Anzeige noch keine hat. Die Uhr zeigt die Zeitzone, und Mission Control zählt „heute“ ab ihrer Mitternacht.
 
 Klicke auf **Speichern**. Die Anzeige wechselt innerhalb von Sekunden, ohne Neustart.
 

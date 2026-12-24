@@ -98,6 +98,18 @@ function getJwksAndIssuer() {
 }
 
 /**
+ * Whether jose failed to get the provider's keys, rather than judging a token: a timeout, an
+ * answer that is no key set, or (as its plain JOSEError) one that is no 200 or no JSON.
+ */
+function keysUnavailable(e: errors.JOSEError): boolean {
+	return (
+		e instanceof errors.JWKSTimeout ||
+		e instanceof errors.JWKSInvalid ||
+		e.code === errors.JOSEError.code
+	);
+}
+
+/**
  * The token's claims while it is signed by the provider and issued to a display, else none.
  * Throws when it can't tell, as the provider's keys can't be fetched: that must not read as "not
  * a display".
@@ -113,7 +125,7 @@ async function verify(
 		return party && displayClientIds.includes(party) ? payload : undefined;
 	} catch (e) {
 		// A token jose judged (bad signature, other issuer, expired, unknown key) is no display's
-		if (e instanceof errors.JOSEError && !(e instanceof errors.JWKSTimeout)) return undefined;
+		if (e instanceof errors.JOSEError && !keysUnavailable(e)) return undefined;
 		throw e;
 	}
 }

@@ -134,7 +134,8 @@ export function finishVote({
 			result: { votesFor: 0, votesAgainst: 0, votesAbstain: 0, cancelled: true }
 		};
 	}
-	const outcome = votesFor >= majorityAmount ? 'ADOPTED' : 'REJECTED';
+	// With nothing but abstentions a simple majority is zero votes, which still takes one in favour
+	const outcome = votesFor > 0 && votesFor >= majorityAmount ? 'ADOPTED' : 'REJECTED';
 	return {
 		outcome,
 		result: { outcome, votesFor, votesAgainst, votesAbstain, cancelled: false }
@@ -327,6 +328,25 @@ export function rollCallIcon({
 	if (votes.PRO.includes(memberId)) return { icon: 'plus-circle', color: 'success' };
 	if (votes.CON.includes(memberId)) return { icon: 'minus-circle', color: 'error' };
 	return { icon: 'question', color: 'info' };
+}
+
+/**
+ * Whose turn it is after the member at `after`: the next one without a vote, then any before it,
+ * who turned up behind the roll call. -1 once everybody voted.
+ */
+export function nextToVote({
+	members,
+	votes,
+	after
+}: {
+	members: { id: string }[];
+	votes: Record<VotingOptions, string[]>;
+	after: number;
+}): number {
+	const voted = new Set([...votes.PRO, ...votes.CON, ...votes.ABSTAIN]);
+	const waiting = (member: { id: string }) => !voted.has(member.id);
+	const next = members.findIndex((member, index) => index > after && waiting(member));
+	return next === -1 ? members.findIndex(waiting) : next;
 }
 
 /** `votes` with the member's vote replaced by `vote`. */

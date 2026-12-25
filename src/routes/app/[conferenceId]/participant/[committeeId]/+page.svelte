@@ -9,7 +9,7 @@
 	import { isLocalConferenceActive } from '#lib/state/localDemo.svelte';
 	import { registerCommands } from '#lib/commands/registry.svelte';
 	import { editableSpeakersListSelection } from '../../selections';
-	import { loadParticipantUser, participantRepresentation } from '../participantUser';
+	import { loadParticipantUsers, participantRepresentation } from '../participantUser';
 	import ParticipantListCard from './ParticipantListCard.svelte';
 	import CommitteeOverviewCards from './CommitteeOverviewCards.svelte';
 	import ResolutionsLinkCard from './ResolutionsLinkCard.svelte';
@@ -23,7 +23,8 @@
 		showsDeviceVote
 	} from './participantCommittee';
 
-	const conferenceUser = await loadParticipantUser(page.params.conferenceId);
+	const conferenceUsers = await loadParticipantUsers(page.params.conferenceId);
+	const conferenceUser = $derived(conferenceUsers?.[0]);
 
 	const committee = await client.liveQuery.committee({
 		__args: { id: page.params.committeeId! },

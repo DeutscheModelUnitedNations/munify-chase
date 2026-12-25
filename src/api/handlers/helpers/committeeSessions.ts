@@ -1,5 +1,5 @@
 import { schema } from '#api/db/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { findOwnConferenceUser, type HandlerContext, type Transaction } from './scopedLookups';
 
 type ActiveSession = Partial<
@@ -20,6 +20,24 @@ export async function setActiveSession({
 	active: ActiveSession;
 }) {
 	await tx.update(schema.committee).set(active).where(eq(schema.committee.id, committeeId));
+}
+
+/** Takes a session that ended off its committee, unless the committee is already running another. */
+export async function clearActiveSession({
+	tx,
+	committeeId,
+	kind,
+	sessionId
+}: {
+	tx: Transaction;
+	committeeId: string;
+	kind: keyof ActiveSession;
+	sessionId: string;
+}) {
+	await tx
+		.update(schema.committee)
+		.set({ [kind]: null })
+		.where(and(eq(schema.committee.id, committeeId), eq(schema.committee[kind], sessionId)));
 }
 
 /** The columns every new vote or roll call starts with: its id, committee and who started it. */

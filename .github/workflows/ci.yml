@@ -102,6 +102,8 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bun run db:migrate
+      # Who may read and write what, through the GraphQL schema (src/**/*.dbtest.ts)
+      - run: bun run test:db
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:e2e
       - if: failure()

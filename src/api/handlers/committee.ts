@@ -23,11 +23,13 @@ import { and, eq, isNull, type InferSelectModel } from 'drizzle-orm';
 import { calculateMajority } from '#lib/utils/majorities';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
+import { cleanWhiteboard } from './helpers/whiteboard';
 import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
 import { assertNotManagedByDelegator } from '#api/services/link/managedRows';
 import {
 	countPresentDelegations,
 	findCommittee,
+	findUpdatableCommittee,
 	findUpdatableConference,
 	type HandlerContext
 } from './helpers/scopedLookups';
@@ -76,6 +78,11 @@ const getTotalPresentCount = async (parent: CommitteeParentWithOptionalMembers) 
 const ref = object({
 	table: 'committee',
 	adjust: (t) => ({
+		// Every page shows it as HTML, and a stored one may be older than this
+		whiteboardContent: t.string({
+			nullable: true,
+			resolve: (parent) => cleanWhiteboard(parent.whiteboardContent)
+		}),
 		totalPresent: t.field({
 			type: 'Int',
 			resolve: (parent) => getTotalPresentCount(parent as CommitteeParentWithOptionalMembers)
@@ -172,13 +179,15 @@ async function assertMayPresentPaper({
  * time it does is stamped as presentedAt.
  */
 async function presentAmendment({
+	ctx,
 	amendmentId,
 	committeeId
 }: {
+	ctx: HandlerContext;
 	amendmentId: string;
 	committeeId: string;
 }) {
-	const committee = await findCommittee(committeeId);
+	const committee = await findUpdatableCommittee(ctx, committeeId);
 	if (!committee.activeDraftResolutionId) {
 		throw new GraphQLError('No active draft resolution selected');
 	}
@@ -267,13 +276,10 @@ schemaBuilder.mutationFields((t) => {
 				presentationShowRequests: t.arg.boolean()
 			},
 			resolve: async (query, _root, args, ctx) => {
+				const row = await findUpdatableCommittee(ctx, args.id);
 				// the name and abbreviation of a committee from DELEGATOR are changed there
-				const row = await db.query.committee.findFirst({
-					where: { id: args.id },
-					columns: { managedByDelegator: true }
-				});
 				assertNotManagedByDelegator({
-					managed: row?.managedByDelegator,
+					managed: row.managedByDelegator,
 					touchesDelegatorFields: args.name != null || args.abbreviation != null
 				});
 				const { id, ...fields } = mapNullFieldsToUndefined(args);
@@ -327,7 +333,11 @@ schemaBuilder.mutationFields((t) => {
 			},
 			resolve: async (query, _root, args, ctx) => {
 				if (args.amendmentId) {
-					await presentAmendment({ amendmentId: args.amendmentId, committeeId: args.committeeId });
+					await presentAmendment({
+						ctx,
+						amendmentId: args.amendmentId,
+						committeeId: args.committeeId
+					});
 				}
 				const filter = await updateCommittee({
 					ctx,

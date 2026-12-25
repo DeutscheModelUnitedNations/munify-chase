@@ -1,12 +1,12 @@
 import { db, schema } from '#api/db/db';
 import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
-import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
+import { isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
-import { assertChairsPaper } from './helpers/paperAccess';
+import { assertChairsPaper, paperVisibleTo } from './helpers/paperAccess';
 
 abilityBuilder.operativeClauseVote.allow('read').when((ctx) => {
-	return { where: { paper: { committee: isParticipantInConference(ctx) } } };
+	return { where: { paper: paperVisibleTo(ctx) } };
 });
 
 abilityBuilder.operativeClauseVote.allow(['update', 'delete']).when((ctx) => {

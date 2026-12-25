@@ -11,6 +11,7 @@ import {
 	isTeamInConference,
 	isParticipantInConference,
 	linkedDelegator,
+	sessionUserId,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
@@ -48,8 +49,29 @@ abilityBuilder.votingSession.allow('update').when((ctx) => ({
 }));
 
 abilityBuilder.votingVote.allow('read').when((ctx) => ({
-	where: { votingSession: { committee: isParticipantInConference(ctx) } }
+	where: { votingSession: { committee: isTeamInConference(ctx) } }
 }));
+
+// The delegates vote on their devices at the same time, so nobody sees the others' votes before the
+// evaluation. A roll call is called out aloud.
+abilityBuilder.votingVote.allow('read').when((ctx) => ({
+	where: {
+		votingSession: {
+			committee: isParticipantInConference(ctx),
+			OR: [
+				{ mode: { ne: 'DEVICE_BASED' as const } },
+				{ currentStage: 'EVALUATION' as const },
+				{ completedAt: { isNotNull: true as const } }
+			]
+		}
+	}
+}));
+
+// One's own vote, shown on the device right after casting it
+abilityBuilder.votingVote.allow('read').when((ctx) => {
+	const userId = sessionUserId(ctx);
+	return userId ? { where: { committeeMember: { users: { user: { id: userId } } } } } : undefined;
+});
 
 abilityBuilder.votingVote.allow('update').when((ctx) => ({
 	where: { votingSession: { committee: isTeamInConference(ctx) } }
@@ -260,6 +282,14 @@ schemaBuilder.mutationFields((t) => ({
 			vote: t.arg({ type: voteChoiceEnum, required: true })
 		},
 		resolve: async (q, _root, args, ctx) => {
+			await db.query.votingSession
+				.findFirst(
+					(await ctx.abilities.votingSession.filter('update')).merge({
+						where: { id: args.sessionId }
+					}).query.single
+				)
+				.then(assertFindFirstExists);
+
 			const resultId = await db.transaction(async (tx) => {
 				// Defense in depth: only accept votes for the session the committee is currently
 				// running, so stale clients cannot write votes into a superseded session.

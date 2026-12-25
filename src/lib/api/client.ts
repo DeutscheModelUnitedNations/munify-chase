@@ -319,4 +319,11 @@ export const urqlClient = new Client({
 
 if (browser) {
 	seedLocalDemoConference(urqlClient);
+} else {
+	// On the server this one client renders everybody's pages, and it answers operations with the same
+	// key from a single request, so each gets a key of its own
+	let key = 0;
+	const { createRequestOperation } = urqlClient;
+	urqlClient.createRequestOperation = (kind, request, opts) =>
+		createRequestOperation(kind, { ...request, key: ++key }, opts);
 }

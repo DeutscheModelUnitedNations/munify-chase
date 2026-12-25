@@ -7,11 +7,11 @@ import {
 	pubsub as rumblePubsub,
 	schemaBuilder
 } from '#api/rumble';
-import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
+import { isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
-import { paperWithAbility, type ResolverContext } from './helpers/paperAccess';
+import { paperWithAbility, type ResolverContext, paperVisibleTo } from './helpers/paperAccess';
 import { assertMayCommentWith } from './helpers/paperRules';
 
 abilityBuilder.resolutionComment.allow('read').when((ctx) => {
@@ -20,7 +20,7 @@ abilityBuilder.resolutionComment.allow('read').when((ctx) => {
 			OR: [
 				{
 					visibility: 'PUBLIC',
-					paper: { committee: isParticipantInConference(ctx) }
+					paper: paperVisibleTo(ctx)
 				},
 				{
 					visibility: 'TEAM_ONLY',

@@ -160,6 +160,7 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"preview": "vite preview",
 		"test": "vitest run",
+		"test:db": "vitest run --config vitest.db.config.ts",
 		"coverage": "vitest run --coverage",
 		"test:e2e": "playwright test",
 		"typecheck": "tsc --noEmit",
@@ -188,6 +189,7 @@
 		"ioredis": "^6.1.1",
 		"pg": "^8.23.1",
 		"pino": "^10.4.0",
+		"typst": "0.10.0-8",
 		"vanilla-cookieconsent": "^3.3.1",
 		"ws": "^8.23.2"
 	},

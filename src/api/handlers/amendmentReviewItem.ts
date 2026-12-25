@@ -11,6 +11,7 @@ import { isParticipantInConference, isTeamInConference } from '#api/services/aut
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { eq } from 'drizzle-orm';
 import { paperWithAbility } from './helpers/paperAccess';
+import { takeOffProjector } from './helpers/projector';
 import { reviewItemChanges } from './helpers/amendmentReviewRules';
 
 abilityBuilder.amendmentReviewItem.allow('read').when((ctx) => {
@@ -24,6 +25,7 @@ abilityBuilder.amendmentReviewItem.allow('update').when((ctx) => {
 object({ table: 'amendmentReviewItem' });
 query({ table: 'amendmentReviewItem' });
 const pubsub = rumblePubsub({ table: 'amendmentReviewItem' });
+const amendmentPubsub = rumblePubsub({ table: 'amendment' });
 const phaseEnum = enum_({ tsName: 'amendmentReviewPhase' });
 
 schemaBuilder.mutationFields((t) => ({
@@ -84,6 +86,8 @@ schemaBuilder.mutationFields((t) => ({
 					.where(eq(schema.amendmentReviewItem.id, item.id));
 			});
 
+			if (withdrawSubject) await takeOffProjector(item.subjectAmendmentId);
+			if (withdrawSubject || rewriteTo != null) amendmentPubsub.updated(item.subjectAmendmentId);
 			pubsub.updated(item.id);
 			return true;
 		}

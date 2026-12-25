@@ -169,9 +169,21 @@ describe('changeSummary', () => {
 			headline: `${m.addClausePresentation()} – ${m.insertAfterPresentation({ index: 2 })}`,
 			body: 'n'
 		});
-		expect(changeSummary({ type: 'ALTER_POSITION' })).toEqual({
-			headline: `${m.moveClausePresentation()} – ${m.moveToPositionPresentation({ position: 1 })}`
-		});
+		expect(changeSummary({ type: 'ADD', targetPosition: -1 }).headline).toBe(
+			`${m.addClausePresentation()} – ${m.insertAtBeginning()}`
+		);
+	});
+
+	it.each([
+		// Behind clause 3, which moves up; behind clause 1; to the beginning
+		{ from: 0, after: 2, position: 3 },
+		{ from: 2, after: 0, position: 2 },
+		{ from: 2, after: -1, position: 1 }
+	])('names the position a clause ends up at', ({ from, after, position }) => {
+		const move = { type: 'ALTER_POSITION', targetOperativeIndex: from, targetPosition: after };
+		expect(changeSummary(move).headline).toBe(
+			`${m.moveClausePresentation()} – ${m.moveToPositionPresentation({ position })}`
+		);
 	});
 
 	it('falls back to the type for anything else', () => {

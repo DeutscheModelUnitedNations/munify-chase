@@ -24,6 +24,11 @@ function clamp(value: number, max: number) {
 	return Math.max(0, Math.min(value, max));
 }
 
+/** Where a clause goes that is placed after the one at `after`: -1 is the beginning, null the end. */
+function indexAfter(operative: OperativeClause[], after: number | null) {
+	return after === null ? operative.length : clamp(after + 1, operative.length);
+}
+
 type ClauseEdit = (operative: OperativeClause[], amendment: AmendmentChange) => boolean;
 
 /** Each kind of amendment, applied to a copy of the operative clauses; false when it cannot be. */
@@ -37,7 +42,7 @@ const EDITS: Record<AmendmentChange['type'], ClauseEdit> = {
 	ADD: (operative, { newContent, targetPosition }) => {
 		if (!newContent) return false;
 		const clause = parseFragmentOrThrow(newContent);
-		operative.splice(clamp(targetPosition ?? operative.length, operative.length), 0, clause);
+		operative.splice(indexAfter(operative, targetPosition), 0, clause);
 		return true;
 	},
 	ALTER_TEXT: (operative, { targetClauseId, newContent }) => {
@@ -54,7 +59,9 @@ const EDITS: Record<AmendmentChange['type'], ClauseEdit> = {
 		const index = operative.findIndex((c) => c.id === targetClauseId);
 		if (index < 0) return false;
 		const [clause] = operative.splice(index, 1);
-		operative.splice(clamp(targetPosition, operative.length), 0, clause);
+		// Taking the clause out moved those behind it up by one
+		const after = targetPosition >= index ? targetPosition - 1 : targetPosition;
+		operative.splice(indexAfter(operative, after), 0, clause);
 		return true;
 	}
 };
@@ -75,6 +82,11 @@ export function applyAmendment(current: Resolution, amendment: AmendmentChange) 
 	const oldContent = replacedClause(current, amendment);
 	const applied = EDITS[amendment.type](next.operative, amendment);
 	return { next: applied ? next : null, oldContent };
+}
+
+/** Whether the amendment still awaits a decision. */
+export function isUndecided(status: AmendmentRow['status']) {
+	return status === 'PENDING' || status === 'SUBMITTED';
 }
 
 /** The status an accepted amendment gets. */

@@ -18,6 +18,7 @@ import { linkAccessToken, linkConfig } from './linkAuth';
 import { syncLinkRow } from './linkState';
 import { createGate, handled } from './liveTable';
 import { mirrorConference } from './mirror';
+import { logger } from '#lib/logger';
 import { reconcileConference, releaseConference } from './reconcile';
 import { syncWorkingPapers } from './workingPaperSync';
 
@@ -38,6 +39,10 @@ const LEADER_LOCK_KEY = 4_812_771;
 const DEBOUNCE_MS = 400;
 /** First answers awaited at once, so starting up does not ask DELEGATOR for everything at once. */
 const FIRST_ANSWERS_AT_ONCE = 4;
+/** While DELEGATOR refuses the link token, it is asked again this often. */
+const REFUSED_RETRY_MS = 60_000;
+/** A worker whose database connection broke starts again after this. */
+const RESTART_MS = 5_000;
 
 const CONFERENCE = {
 	title: true,
@@ -72,8 +77,17 @@ function runWorker() {
 		for (const cleanup of cleanups.splice(0).reverse()) cleanup();
 	};
 
+	/** Something the worker can't go on without broke: it starts from the beginning a little later. */
+	const restart = (error: unknown) => {
+		if (stopped) return;
+		logger.error('The link worker stopped and starts again', error);
+		stop();
+		running = undefined;
+		setTimeout(startLinkWorker, RESTART_MS);
+	};
+
 	(async () => {
-		if (!(await awaitLeadership(cleanups)) || stopped) return;
+		if (!(await awaitLeadership({ cleanups, onLost: restart })) || stopped) return;
 
 		const active = await activeLink();
 		if (!active) return stop();
@@ -129,6 +143,27 @@ function runWorker() {
 			await writeMirror({ conferenceId, source, papers, missing });
 		};
 
+		// DELEGATOR answers a caller it doesn't take for the link (the token was revoked, its provider
+		// is misconfigured) like anybody: the public conferences, without their people. Mirroring that
+		// would delete everybody, so nothing is written until every table answered to the link again.
+		let refusedRetry: ReturnType<typeof setTimeout> | undefined;
+		cleanups.push(() => clearTimeout(refusedRetry));
+		const waitForLink = () => {
+			refusedRetry = setTimeout(async () => {
+				const recognised = await recognisesLink(remote).catch(() => false);
+				if (stopped) return;
+				if (recognised) reconnected();
+				else waitForLink();
+			}, REFUSED_RETRY_MS);
+		};
+		const mayWrite = async (conferenceId: string) => {
+			if (refusedRetry) return false;
+			if ((await recognisesLink(remote)) || !(await hasManagedPeople(conferenceId))) return true;
+			waitForLink();
+			failed(new Error('DELEGATOR does not accept the link token, so nothing is synced'));
+			return false;
+		};
+
 		const leftOut = leftOutNotes();
 		const writeMirror = async ({
 			conferenceId,
@@ -140,6 +175,7 @@ function runWorker() {
 			'source' | 'papers' | 'missing'
 		>) => {
 			try {
+				if (!(await mayWrite(conferenceId))) return;
 				await reconcileConference(mirrorConference(source));
 				// after the mirror: a draft needs its committee, agenda item and seat in place
 				await syncWorkingPapers({ remote, conferenceId, papers });
@@ -233,6 +269,8 @@ function runWorker() {
 		const readAll = () => {
 			// rows still missing get their one more ask (`tablesToAskAgain`) again
 			askedAgain.clear();
+			clearTimeout(refusedRetry);
+			refusedRetry = undefined;
 			for (const tables of watches.values()) tables.refresh();
 			watchConferences();
 		};
@@ -248,11 +286,7 @@ function runWorker() {
 				}
 			})
 		);
-	})().catch((error) => {
-		console.error('[link] the link worker stopped', error);
-		stop();
-		running = undefined;
-	});
+	})().catch(restart);
 
 	return { stop };
 }
@@ -261,17 +295,46 @@ function runWorker() {
  * Waits until this process holds the worker's lock, which the instance holding it now gives up
  * when it stops or dies. False where there is no database to hold it on.
  */
-async function awaitLeadership(cleanups: (() => void)[]) {
+async function awaitLeadership({
+	cleanups,
+	onLost
+}: {
+	cleanups: (() => void)[];
+	/** The connection broke, and the lock went with it. */
+	onLost: (error: Error) => void;
+}) {
 	// a string under `drizzle.mock()`, which only `vite build` uses
 	if (typeof db.$client === 'string') return false;
 	const leadership = await db.$client.connect();
+	let lost = false;
 	cleanups.push(() => {
-		leadership
-			.query('select pg_advisory_unlock($1)', [LEADER_LOCK_KEY])
-			.finally(() => leadership.release());
+		if (lost) return leadership.release(true);
+		leadership.query('select pg_advisory_unlock($1)', [LEADER_LOCK_KEY]).then(
+			() => leadership.release(),
+			// closing the connection gives the lock up as well
+			() => leadership.release(true)
+		);
+	});
+	// Taken out of the pool, its errors are ours, and one nobody listens for ends the process
+	leadership.on('error', (error) => {
+		lost = true;
+		onLost(error);
 	});
 	await leadership.query('select pg_advisory_lock($1)', [LEADER_LOCK_KEY]);
 	return true;
+}
+
+/** Whether DELEGATOR takes us for the link: nobody else is shown every conference's team. */
+async function recognisesLink(remote: DelegatorClient) {
+	return (await remote.query.teamMembers({ __args: { limit: 1 }, id: true })).length > 0;
+}
+
+/** Whether CHASE holds people of the conference that DELEGATOR brought. */
+async function hasManagedPeople(conferenceId: string) {
+	return !!(await db.query.conferenceUser.findFirst({
+		where: { conferenceId, managedByDelegator: true },
+		columns: { id: true }
+	}));
 }
 
 /** The configured link and its row, or undefined while there is none. */

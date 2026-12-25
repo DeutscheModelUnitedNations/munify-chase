@@ -14,7 +14,7 @@ export const db = building ? drizzle.mock(conf) : drizzle(DATABASE_URL, conf);
 
 // The pool reports a connection that breaks while nobody uses it (the database restarting) as an
 // event, and one nobody listens for ends the process. It opens a new one when it needs it.
-if (typeof db.$client !== 'string') {
+if (!building && typeof db.$client !== 'string') {
 	db.$client.on('error', (err) => logger.error('An idle database connection broke', err));
 }
 

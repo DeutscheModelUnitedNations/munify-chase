@@ -2,7 +2,7 @@
   description = "MUNify CHASE Pi display appliance — headless kiosk SD image";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   };
 
   outputs =
@@ -35,6 +35,7 @@
               # It only contains WiFi SSID/PSK + the prod CHASE base URL.
               imports = [ ./local.nix ];
               nixpkgs.hostPlatform = system;
+              # The release the first image was made with, not the one this installs (inputs above)
               system.stateVersion = "24.11";
             }
           )

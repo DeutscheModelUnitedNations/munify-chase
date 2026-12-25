@@ -133,7 +133,6 @@ in
     # toggle between client mode and hotspot mode via `nmcli` (no D-Bus).
     # No SSID is baked into the image; provisioning happens at first boot.
     networking.networkmanager.enable = true;
-    networking.wireless.enable = false;
     # "ap0" matches chase-kiosk-helper.py's AP_BRIDGE_IFACE default (not
     # exposed as its own option — it's an internal implementation detail,
     # only ever created transiently while bridging a captive portal). It

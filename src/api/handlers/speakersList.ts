@@ -12,6 +12,7 @@ import { assertFindFirstExists, mapNullFieldsToUndefined } from '@m1212e/rumble'
 import { GraphQLError } from 'graphql';
 import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
 import type { HandlerContext, Transaction } from './helpers/scopedLookups';
+import { endTurn, lockList, recordSpokenTime } from './helpers/speakerQueue';
 import {
 	derivePhase,
 	remainingSeconds,
@@ -86,25 +87,19 @@ async function stopRunningTimer({
 	id: string;
 	now: Date;
 }) {
-	const speakersList = await findUpdatableList({ tx, ctx, id });
-	const currentPhase: SpeakersListPhase | undefined = speakersList.phase ?? undefined;
-	if (!speakersList.startTimestamp) return { currentPhase, computedTimeLeft: undefined };
+	await findUpdatableList({ tx, ctx, id });
+	// "Next speaker" removes the speaker and stops the timer at once: whichever comes second must
+	// see what the first one did, so both are read behind the lock
+	const list = await lockList(tx, id);
+	const { speakers } = await findUpdatableList({ tx, ctx, id });
+	if (!list.startTimestamp) return { currentPhase: list.phase, computedTimeLeft: undefined };
 
-	const [speaker] = speakersList.speakers;
-	await tx.insert(schema.spokenTimePeriod).values({
-		endTimestamp: now,
-		startTimestamp: speakersList.startTimestamp,
-		speakersListId: speakersList.id,
-		committeeMemberId: speaker.committeeMemberId,
-		conferenceMemberId: speaker.conferenceMemberId,
-		queuedAt: speaker.createdAt,
-		phase: currentPhase ?? 'SPEECH'
-	});
+	await recordSpokenTime({ tx, list, speaker: speakers.at(0), now });
 	return {
-		currentPhase,
+		currentPhase: list.phase,
 		computedTimeLeft: remainingSeconds({
-			timeLeft: speakersList.timeLeft,
-			startedAt: speakersList.startTimestamp,
+			timeLeft: list.timeLeft,
+			startedAt: list.startTimestamp,
 			now
 		})
 	};
@@ -168,8 +163,8 @@ schemaBuilder.mutationFields((t) => {
 						.update(schema.speakersList)
 						.set({
 							speakingTime: mappedArgs.speakingTime,
-							// server-computed remaining time wins when pausing a running timer
-							timeLeft: computedTimeLeft ?? mappedArgs.timeLeft,
+							// a given time is a fresh one (next speaker, reset); pausing leaves it to the server
+							timeLeft: mappedArgs.timeLeft ?? computedTimeLeft,
 							// server stamps the authoritative start time so all clients share one anchor
 							startTimestamp: timerStart({ stopTimer, starting, now }),
 							isClosed: mappedArgs.isClosed,
@@ -207,10 +202,16 @@ schemaBuilder.mutationFields((t) => {
 					)
 					.then(assertFindFirstExists);
 
-				const deleted = await db
-					.delete(schema.speakerOnList)
-					.where(eq(schema.speakerOnList.speakersListId, args.id))
-					.returning();
+				const deleted = await db.transaction(async (tx) => {
+					await lockList(tx, args.id);
+					const entries = await tx
+						.delete(schema.speakerOnList)
+						.where(eq(schema.speakerOnList.speakersListId, args.id))
+						.returning();
+					const speaker = entries.toSorted((a, b) => a.position - b.position).at(0);
+					await endTurn({ tx, speakersListId: args.id, speaker });
+					return entries;
+				});
 
 				if (deleted.length > 0) {
 					rumblePubsub({ table: 'speakerOnList' }).removed();

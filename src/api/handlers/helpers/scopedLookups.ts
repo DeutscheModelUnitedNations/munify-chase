@@ -11,6 +11,22 @@ export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** For writes that do arithmetic on positions or counts: no concurrent write may interleave. */
 export const SERIALIZABLE = { isolationLevel: 'serializable', deferrable: true } as const;
 
+/** Postgres refuses a serializable transaction that met another one; it is meant to be run again. */
+function metAnother(error: unknown) {
+	const { code } = ((error as Error | undefined)?.cause ?? error ?? {}) as { code?: string };
+	return code === '40001';
+}
+
+/** Runs a serializable transaction, again up to three times when it met another one. */
+export async function serializable<T>(run: (tx: Transaction) => Promise<T>, tries = 3): Promise<T> {
+	try {
+		return await db.transaction(run, SERIALIZABLE);
+	} catch (error) {
+		if (tries <= 1 || !metAnother(error)) throw error;
+		return serializable(run, tries - 1);
+	}
+}
+
 /** The conference, if the caller may change it; NOT_FOUND otherwise. */
 export async function findUpdatableConference(ctx: HandlerContext, conferenceId: string) {
 	return db.query.conference

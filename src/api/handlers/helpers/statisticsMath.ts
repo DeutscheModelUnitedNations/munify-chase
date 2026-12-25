@@ -65,7 +65,8 @@ export function computeAttendance(
 
 	for (const e of sorted) {
 		if (e.present) {
-			openIn = e.timestamp;
+			// Marked present again without having left: the stay goes on
+			openIn ??= e.timestamp;
 			committeeIds.add(e.committeeId);
 		} else if (openIn) {
 			totalSeconds += secondsBetween(openIn, e.timestamp.getTime());

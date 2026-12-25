@@ -46,6 +46,15 @@ describe('computeAttendance', () => {
 		expect([...result.committeeIds]).toEqual(['a', 'b']);
 	});
 
+	test('counts from the first arrival when marked present again', () => {
+		const events = [
+			{ present: true, timestamp: at(0), committeeId: 'a' },
+			{ present: true, timestamp: at(60), committeeId: 'a' },
+			{ present: false, timestamp: at(100), committeeId: 'a' }
+		];
+		expect(computeAttendance(events).totalSeconds).toBe(100);
+	});
+
 	test('ignores a departure without an arrival', () => {
 		expect(
 			computeAttendance([{ present: false, timestamp: at(5), committeeId: 'a' }], 0).totalSeconds

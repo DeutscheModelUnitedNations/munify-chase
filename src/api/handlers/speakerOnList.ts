@@ -6,7 +6,12 @@ import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { SpeakersListRef } from './speakersList';
 import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
 import { nanoidValidation } from '#lib/helpers/nanoid';
-import { SERIALIZABLE, type HandlerContext, type Transaction } from './helpers/scopedLookups';
+import {
+	SERIALIZABLE,
+	serializable,
+	type HandlerContext,
+	type Transaction
+} from './helpers/scopedLookups';
 import {
 	assertMayQueueThemselves,
 	assertOneSpeakerSeat,
@@ -53,6 +58,7 @@ abilityBuilder.speakerOnList.allow(['update', 'delete']).when((ctx) => {
 const ref = object({ table: 'speakerOnList' });
 
 const pubsub = rumblePubsub({ table: 'speakerOnList' });
+const listPubsub = rumblePubsub({ table: 'speakersList' });
 query({ table: 'speakerOnList' });
 
 /** The filter reading an entry back through the caller's read ability. */
@@ -171,17 +177,16 @@ schemaBuilder.mutationFields((t) => {
 				speakerOnListId: t.arg.id({ required: true })
 			},
 			resolve: async (query, root, args, ctx) => {
-				const removed = await db.transaction(
-					async (tx) =>
-						deleteSpeakerAndCloseGap(
-							tx,
-							(await ctx.abilities.speakerOnList.filter('delete')).merge({
-								where: { id: args.speakerOnListId }
-							}).sql.where
-						),
-					SERIALIZABLE
+				const removed = await serializable(async (tx) =>
+					deleteSpeakerAndCloseGap(
+						tx,
+						(await ctx.abilities.speakerOnList.filter('delete')).merge({
+							where: { id: args.speakerOnListId }
+						}).sql.where
+					)
 				);
 				pubsub.removed();
+				listPubsub.updated(removed.speakersListId);
 
 				return db.query.speakersList
 					.findFirst(query(await readableList(ctx, removed.speakersListId)))
@@ -235,7 +240,7 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (query, root, args, ctx) => {
 				const email = requireEmail(ctx);
 
-				const removed = await db.transaction(async (tx) => {
+				const removed = await serializable(async (tx) => {
 					// The list first, so the conferenceUser lookup is scoped to the right conference
 					// (fixes multi-conference users).
 					const committee = selfServiceCommittee({
@@ -256,9 +261,10 @@ schemaBuilder.mutationFields((t) => {
 					if (!entry) throw new GraphQLError('You are not on this speakers list');
 
 					return deleteSpeakerAndCloseGap(tx, eq(schema.speakerOnList.id, entry.id));
-				}, SERIALIZABLE);
+				});
 
 				pubsub.removed();
+				listPubsub.updated(removed.speakersListId);
 
 				return db.query.speakersList
 					.findFirst(query(await readableList(ctx, removed.speakersListId)))

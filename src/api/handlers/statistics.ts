@@ -163,8 +163,15 @@ interface ConferenceStatsResult {
 
 // ─── Reusable SQL expressions ─────────────────────────────────────────────
 
-const durationExpr = sql<number>`EXTRACT(EPOCH FROM (${schema.spokenTimePeriod.endTimestamp} - ${schema.spokenTimePeriod.startTimestamp}))`;
-const waitExpr = sql<number>`GREATEST(0, EXTRACT(EPOCH FROM (${schema.spokenTimePeriod.startTimestamp} - ${schema.spokenTimePeriod.queuedAt})))`;
+// Postgres answers these as numeric, which the driver hands over as text
+const durationExpr =
+	sql<number>`EXTRACT(EPOCH FROM (${schema.spokenTimePeriod.endTimestamp} - ${schema.spokenTimePeriod.startTimestamp}))`.mapWith(
+		Number
+	);
+const waitExpr =
+	sql<number>`GREATEST(0, EXTRACT(EPOCH FROM (${schema.spokenTimePeriod.startTimestamp} - ${schema.spokenTimePeriod.queuedAt})))`.mapWith(
+		Number
+	);
 
 // ─── Personal stats' reads ────────────────────────────────────────────────
 
@@ -197,7 +204,7 @@ function spokenPeriodsOf({ committeeMemberId, conferenceMemberId }: SpeakerIds) 
 async function speakerTotalsIn(conferenceId: string) {
 	const [delegateTotals, nsaTotals] = await Promise.all([
 		db
-			.select({ total: sql<number>`COALESCE(SUM(${durationExpr}), 0)` })
+			.select({ total: sql<number>`COALESCE(SUM(${durationExpr}), 0)`.mapWith(Number) })
 			.from(schema.spokenTimePeriod)
 			.innerJoin(
 				schema.committeeMember,
@@ -212,7 +219,7 @@ async function speakerTotalsIn(conferenceId: string) {
 			)
 			.groupBy(schema.spokenTimePeriod.committeeMemberId),
 		db
-			.select({ total: sql<number>`COALESCE(SUM(${durationExpr}), 0)` })
+			.select({ total: sql<number>`COALESCE(SUM(${durationExpr}), 0)`.mapWith(Number) })
 			.from(schema.spokenTimePeriod)
 			.innerJoin(
 				schema.conferenceMember,

@@ -3,10 +3,10 @@
 	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
 	import { GridItem } from 'svelte-grid-extended';
 	import IconInfoBox from '#lib/components/IconInfoBox.svelte';
+	import CommitteeStatusBox from '#lib/components/CommitteeStatusBox.svelte';
 	import AbbreviationInfoBox from '#lib/components/AbbreviationInfoBox.svelte';
 	import Majorities from '#lib/components/Majorities.svelte';
 	import WhiteboardViewer from '#lib/components/whiteboard/WhiteboardViewer.svelte';
-	import { getCommitteeStatusIcon, getCommitteeStatusText } from '#lib/utils/committeeStatus';
 
 	type Tile = ComponentProps<GridItem> | undefined;
 
@@ -31,8 +31,10 @@
 		};
 		agendaItemTitle: string | null | undefined;
 		minAmendmentSponsors: number;
+		/** IANA zone the "until" time is shown in, the browser's own without one */
+		timezone?: string;
 	}
-	let { layout, committee, agendaItemTitle, minAmendmentSponsors }: Props = $props();
+	let { layout, committee, agendaItemTitle, minAmendmentSponsors, timezone }: Props = $props();
 
 	const tileClass = 'card bg-base-100 gap-2 overflow-hidden p-4';
 </script>
@@ -44,11 +46,9 @@
 {/if}
 {#if layout.committeeStatus}
 	<GridItem {...layout.committeeStatus} class={tileClass} id="committee-status">
-		<IconInfoBox
-			text={committee.statusHeadline || getCommitteeStatusText(committee.status)}
-			icon={getCommitteeStatusIcon(committee.status)}
-			committeeStatus={committee.status}
-			until={new Date(committee.statusUntil)}
+		<CommitteeStatusBox
+			{committee}
+			timeZone={timezone}
 			fullHeight
 			hideCountdown={committee.status === 'FORMAL'}
 		/>

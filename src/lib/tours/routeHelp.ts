@@ -15,6 +15,7 @@ type RouteHelp = {
  */
 export const routeHelp: Partial<Record<RouteId, RouteHelp>> = {
 	'/app/(launcher)': { docs: 'user-manual/participant/getting-started' },
+	'/app/(launcher)/displays': { docs: 'user-manual/admin/displays' },
 	'/app/(launcher)/import': { docs: 'user-manual/admin/importing-delegator' },
 	'/app/[conferenceId]/(committeeOverview)': { docs: 'user-manual/roles-overview' },
 	'/app/[conferenceId]/attendance': { docs: 'user-manual/admin/attendance-statistics' },

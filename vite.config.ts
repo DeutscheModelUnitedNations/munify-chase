@@ -159,6 +159,11 @@ export default defineConfig({
 			// before the app loads, and SvelteKit emits spans for handle, loads and remote functions
 			// into it. Both are inert unless OTEL_ENDPOINT_URL is set.
 			tracing: { server: true },
+			// The Pi kiosk bridges its OIDC session via a top-level form POST from its local
+			// bootstrap page (chase-kiosk-helper.py, always http://127.0.0.1:8081) to
+			// /api/kiosk/session. `trustedOrigins` has no path/method scoping, so
+			// `kioskOriginScope` in src/hooks.server.ts rejects any other use of this exemption.
+			csrf: { trustedOrigins: ['http://127.0.0.1:8081'] },
 			adapter: adapter({ precompress: true })
 		}),
 		wsPlugin()

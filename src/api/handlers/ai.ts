@@ -1,7 +1,7 @@
 import { db } from '#api/db/db';
 import { makeAICall } from '#api/services/ai';
 import { schemaBuilder } from '#api/rumble';
-import { isGlobalAdmin } from '#api/services/authHelper';
+import { isDisplayKiosk, isGlobalAdmin } from '#api/services/authHelper';
 import { GraphQLError } from 'graphql';
 import z from 'zod';
 import { aiOutput } from './helpers/aiOutput';
@@ -55,6 +55,8 @@ async function chairsActiveConference(email: string) {
 }
 
 async function requireChairAccess(ctx: Context): Promise<void> {
+	// A query, so the kiosk write guard lets it through: refuse it here
+	if (isDisplayKiosk(ctx)) throw new GraphQLError('Displays cannot use AI features');
 	if (isGlobalAdmin(ctx)) return;
 	const user = ctx.mustBeLoggedIn();
 	if (!user.email) throw new GraphQLError('User email required');

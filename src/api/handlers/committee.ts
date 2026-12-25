@@ -9,10 +9,10 @@ import {
 } from '#api/rumble';
 import {
 	isAdminInConference,
-	isParticipantInConference,
 	isTeamInConference,
 	linkedDelegator,
-	SYNCED_CONFERENCE
+	SYNCED_CONFERENCE,
+	readableInConference
 } from '#api/services/authHelper';
 import {
 	assertFindFirstExists,
@@ -42,7 +42,7 @@ abilityBuilder.committee.allow('read').when(
 
 abilityBuilder.committee.allow('read').when((ctx) => {
 	return {
-		where: isParticipantInConference(ctx)
+		where: readableInConference(ctx)
 	};
 });
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { latchedBallotSession, liveVoteWithBallots, type BallotSession } from './votingSession';
 	import { presentationTally, type BallotPresentationProps } from './votingMath';
 
@@ -11,9 +11,10 @@
 
 	let { committeeId, committee, mode, children }: Props = $props();
 
-	// Await on its own line: inside the call, Svelte runs latchedBallotSession after the await
-	// outside the component's effect context, and its $effect throws effect_orphan
-	const live = await liveVoteWithBallots(committeeId);
+	// Its own statement: Svelte restores the component context after a top-level `await`, not
+	// after one nested in a call, and the latch creates an effect (effect_orphan otherwise).
+	// The live query binds to the committee once, as before
+	const live = await liveVoteWithBallots(untrack(() => committeeId));
 	const getSession = latchedBallotSession(live);
 	let session = $derived(getSession());
 

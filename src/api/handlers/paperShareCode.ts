@@ -7,7 +7,7 @@ import {
 	pubsub as rumblePubsub,
 	schemaBuilder
 } from '#api/rumble';
-import { isTeamInConference } from '#api/services/authHelper';
+import { isDisplayKiosk, isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
@@ -17,8 +17,9 @@ import { paperTeamOrCreator } from './helpers/paperAccess';
 const SHARE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const shareCodeGenerator = customAlphabet(SHARE_CODE_ALPHABET, 6);
 
-// the paper's team, creator and editors
+// the paper's team, creator and editors, never a display: a share code lets its holder edit
 abilityBuilder.paperShareCode.allow('read').when((ctx) => {
+	if (isDisplayKiosk(ctx)) return undefined;
 	const { user, rules } = paperTeamOrCreator(ctx);
 	return {
 		where: {

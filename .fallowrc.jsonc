@@ -11,7 +11,8 @@
 	],
 	// The release image starts `node ./server.js` (see the Dockerfile), copied from src/server.js:
 	// it wraps adapter-node's build output with the WebSocket upgrade, so nothing imports it.
-	"entry": ["src/server.js"],
+	// The kiosk e2e server preloads outage.mjs through NODE_OPTIONS (playwright.kiosk.config.ts).
+	"entry": ["src/server.js", "e2e/kiosk/outage.mjs"],
 	// Never imported, so fallow cannot see why it is listed. Verified before suppressing; do not
 	// "clean it up": it pins the brace-expansion minimatch resolves to a release with the DoS fix
 	// (see .trivyignore).

@@ -9,9 +9,9 @@ import {
 } from '#api/rumble';
 import {
 	isAdminInConference,
-	isParticipantInConference,
 	linkedDelegator,
-	SYNCED_CONFERENCE
+	SYNCED_CONFERENCE,
+	readableInConference
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
@@ -28,7 +28,7 @@ abilityBuilder.conferenceMember.allow('read').when(
 
 abilityBuilder.conferenceMember.allow('read').when((ctx) => {
 	return {
-		where: isParticipantInConference(ctx)
+		where: readableInConference(ctx)
 	};
 });
 

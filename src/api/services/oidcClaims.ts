@@ -16,7 +16,7 @@ function asString(value: unknown): string | undefined {
  * Normalize OIDC claims from different providers into a consistent shape.
  * Logto uses `username` instead of `preferred_username` and `name` instead of `family_name`/`given_name`.
  */
-function normalizeOIDCClaims(claims: Record<string, unknown>): NormalizedOIDCClaims {
+export function normalizeOIDCClaims(claims: Record<string, unknown>): NormalizedOIDCClaims {
 	const sub = asString(claims.sub);
 	if (!sub) {
 		throw new Error('OIDC claim "sub" is missing or invalid');
@@ -67,10 +67,12 @@ export function userRowOfClaims({
 	if (!normalized.email) {
 		throw new Error('OIDC claim "email" is missing');
 	}
+	// In lower case, as conference users are stored: the provider may keep the typed spelling
+	const email = normalized.email.toLowerCase();
 	const fields = {
 		locale: normalized.locale ?? defaultLocale,
-		preferredUsername: normalized.preferred_username ?? normalized.email,
-		email: normalized.email,
+		preferredUsername: normalized.preferred_username ?? email,
+		email,
 		familyName: normalized.family_name ?? '',
 		givenName: normalized.given_name ?? ''
 	};

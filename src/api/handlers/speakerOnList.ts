@@ -4,7 +4,7 @@ import { db, schema } from '#api/db/db';
 import { eq } from 'drizzle-orm';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { SpeakersListRef } from './speakersList';
-import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
+import { isTeamInConference, readableInConference } from '#api/services/authHelper';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { SERIALIZABLE, type HandlerContext, type Transaction } from './helpers/scopedLookups';
 import {
@@ -31,7 +31,7 @@ abilityBuilder.speakerOnList.allow('read').when((ctx) => {
 		where: {
 			speakersList: {
 				agendaItem: {
-					committee: isParticipantInConference(ctx)
+					committee: readableInConference(ctx)
 				}
 			}
 		}

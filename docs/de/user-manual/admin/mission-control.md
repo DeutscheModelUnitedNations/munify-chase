@@ -54,4 +54,6 @@ Gremiendaten aktualisieren sich live, die Statistiken werden jede Minute neu gel
 
 Standardmäßig zeigt Mission Control die Kacheln unter **Gerade jetzt** sowie **Bisher heute**, **Kürzlich verabschiedet**, **Knappste Abstimmung heute** und **Längste Rede heute**. Klicke auf den Regler-Knopf neben der Uhr und hake die Kacheln an, die dieser Bildschirm zeigen soll. Diagramme wie **Redezeit nach Region** bieten unter ihrem Haken einen Diagrammtyp zur Auswahl. Die Auswahl wird im Browser gespeichert, richte sie also einmal auf dem Rechner am Beamer ein.
 
+„Heute“ beginnt um Mitternacht in der Zeitzone dieses Browsers. Um Mission Control auf einem Bildschirm im Raum oder auf dem Flur zu zeigen, nutze eine [Anzeige](./displays). Sie hat ihre eigene Kachelauswahl.
+
 Verabschiedet ein Gremium eine Resolution, feiert Mission Control 45 Sekunden lang mit Konfetti und einem Banner.

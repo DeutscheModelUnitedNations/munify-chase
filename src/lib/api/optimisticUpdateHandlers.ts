@@ -9,6 +9,7 @@ import { nanoid } from '#lib/helpers/nanoid';
 import { getServerTime } from '#lib/state/serverClock.svelte';
 import { calculateMajority } from '#lib/utils/majorities';
 import { compareSpeakers } from '#lib/helpers/speakerSort';
+import { schema } from './rumbleClient/schema';
 
 // Optimistic / updates handlers that mirror the server resolvers in src/api/handlers.
 // The goal is to keep the cache aligned with what the server will eventually return so
@@ -2082,7 +2083,33 @@ function dropClauseVotes({
 	}
 }
 
+/**
+ * Each live list's push becomes its Query twin too. liveQuery merges the page's query, cached
+ * re-runs of it and the subscription into one stream; graphcache keeps a subscription's list
+ * under Subscription only, so a re-run would bring back the list from page load (a withdrawn
+ * request on every presentation that did not make the change). Single entities are shared
+ * through their keys already.
+ */
+function liveListsToQuery(): NonNullable<UpdatesConfig['Subscription']> {
+	const subscription = schema.__schema.types.find((t) => t.name === 'Subscription');
+	const fields = subscription && 'fields' in subscription ? subscription.fields : [];
+	return Object.fromEntries(
+		fields.map(({ name }) => [
+			name,
+			(result: Record<string, unknown>, args: FieldArgs, cache: Cache) => {
+				const list = result[name];
+				if (!Array.isArray(list)) return;
+				const keys = list.map((item) => cache.keyOfEntity(item));
+				// Unkeyed results (stats) live embedded in their parent, there is nothing to share
+				if (keys.some((key) => !key)) return;
+				cache.link('Query', name, args, keys);
+			}
+		])
+	);
+}
+
 export const updates: UpdatesConfig = {
+	Subscription: liveListsToQuery(),
 	Mutation: {
 		// ---------------------------------------------------------------
 		// agendaItem

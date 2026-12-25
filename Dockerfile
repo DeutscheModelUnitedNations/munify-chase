@@ -41,14 +41,15 @@ ARG VERSION
 ENV PUBLIC_VERSION=$VERSION
 ARG SHA
 ENV PUBLIC_SHA=$SHA
-COPY --from=builder /build/staging/build .
-COPY ./drizzle ./drizzle/
-COPY ./drizzle.config.ts .
-COPY ./src/api/db/schema.ts ./src/api/db/schema.ts
-COPY --from=runtime-dependencies /build/dependencies .
-COPY ./src/server.js ./server.js
+# Owned on copy: a `chown -R` afterwards would store every file a second time
+RUN chown node:node .
+COPY --chown=node:node --from=builder /build/staging/build .
+COPY --chown=node:node ./drizzle ./drizzle/
+COPY --chown=node:node ./drizzle.config.ts .
+COPY --chown=node:node ./src/api/db/schema.ts ./src/api/db/schema.ts
+COPY --chown=node:node --from=runtime-dependencies /build/dependencies .
+COPY --chown=node:node ./src/server.js ./server.js
 
-RUN chown -R node:node .
 USER node
 ENV NODE_ENV=production
 EXPOSE 3000/tcp

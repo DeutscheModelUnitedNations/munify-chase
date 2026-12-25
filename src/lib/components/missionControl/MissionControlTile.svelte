@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { fillsCell } from './fillLayout';
 
 	interface Props {
 		/** Uppercase card heading — omit for tiles that don't need one (e.g. attendance). */
@@ -10,6 +11,8 @@
 	}
 
 	let { title, center = false, children }: Props = $props();
+
+	const fill = fillsCell();
 </script>
 
 <!--
@@ -17,7 +20,7 @@
 	has one) uses the exact same font/size — previously each tile hand-rolled
 	its own heading and they drifted out of sync.
 -->
-<div class="card bg-base-100 shadow-sm">
+<div class="card bg-base-100 shadow-sm {fill ? 'h-full min-h-0' : ''}">
 	<div
 		class="card-body flex min-h-0 flex-1 flex-col gap-3 overflow-hidden {center
 			? 'items-center justify-center text-center'

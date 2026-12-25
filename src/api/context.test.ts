@@ -2,11 +2,15 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { OidcProviderUnavailableError } from '@m1212e/oidc';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { processTokens } = vi.hoisted(() => ({ processTokens: vi.fn() }));
+const { processTokens, isDisplaySessionLive } = vi.hoisted(() => ({
+	processTokens: vi.fn(),
+	isDisplaySessionLive: vi.fn()
+}));
 
 vi.mock('$app/env/private', () => ({ OIDC_ROLE_CLAIM: 'roles' }));
 vi.mock('$app/env/public', () => ({ PUBLIC_OIDC_AUTHORITY: 'https://idp.example' }));
 vi.mock('./services/OIDC', () => ({ OIDC: { core: { processTokens } } }));
+vi.mock('./services/kioskOIDC', () => ({ isDisplaySessionLive }));
 
 const { context } = await import('./context');
 const { SYNTHETIC_EVENT_FIELD } = await import('./services/syntheticRequestEvent');
@@ -16,14 +20,16 @@ type Oidc = NonNullable<RequestEvent['locals']['oidc']>;
 function event({
 	oidc,
 	linkCaller,
+	isKioskSession,
 	headers = {}
 }: {
 	oidc?: Partial<Oidc>;
 	linkCaller?: boolean;
+	isKioskSession?: boolean;
 	headers?: Record<string, string>;
 }) {
 	return {
-		locals: { oidc, linkCaller },
+		locals: { oidc, linkCaller, isKioskSession },
 		request: new Request('https://chase.example', { headers })
 	} as unknown as RequestEvent;
 }
@@ -37,6 +43,7 @@ const session = (claims: Record<string, unknown> = {}) =>
 
 beforeEach(() => {
 	processTokens.mockReset();
+	isDisplaySessionLive.mockReset();
 });
 
 describe('context', () => {
@@ -89,6 +96,14 @@ describe('context', () => {
 		test('is false when the provider refuses the token', async () => {
 			processTokens.mockImplementation(() => Promise.reject(new Error('expired')));
 			expect(await context(event({ oidc: session() })).isSessionLive()).toBe(false);
+		});
+
+		test("checks a display's session with the display client", async () => {
+			isDisplaySessionLive.mockResolvedValue(true);
+			const ctx = context(event({ oidc: session(), isKioskSession: true }));
+			expect(await ctx.isSessionLive()).toBe(true);
+			expect(isDisplaySessionLive).toHaveBeenCalledWith({ accessToken: 'token' });
+			expect(processTokens).not.toHaveBeenCalled();
 		});
 
 		test('throws when the provider cannot be reached', async () => {

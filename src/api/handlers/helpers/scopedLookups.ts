@@ -21,9 +21,16 @@ export async function findUpdatableConference(ctx: HandlerContext, conferenceId:
 		.then(assertFindFirstExists);
 }
 
-/** The committee, if the caller may change it; NOT_FOUND otherwise. */
-export async function findUpdatableCommittee(ctx: HandlerContext, committeeId: string) {
-	return db.query.committee
+/**
+ * The committee, if the caller may change it; NOT_FOUND otherwise. Inside a transaction pass its
+ * `tx`, or the lookup waits for a second pool connection while holding the first.
+ */
+export async function findUpdatableCommittee(
+	ctx: HandlerContext,
+	committeeId: string,
+	conn: typeof db | Transaction = db
+) {
+	return conn.query.committee
 		.findFirst(
 			(await ctx.abilities.committee.filter('update')).merge({ where: { id: committeeId } }).query
 				.single

@@ -72,14 +72,16 @@ schemaBuilder.mutationFields((t) => {
 						agendaItemId: res.id,
 						id: args.speakersListId ?? nanoid(),
 						type: 'SPEAKERS_LIST',
-						speakingTime: 180
+						speakingTime: 180,
+						timeLeft: 180
 					});
 
 					await tx.insert(schema.speakersList).values({
 						agendaItemId: res.id,
 						id: args.commentListId ?? nanoid(),
 						type: 'COMMENT_LIST',
-						speakingTime: 30
+						speakingTime: 30,
+						timeLeft: 30
 					});
 
 					return await tx.query.agendaItem

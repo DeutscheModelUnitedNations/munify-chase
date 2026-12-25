@@ -194,13 +194,10 @@ in
       # below), so Chromium can never see the user gesture its default
       # autoplay policy requires before letting a page's Web Audio API make
       # sound (the resolution-adoption "gong" — see AdoptionConfetti.svelte
-      # — otherwise plays silently forever on kiosk). A wildcard rather than
-      # an exact-origin pattern deliberately sidesteps the URL-pattern
-      # scheme-matching bugs noted below (URLBlocklist/URLAllowlist) — this
-      # Chromium only ever navigates between the local bootstrap page and
-      # the CHASE origin anyway, so "everywhere" and "those two origins" are
-      # equivalent in practice here.
-      AutoplayAllowlist = [ "*" ];
+      # — otherwise plays silently forever on kiosk). Not AutoplayAllowlist:
+      # Chromium skips a bare "*" in it. This Chromium only ever navigates
+      # between the local bootstrap page and the CHASE origin anyway.
+      AutoplayAllowed = true;
 
       # Account/profile/sync surfaces: this Chromium is a single anonymous
       # kiosk session with no Google account, ever — deny sign-in so nothing
@@ -248,7 +245,7 @@ in
     # --- Audio (needed for the resolution-adoption "gong", AdoptionConfetti.
     # svelte) --------------------------------------------------------------
     # This image had no audio server configured at all before the gong: a
-    # display-only kiosk never needed one. AutoplayAllowlist above only
+    # display-only kiosk never needed one. AutoplayAllowed above only
     # clears Chromium's *policy* objection to playing sound with no user
     # gesture — without a running sound server for it to hand audio to,
     # Chromium's Web Audio output has nowhere to go and just plays into a

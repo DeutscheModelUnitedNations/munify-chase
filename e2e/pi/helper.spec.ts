@@ -91,6 +91,20 @@ test("a display keeps its WiFi while the venue's internet is out", async ({ worl
 	expect(world.deviceGrants).toBe(0);
 });
 
+test.describe('a display on a cable', () => {
+	test.use({ pi: { saved: false, cable: true, identity: false } });
+
+	test('does not ask for a WiFi when switched on while only the sign-in is down', async ({
+		world
+	}) => {
+		await expect.poll(world.screen, { timeout: 20_000 }).toContain('the sign-in service');
+		expect(world.commands()).not.toContain('device wifi hotspot');
+
+		world.setIdentity(true);
+		await expect.poll(world.screen, { timeout: 20_000 }).toContain(SESSION);
+	});
+});
+
 test('the saved WiFi is not retried under someone setting up another', async ({ world, page }) => {
 	await expect.poll(world.screen).toContain(SESSION);
 	world.setVenue(false);

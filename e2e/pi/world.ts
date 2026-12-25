@@ -46,10 +46,17 @@ exit 0
 export type World = Awaited<ReturnType<typeof startWorld>>;
 
 /**
- * A Pi signed in and registered as a display, joined to the venue's WiFi, unless told otherwise.
+ * A Pi signed in and registered as a display, joined to the venue's WiFi, unless told otherwise
+ * (`cable`: online without any WiFi,
+ * `identity`: whether the sign-in provider answers).
  * `chase` answers /api/kiosk/status and may be replaced at any time.
  */
-export async function startWorld({ signedIn = true, saved = true } = {}) {
+export async function startWorld({
+	signedIn = true,
+	saved = true,
+	cable = false,
+	identity = true
+} = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'chase-pi-'));
 	const at = (name: string) => join(dir, name);
 	const has = (name: string) => existsSync(at(name));
@@ -69,6 +76,7 @@ export async function startWorld({ signedIn = true, saved = true } = {}) {
 		writeFileSync(at('saved'), 'Venue');
 		set('joined');
 	}
+	if (cable) set('joined');
 	writeFileSync(
 		at('state/state.json'),
 		JSON.stringify({
@@ -104,6 +112,7 @@ export async function startWorld({ signedIn = true, saved = true } = {}) {
 			return world.chase(res);
 		}
 		if (url.origin === IDP) {
+			if (!identity) return void req.socket.destroy();
 			if (url.pathname === '/device') {
 				world.deviceGrants++;
 				return json({
@@ -195,6 +204,8 @@ export async function startWorld({ signedIn = true, saved = true } = {}) {
 		},
 		/** The internet behind the venue's WiFi, which itself stays up */
 		setUplink: (on: boolean) => void (uplink = on),
+		/** The sign-in provider, while everything else on the internet answers */
+		setIdentity: (on: boolean) => void (identity = on),
 		stop: async () => {
 			helper.kill('SIGKILL');
 			proxy.closeAllConnections();

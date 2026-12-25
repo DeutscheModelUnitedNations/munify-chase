@@ -39,7 +39,7 @@
 	committees={conference?.committees ?? []}
 	fitScreen
 >
-	<main id="main-content" tabindex="-1" class="min-h-0 flex-1">
+	<div class="min-h-0 flex-1">
 		{#if conference}
 			<MissionControlGrid
 				conference={conference as unknown as MissionControlConference}
@@ -49,5 +49,5 @@
 				timezone={timezone ?? undefined}
 			/>
 		{/if}
-	</main>
+	</div>
 </KioskFrame>

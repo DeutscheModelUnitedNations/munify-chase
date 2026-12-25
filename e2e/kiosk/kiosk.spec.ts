@@ -13,7 +13,8 @@ import {
 	kioskTokens,
 	newIdentity,
 	openDisplay,
-	pairDisplay
+	pairDisplay,
+	sql
 } from './helpers';
 
 // A Pi display from pairing to mission control: the kiosk signs in as a display (the token
@@ -76,12 +77,49 @@ test('a display pairs, shows mission control with its own tiles, and can be revo
 	expect(await scrolls(kiosk)).toBe(false);
 	expect(await violations(kiosk)).toEqual([]);
 
+	// The figures are a minute old at most: a refresh shows the new ones, not the last ones again
+	const delegates = async () => {
+		const pulse = await graphql(
+			admin,
+			`{ missionControlPulse(conferenceId: "${conferenceId}") { conferenceOverview { totalDelegates } } }`
+		);
+		return pulse.missionControlPulse.conferenceOverview.totalDelegates as number;
+	};
+	const { rows } = await sql('select id from conference where title = $1', [CONFERENCE]);
+	const conferenceId = rows[0].id;
+	await kiosk.clock.install();
+	await kiosk.reload();
+	await expect(kiosk.getByRole('heading', { name: 'Conference at a glance' })).toBeVisible({
+		timeout: 30_000
+	});
+	const before = await delegates();
+	await expect(kiosk.getByText(String(before), { exact: true })).toBeVisible({ timeout: 30_000 });
+	await sql(
+		`with seat as (
+		   insert into representation (id, conference_id, name, type)
+		   values ('e2epulse', $1, 'Newly arrived', 'DELEGATION') returning id)
+		 insert into committee_member (id, committee_id, representation_id)
+		 select 'e2epulse', c.id, seat.id from seat, committee c
+		 where c.conference_id = $1 and c.abbreviation = 'GV'`,
+		[conferenceId]
+	);
+	// The server keeps its answer for half a minute
+	await expect.poll(delegates, { timeout: 45_000, intervals: [2_000] }).toBe(before + 1);
+	await kiosk.clock.fastForward(60_000);
+	await expect(kiosk.getByText(String(before + 1), { exact: true })).toBeVisible();
+
+	// The organizer's page is as accessible, and says which display was scanned
+	expect(await violations(admin)).toEqual([]);
+	await expect(admin.getByRole('main')).toHaveCount(1);
+	await expect(row).toHaveAttribute('aria-current', 'true');
+
 	// Revoking takes the conference off the screen
 	await row.getByRole('button', { name: 'Revoke' }).click();
 	await expect(kiosk.getByRole('heading', { name: 'Display revoked' })).toBeVisible({
 		timeout: 30_000
 	});
 	await expect(kiosk.getByRole('heading', { name: 'GV', exact: true })).toHaveCount(0);
+	await expect(kiosk.getByRole('main')).toHaveCount(1);
 });
 
 test("a display reads what its committee's screen shows, and nobody's account", async ({

@@ -66,8 +66,8 @@ export function browserTimezone(): string | undefined {
 	}
 }
 
-async function fetchPulse(conferenceId: string, timezone: string | undefined) {
-	return (await client.query.missionControlPulse({
+function fetchPulse(conferenceId: string, timezone: string | undefined) {
+	return client.query.missionControlPulse({
 		__args: { conferenceId, timezone },
 		heartbeat: {
 			speechesToday: true,
@@ -118,7 +118,7 @@ async function fetchPulse(conferenceId: string, timezone: string | undefined) {
 		papersAwaitingVote: true,
 		papersPerCommittee: { committeeAbbreviation: true, committeeName: true, paperCount: true },
 		speakingByListType: { listType: true, totalSeconds: true, speechCount: true }
-	})) as unknown as InsightPulse | null;
+	})!;
 }
 
 const PULSE_INTERVAL_MS = 60_000;
@@ -134,16 +134,25 @@ export function livePulse(
 	/** IANA name of the timezone whose midnight starts "today" */
 	timezone: string | undefined
 ): { readonly current: InsightPulse | null } {
-	let pulse = $state<InsightPulse | null>(null);
+	let pulse = $state.raw<InsightPulse | null>(null);
 	onMount(() => {
-		const refresh = () =>
-			fetchPulse(conferenceId, timezone).then(
-				(next) => (pulse = next),
-				(error) => console.error('Failed to refresh mission control pulse', error)
-			);
-		void refresh();
+		let stop = () => {};
+		const refresh = () => {
+			stop();
+			const request = fetchPulse(conferenceId, timezone);
+			request.catch((error) => console.error('Failed to refresh mission control pulse', error));
+			// Awaiting it would answer with the figures cached a minute ago, and miss the fresh ones
+			stop = request.subscribe((next) => {
+				// The client hands out the same object every time, which would not count as a change
+				if (next) pulse = { ...(next as unknown as InsightPulse) };
+			});
+		};
+		refresh();
 		const id = setInterval(refresh, PULSE_INTERVAL_MS);
-		return () => clearInterval(id);
+		return () => {
+			clearInterval(id);
+			stop();
+		};
 	});
 	return {
 		get current() {

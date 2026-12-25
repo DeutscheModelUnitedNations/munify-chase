@@ -1657,22 +1657,21 @@ def main() -> None:
             # Only the sign-in service (PROVISION_PROBE_URL) failing while the
             # internet answers is an outage there, not a dead network: keep
             # waiting instead of asking for another WiFi.
+            # That goes for a display on a cable as well, which has no WiFi saved.
             identity_outage = (
-                not no_saved_network
-                and consecutive_failures >= PROVISION_FAILURE_THRESHOLD
-                and internet_reachable()
-            )
+                no_saved_network or consecutive_failures >= PROVISION_FAILURE_THRESHOLD
+            ) and internet_reachable()
             if identity_outage:
                 print(
                     "chase-kiosk-helper: internet reachable but not the sign-in "
-                    "service, keeping the saved WiFi",
+                    "service, keeping the network",
                     flush=True,
                 )
                 write_page(
                     reconnecting_page(
                         consecutive_failures,
                         PROVISION_PROBE_INTERVAL,
-                        "the sign-in service isn't answering, the WiFi works",
+                        "the sign-in service isn't answering, the network works",
                     )
                 )
                 time.sleep(PROVISION_PROBE_INTERVAL)

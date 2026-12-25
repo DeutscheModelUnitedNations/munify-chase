@@ -152,75 +152,81 @@
 	<title>{m.displayKioskTitle()} - MUNify CHASE</title>
 </svelte:head>
 
-{#if !deviceId}
-	<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-4 p-8">
-		<i aria-hidden="true" class="ph-duotone ph-monitor text-base-content/40 text-7xl"></i>
-		<h1 class="m-0 text-3xl font-bold">{m.displayKioskNotConfigured()}</h1>
-	</div>
-{:else if presentationCommitteeId}
-	<!-- Force a remount on committee change: CommitteePresentation's live query
+<main id="main-content" tabindex="-1">
+	{#if !deviceId}
+		<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-4 p-8">
+			<i aria-hidden="true" class="ph-duotone ph-monitor text-base-content/40 text-7xl"></i>
+			<h1 class="m-0 text-3xl font-bold">{m.displayKioskNotConfigured()}</h1>
+		</div>
+	{:else if presentationCommitteeId}
+		<!-- Force a remount on committee change: CommitteePresentation's live query
 	     binds to its committeeId prop only once at mount (a single, never-
 	     reassigned `client.liveQuery.*` const — see the note on `device`
 	     above), so switching the assignment to a different committee needs a
 	     fresh instance rather than an in-place prop update. -->
-	{#key presentationCommitteeId}
-		<CommitteePresentation
-			committeeId={presentationCommitteeId}
-			playAdoptionSound
-			timezone={device?.timezone ?? undefined}
-		/>
-	{/key}
-{:else if missionControlConferenceId}
-	<!-- Remount for another conference or timezone: the live query and the "today" of the
+		{#key presentationCommitteeId}
+			<CommitteePresentation
+				committeeId={presentationCommitteeId}
+				playAdoptionSound
+				timezone={device?.timezone ?? undefined}
+			/>
+		{/key}
+	{:else if missionControlConferenceId}
+		<!-- Remount for another conference or timezone: the live query and the "today" of the
 	     figures bind to them once, as with CommitteePresentation above -->
-	{#key `${missionControlConferenceId}:${device?.timezone ?? ''}`}
-		<KioskMissionControl
-			conferenceId={missionControlConferenceId}
-			selection={missionControlSelection}
+		{#key `${missionControlConferenceId}:${device?.timezone ?? ''}`}
+			<KioskMissionControl
+				conferenceId={missionControlConferenceId}
+				selection={missionControlSelection}
+				timezone={device?.timezone}
+			/>
+		{/key}
+	{:else if assignedConference}
+		<KioskFrame
+			title={assignedConference.title}
 			timezone={device?.timezone}
-		/>
-	{/key}
-{:else if assignedConference}
-	<KioskFrame
-		title={assignedConference.title}
-		timezone={device?.timezone}
-		committees={assignedConference.committees ?? []}
-	>
-		<CommitteeGrid
-			conference={assignedConference as unknown as ConferenceData}
-			environment="SPECTATOR"
-			timezone={device?.timezone ?? undefined}
-		/>
-	</KioskFrame>
-{:else}
-	<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-6 p-8">
-		{#if device?.revoked}
-			<i aria-hidden="true" class="ph-duotone ph-prohibit text-error text-7xl"></i>
-			<h1 class="m-0 text-3xl font-bold">{m.displayRevokedHeadline()}</h1>
-			<p class="text-base-content/70 m-0 max-w-md text-center">{m.displayRevokedBody()}</p>
-		{:else}
-			<h1 class="m-0 text-3xl font-bold">{m.displayPairHeadline()}</h1>
-			<p class="text-base-content/70 m-0 max-w-md text-center">{m.displayPairBody()}</p>
-			{#if qrDataUrl}
-				<img src={qrDataUrl} alt="QR" class="bg-base-100 size-[480px] rounded-2xl p-4 shadow-sm" />
+			committees={assignedConference.committees ?? []}
+		>
+			<CommitteeGrid
+				conference={assignedConference as unknown as ConferenceData}
+				environment="SPECTATOR"
+				timezone={device?.timezone ?? undefined}
+			/>
+		</KioskFrame>
+	{:else}
+		<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-6 p-8">
+			{#if device?.revoked}
+				<i aria-hidden="true" class="ph-duotone ph-prohibit text-error text-7xl"></i>
+				<h1 class="m-0 text-3xl font-bold">{m.displayRevokedHeadline()}</h1>
+				<p class="text-base-content/70 m-0 max-w-md text-center">{m.displayRevokedBody()}</p>
+			{:else}
+				<h1 class="m-0 text-3xl font-bold">{m.displayPairHeadline()}</h1>
+				<p class="text-base-content/70 m-0 max-w-md text-center">{m.displayPairBody()}</p>
+				{#if qrDataUrl}
+					<img
+						src={qrDataUrl}
+						alt="QR"
+						class="bg-base-100 size-[480px] rounded-2xl p-4 shadow-sm"
+					/>
+				{/if}
+				{#if pairUrlBase}
+					<div class="flex flex-col items-center gap-1">
+						<span class="text-base-content/50 text-xs font-bold uppercase tracking-widest">
+							{m.displayPairUrl()}
+						</span>
+						<code class="text-base-content/80 text-sm break-all">{pairUrlBase}</code>
+					</div>
+				{/if}
 			{/if}
-			{#if pairUrlBase}
-				<div class="flex flex-col items-center gap-1">
-					<span class="text-base-content/50 text-xs font-bold uppercase tracking-widest">
-						{m.displayPairUrl()}
-					</span>
-					<code class="text-base-content/80 text-sm break-all">{pairUrlBase}</code>
-				</div>
-			{/if}
-		{/if}
-		<div class="bg-base-100 rounded-box flex flex-col items-center gap-1 px-6 py-4 shadow-sm">
-			<span class="text-base-content/50 text-xs font-bold uppercase tracking-widest">
-				{m.displayDeviceId()}
-			</span>
-			<code class="text-2xl font-bold tracking-wider">{deviceId}</code>
+			<div class="bg-base-100 rounded-box flex flex-col items-center gap-1 px-6 py-4 shadow-sm">
+				<span class="text-base-content/50 text-xs font-bold uppercase tracking-widest">
+					{m.displayDeviceId()}
+				</span>
+				<code class="text-2xl font-bold tracking-wider">{deviceId}</code>
+			</div>
 		</div>
-	</div>
-{/if}
+	{/if}
+</main>
 
 <style>
 	/* The kiosk appliance has no pointer input at all (module.nix disables

@@ -321,7 +321,7 @@
 </svelte:head>
 
 {#if authorized}
-	<div class="bg-base-200 min-h-screen p-4 sm:p-8">
+	<main id="main-content" tabindex="-1" class="bg-base-200 min-h-screen p-4 sm:p-8">
 		<div class="mx-auto w-full max-w-5xl">
 			<h1 class="mb-2 text-3xl font-bold tracking-tight">{m.displaysManage()}</h1>
 			<p class="text-base-content/60 mb-6 text-sm">{m.displaysAdminOnlyHint()}</p>
@@ -347,10 +347,15 @@
 							{#each devices ?? [] as d (d.id)}
 								{@const draft = drafts[d.id]}
 								{#if draft}
-									<tr class={d.id === focusId ? 'bg-warning/10' : ''}>
+									<!-- The display whose QR code was scanned -->
+									<tr
+										class={d.id === focusId ? 'bg-warning/10 border-l-warning border-l-4' : ''}
+										aria-current={d.id === focusId ? 'true' : undefined}
+									>
 										<td class="align-top">
 											<input
 												class="input input-sm input-bordered w-44"
+												aria-label={m.displaysNamePlaceholder()}
 												placeholder={m.displaysNamePlaceholder()}
 												bind:value={draft.name}
 											/>
@@ -365,6 +370,7 @@
 											<div class="flex flex-col gap-2">
 												<select
 													class="select select-sm select-bordered w-56"
+													aria-label={m.displaysSelectConference()}
 													bind:value={draft.conferenceId}
 													onchange={() => conferencePicked(draft)}
 													disabled={!isGlobalAdminUser && !canClaim(d)}
@@ -383,6 +389,7 @@
 												/>
 												<select
 													class="select select-sm select-bordered w-56"
+													aria-label={m.language()}
 													bind:value={draft.locale}
 												>
 													<option value="">{m.displaysDefaultLanguage()}</option>
@@ -392,6 +399,7 @@
 												</select>
 												<select
 													class="select select-sm select-bordered w-56"
+													aria-label={m.displaysTimezone()}
 													bind:value={draft.timezone}
 												>
 													<option value="">{m.displaysDefaultTimezone()}</option>
@@ -427,17 +435,25 @@
 				</div>
 			{/if}
 		</div>
-	</div>
+	</main>
 {:else if isKioskUser}
-	<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-4 p-8">
+	<main
+		id="main-content"
+		tabindex="-1"
+		class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-4 p-8"
+	>
 		<i aria-hidden="true" class="ph-duotone ph-monitor text-base-content/40 text-7xl"></i>
 		<h1 class="m-0 text-3xl font-bold">{m.displaysKioskAccountHeadline()}</h1>
 		<p class="text-base-content/70 m-0 max-w-md text-center">{m.displaysKioskAccountBody()}</p>
-	</div>
+	</main>
 {:else}
-	<div class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-4 p-8">
+	<main
+		id="main-content"
+		tabindex="-1"
+		class="bg-base-200 flex min-h-screen flex-col items-center justify-center gap-4 p-8"
+	>
 		<i aria-hidden="true" class="ph-duotone ph-lock text-base-content/40 text-7xl"></i>
 		<h1 class="m-0 text-3xl font-bold">{m.displaysPermissionDeniedHeadline()}</h1>
 		<p class="text-base-content/70 m-0 max-w-md text-center">{m.displaysPermissionDeniedBody()}</p>
-	</div>
+	</main>
 {/if}

@@ -76,9 +76,27 @@ jobs:
   # Accessibility (e2e/accessibility.spec.ts): axe-core and the keyboard paths in a real browser,
   # over the public pages and the offline demo conference. They need no seeded rows and no sign
   # in, so an empty, migrated database does. The OIDC provider is the oidc-mock the dev server
-  # starts itself. The kiosk suite (e2e/kiosk) follows with its own seeded database.
-  e2e:
+  # starts itself. The other parts are the Pi display's. Side by side, each on a runner of its own:
+  # they bring their own servers, and one takes the sign-in provider offline.
+  e2e-part:
+    name: e2e (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: accessibility
+            run: bun run test:e2e
+          # The Pi display kiosk, signed in as a display, against its own seeded chase_e2e database
+          # and dev server (playwright.kiosk.config.ts). The longest suite, so split in two,
+          # by whole files
+          - name: kiosk-1
+            run: bun run test:e2e:kiosk --shard=1/2
+          - name: kiosk-2
+            run: bun run test:e2e:kiosk --shard=2/2
+          # The Pi's own helper script, against stand-ins for the network, CHASE and the provider
+          - name: pi
+            run: bun run test:e2e:pi
     services:
       postgres:
         image: postgres
@@ -103,20 +121,22 @@ jobs:
       - run: bunx svelte-kit sync
       - run: bun run db:migrate
       - run: bunx playwright install --with-deps chromium
-      - run: bun run test:e2e
-      # The Pi display kiosk, signed in as a display, against its own seeded chase_e2e database
-      # and dev server (playwright.kiosk.config.ts), on the same postgres service
-      - run: bun run test:e2e:kiosk
-        if: ${{ !cancelled() }}
-      # The Pi's own helper script, against stand-ins for the network, CHASE and the provider
-      - run: bun run test:e2e:pi
-        if: ${{ !cancelled() }}
+      - run: ${{ matrix.run }}
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.name }}
           path: test-results/
           retention-days: 7
+
+  # The parts' verdict under one name, which publish waits for
+  e2e:
+    needs: [e2e-part]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - if: ${{ needs.e2e-part.result != 'success' }}
+        run: exit 1
 
   # A release's migrations must apply to the data the release before left behind, not only to an
   # empty database: scripts/migrationUpgrade.sh migrates and seeds (dev.yaml) a database with the

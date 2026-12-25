@@ -9,8 +9,9 @@ const PORT = Number(process.env.E2E_PORT ?? 4180);
 
 export default defineConfig({
 	testDir: './e2e',
-	// The kiosk suite needs a seeded database and its own server: playwright.kiosk.config.ts
-	testIgnore: 'kiosk/**',
+	// The Pi display's suites have configs of their own: playwright.kiosk.config.ts, which needs a
+	// seeded database, and playwright.pi.config.ts
+	testIgnore: ['kiosk/**', 'pi/**'],
 	fullyParallel: true,
 	retries: process.env.CI ? 1 : 0,
 	reporter: process.env.CI ? 'github' : 'list',

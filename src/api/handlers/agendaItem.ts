@@ -55,7 +55,7 @@ schemaBuilder.mutationFields((t) => {
 					)
 					.then(assertFindFirstExists);
 
-				return await db.transaction(async (tx) => {
+				const created = await db.transaction(async (tx) => {
 					const res = await tx
 						.insert(schema.agendaItem)
 						.values({
@@ -65,8 +65,6 @@ schemaBuilder.mutationFields((t) => {
 						})
 						.returning()
 						.then(assertFirstEntryExists);
-
-					pubsub.updated(res.id);
 
 					await tx.insert(schema.speakersList).values({
 						agendaItemId: res.id,
@@ -92,6 +90,9 @@ schemaBuilder.mutationFields((t) => {
 						)
 						.then(assertFindFirstExists);
 				});
+
+				pubsub.created();
+				return created;
 			}
 		})
 	};

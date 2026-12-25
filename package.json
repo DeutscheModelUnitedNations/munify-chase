@@ -61,6 +61,7 @@
 		"@types/cookie": "^1.0.0",
 		"@types/pg": "^8.23.1",
 		"@types/qrcode": "^1.5.6",
+		"@types/sanitize-html": "^2.16.2",
 		"@types/ws": "^8.18.2",
 		"@urql/exchange-graphcache": "^9.0.3",
 		"@vitest/coverage-v8": "^5.1.2",
@@ -160,6 +161,7 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"preview": "vite preview",
 		"test": "vitest run",
+		"test:db": "vitest run --config vitest.db.config.ts",
 		"coverage": "vitest run --coverage",
 		"test:e2e": "playwright test",
 		"typecheck": "tsc --noEmit",
@@ -188,6 +190,7 @@
 		"ioredis": "^6.1.1",
 		"pg": "^8.23.1",
 		"pino": "^10.4.0",
+		"sanitize-html": "^2.19.0",
 		"vanilla-cookieconsent": "^3.3.1",
 		"ws": "^8.23.2"
 	},

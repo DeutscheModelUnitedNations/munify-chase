@@ -7,14 +7,14 @@ import {
 	pubsub as rumblePubsub,
 	schemaBuilder
 } from '#api/rumble';
-import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
+import { isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { eq } from 'drizzle-orm';
-import { paperWithAbility } from './helpers/paperAccess';
+import { paperWithAbility, paperVisibleTo } from './helpers/paperAccess';
 import { reviewItemChanges } from './helpers/amendmentReviewRules';
 
 abilityBuilder.amendmentReviewItem.allow('read').when((ctx) => {
-	return { where: { paper: { committee: isParticipantInConference(ctx) } } };
+	return { where: { paper: paperVisibleTo(ctx) } };
 });
 
 abilityBuilder.amendmentReviewItem.allow('update').when((ctx) => {

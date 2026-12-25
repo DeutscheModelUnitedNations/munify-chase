@@ -1,3 +1,4 @@
+import { browser } from '$app/env';
 import { client, type UserClaims } from '#lib/api/rumbleClient/client';
 import { urqlClient } from '#lib/api/client';
 import { isLocalConferenceActive, LOCAL_DEMO_GUEST_CLAIMS } from '#lib/state/localDemo.svelte';
@@ -12,7 +13,8 @@ export async function getCurrentUser() {
 		return LOCAL_DEMO_GUEST_CLAIMS;
 	}
 
-	if (!user) {
+	// Kept only in the browser: on the server this module is shared by everybody
+	if (!browser || !user) {
 		const result = await client.query.currentUserClaims({
 			id: true,
 			givenName: true,
@@ -22,6 +24,7 @@ export async function getCurrentUser() {
 			locale: true
 		});
 
+		if (!browser) return result;
 		user = result;
 	}
 	return user;

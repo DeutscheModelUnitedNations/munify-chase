@@ -1,16 +1,21 @@
 import { db, schema } from '#api/db/db';
 import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
-import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
+import { isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
-import { chairsCommittee, paperWithAbility, type ResolverContext } from './helpers/paperAccess';
+import {
+	chairsCommittee,
+	paperWithAbility,
+	type ResolverContext,
+	paperVisibleTo
+} from './helpers/paperAccess';
 import { assertSponsoringOpen, chairNamedMember } from './helpers/paperRules';
 
 abilityBuilder.paperSponsor.allow('read').when((ctx) => {
 	return {
 		where: {
-			paper: { committee: isParticipantInConference(ctx) }
+			paper: paperVisibleTo(ctx)
 		}
 	};
 });

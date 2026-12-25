@@ -12,7 +12,7 @@ import { assertFindFirstExists } from '@m1212e/rumble';
 import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
 import { GraphQLError } from 'graphql';
 import { customAlphabet } from 'nanoid';
-import { paperTeamOrCreator } from './helpers/paperAccess';
+import { paperTeamOrCreator, paperWithAbility } from './helpers/paperAccess';
 
 const SHARE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const shareCodeGenerator = customAlphabet(SHARE_CODE_ALPHABET, 6);
@@ -57,11 +57,7 @@ schemaBuilder.mutationFields((t) => ({
 			permission: t.arg({ type: permissionEnum, required: true })
 		},
 		resolve: async (query, _root, args, ctx) => {
-			await db.query.resolutionPaper.findFirst(
-				(await ctx.abilities.resolutionPaper.filter('update')).merge({
-					where: { id: args.paperId }
-				}).query.single
-			);
+			await paperWithAbility({ ctx, paperId: args.paperId, action: 'update' });
 
 			const code = await generateUniqueShareCode();
 

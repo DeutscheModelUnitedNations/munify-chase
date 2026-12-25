@@ -8,7 +8,6 @@ import {
 	schemaBuilder
 } from '#api/rumble';
 import {
-	isParticipantInConference,
 	isTeamInConference,
 	committeeMemberForPaper,
 	isAmendmentProposer
@@ -22,7 +21,7 @@ import {
 	yDocToJson,
 	replaceResolution
 } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
-import { paperWithAbility, type ResolverContext } from './helpers/paperAccess';
+import { paperWithAbility, type ResolverContext, paperVisibleTo } from './helpers/paperAccess';
 import { acceptedStatus, amendmentTargets, applyAmendment } from './helpers/amendmentRules';
 import { requiredSponsors } from './helpers/paperRules';
 import { countPresentDelegations } from './helpers/scopedLookups';
@@ -30,7 +29,7 @@ import { countPresentDelegations } from './helpers/scopedLookups';
 abilityBuilder.amendment.allow('read').when((ctx) => {
 	return {
 		where: {
-			paper: { committee: isParticipantInConference(ctx) }
+			paper: paperVisibleTo(ctx)
 		}
 	};
 });

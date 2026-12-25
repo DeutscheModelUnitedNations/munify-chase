@@ -14,12 +14,9 @@ import * as Y from 'yjs';
 import { db, schema } from '../db/db';
 import { REDIS_URL } from '$app/env/private';
 import type { Context } from '#api/context';
-import {
-	isParticipantInConference,
-	isPaperEditor,
-	isTeamInConference
-} from '#api/services/authHelper';
+import { isPaperEditor, isTeamInConference } from '#api/services/authHelper';
 import { authenticatedEvent } from '#api/services/auth';
+import { paperVisibleTo } from '#api/handlers/helpers/paperAccess';
 import { READ_ONLY_DOWNGRADE_STATELESS_MESSAGE } from '#lib/api/yjs/statelessMessages';
 import { detachFromDelegator } from '#api/services/link/detach';
 import { logger } from '#lib/logger';
@@ -35,7 +32,7 @@ const REAUTH_INTERVAL_MS = 30_000;
 
 // `ctx` is undefined when upgrade-time auth failed (native client without a
 // session cookie); onAuthenticate resolves it from the in-band Bearer token.
-export interface YjsConnectionContext {
+interface YjsConnectionContext {
 	ctx: Context | undefined;
 }
 
@@ -78,7 +75,7 @@ async function authorize(paperId: string, ctx: Context): Promise<AuthResult> {
 	const paper = await db.query.resolutionPaper.findFirst({
 		where: {
 			id: paperId,
-			committee: isParticipantInConference(ctx)
+			...paperVisibleTo(ctx)
 		}
 	});
 	if (!paper) return denied();

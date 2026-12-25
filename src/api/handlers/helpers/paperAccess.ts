@@ -1,7 +1,12 @@
 import { db } from '#api/db/db';
 import type { Context } from '#api/context';
 import type { schemaBuilder } from '#api/rumble';
-import { isTeamInConference } from '#api/services/authHelper';
+import {
+	isPaperAuthor,
+	isParticipantInConference,
+	isTeamInConference,
+	sessionUserId
+} from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
 
 export type ResolverContext = (typeof schemaBuilder)['$inferSchemaTypes']['Context'];
@@ -59,6 +64,22 @@ function chairedPaper({ ctx, paperId }: { ctx: ResolverContext; paperId: string 
 		where: { id: paperId, committee: isTeamInConference(ctx) },
 		columns: { id: true }
 	});
+}
+
+/**
+ * The papers the caller may read, as a filter: a working paper is its editors', its sponsors' and
+ * the team's, any other the whole conference's. For the document and all that hangs on a paper.
+ */
+export function paperVisibleTo(ctx: Context) {
+	const userId = sessionUserId(ctx);
+	return {
+		OR: [
+			{ committee: isTeamInConference(ctx) },
+			isPaperAuthor(ctx),
+			...(userId ? [{ sponsors: { committeeMember: { users: { user: { id: userId } } } } }] : []),
+			{ status: { ne: 'WORKING_PAPER' as const }, committee: isParticipantInConference(ctx) }
+		]
+	};
 }
 
 /**

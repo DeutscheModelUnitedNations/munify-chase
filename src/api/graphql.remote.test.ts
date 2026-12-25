@@ -50,4 +50,17 @@ describe('graphqlQuery', () => {
 		if (typeof run !== 'function') throw new Error('graphqlQuery is not a function');
 		await expect(run({ query, variables: {} })).rejects.toThrow('reached the resolvers');
 	});
+
+	it.each([
+		'mutation { deleteConference(id: "a") }',
+		'query A { me { id } } mutation B { deleteConference(id: "a") }',
+		'subscription { conferences { id } }'
+	])('refuses anything but a single query: %s', async (document) => {
+		event.requestUrl = 'http://localhost/_app/remote/abc/graphqlQuery';
+		const run: unknown = graphqlQuery;
+		if (typeof run !== 'function') throw new Error('graphqlQuery is not a function');
+		await expect(run({ query: gql(document), variables: {} })).rejects.toMatchObject({
+			status: 400
+		});
+	});
 });

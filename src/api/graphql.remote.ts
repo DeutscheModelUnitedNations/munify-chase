@@ -1,4 +1,5 @@
-import { execute } from 'graphql';
+import { error } from '@sveltejs/kit';
+import { execute, getOperationAST } from 'graphql';
 import { z } from 'zod';
 import { command, getRequestEvent, query } from '$app/server';
 import { GET } from '../routes/api/graphql/+server';
@@ -44,5 +45,11 @@ const performQuery = async (p: z.infer<typeof graphqlRequestSchema>) => {
 	};
 };
 
-export const graphqlQuery = query(graphqlRequestSchema, performQuery);
+/**
+ * Reads only: takes a single query. Everything that writes goes through `graphqlMutation`.
+ */
+export const graphqlQuery = query(graphqlRequestSchema, async (p) => {
+	if (getOperationAST(p.query)?.operation !== 'query') error(400, 'Only queries are allowed here');
+	return await performQuery(p);
+});
 export const graphqlMutation = command(graphqlRequestSchema, performQuery);

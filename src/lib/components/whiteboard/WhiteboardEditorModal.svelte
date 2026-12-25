@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { modalFocus } from '#lib/helpers/modalFocus';
 	import { client } from '#lib/api/rumbleClient/client';
 	import { m } from '#lib/paraglide/messages';
@@ -15,12 +16,9 @@
 
 	let { open = $bindable(), committeeId, whiteboardContent, close }: Props = $props();
 
-	// eslint-disable-next-line svelte/prefer-writable-derived -- needs to be writable via bind: and reactive to prop changes
-	let newWhiteboardContent = $state<string | null | undefined>(undefined);
-
-	$effect(() => {
-		newWhiteboardContent = whiteboardContent;
-	});
+	// The editor reads it once, when it mounts. A change by somebody else meanwhile must not replace
+	// what is being typed here, so it is not followed.
+	let newWhiteboardContent = $state(untrack(() => whiteboardContent));
 
 	const publishChanges = async () => {
 		if (!committeeId) {

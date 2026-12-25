@@ -23,7 +23,13 @@ import {
 	replaceResolution
 } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
 import { paperWithAbility, type ResolverContext } from './helpers/paperAccess';
-import { acceptedStatus, amendmentTargets, applyAmendment } from './helpers/amendmentRules';
+import {
+	acceptedStatus,
+	amendmentTargets,
+	applyAmendment,
+	isUndecided
+} from './helpers/amendmentRules';
+import { takeOffProjector } from './helpers/projector';
 import { requiredSponsors } from './helpers/paperRules';
 import { countPresentDelegations } from './helpers/scopedLookups';
 
@@ -179,6 +185,47 @@ async function reviewSiblingsOf(amendment: AmendmentRow) {
 	reviewItemPubsub.created();
 }
 
+/** Gives an undecided amendment its new status; false when somebody else decided it before. */
+async function decide(amendment: AmendmentRow, status: AmendmentRow['status']) {
+	if (!isUndecided(amendment.status)) return false;
+	const decided = await db
+		.update(schema.amendment)
+		.set({ status })
+		.where(
+			and(eq(schema.amendment.id, amendment.id), eq(schema.amendment.status, amendment.status))
+		)
+		.returning({ id: schema.amendment.id });
+	return decided.length > 0;
+}
+
+/** What follows an amendment that changed the paper: its snapshot, reviews, and the projector. */
+async function recordAccepted({
+	amendment,
+	oldContent
+}: {
+	amendment: AmendmentRow;
+	oldContent: string | null;
+}) {
+	const content = await readPaperJson(amendment.paperId);
+	await db.transaction(async (tx) => {
+		if (oldContent) {
+			await tx
+				.update(schema.amendment)
+				.set({ oldContent })
+				.where(eq(schema.amendment.id, amendment.id));
+		}
+		await tx.insert(schema.paperContentSnapshot).values({
+			paperId: amendment.paperId,
+			content,
+			trigger: 'AMENDMENT_APPLIED'
+		});
+	});
+	await reviewSiblingsOf(amendment);
+	await takeOffProjector(amendment.id);
+	snapshotPubsub.created();
+	pubsub.updated(amendment.id);
+}
+
 schemaBuilder.mutationFields((t) => ({
 	createAmendment: t.drizzleField({
 		type: ref,
@@ -262,27 +309,22 @@ schemaBuilder.mutationFields((t) => ({
 			// Gate accordingly on the caller's ability to update the paper.
 			await paperWithAbility({ ctx, paperId: amendment.paperId, action: 'update' });
 
-			// Before the status flip, so the amendment is only marked accepted if the paper
-			// change actually landed.
-			const oldContent = await applyToPaper(amendment);
-			const content = await readPaperJson(amendment.paperId);
-
-			await db.transaction(async (tx) => {
-				await tx
-					.update(schema.amendment)
-					.set({ status: acceptedStatus(args.consensus), ...(oldContent ? { oldContent } : {}) })
-					.where(eq(schema.amendment.id, args.id));
-				await tx.insert(schema.paperContentSnapshot).values({
-					paperId: amendment.paperId,
-					content,
-					trigger: 'AMENDMENT_APPLIED'
-				});
-			});
-
-			await reviewSiblingsOf(amendment);
-
-			snapshotPubsub.created();
-			pubsub.updated(args.id);
+			// Only whoever takes it out of its undecided status changes the paper: accepted by two
+			// chairs at once, or twice over a slow connection, it would be applied twice.
+			if (await decide(amendment, acceptedStatus(args.consensus))) {
+				let oldContent: string | null;
+				try {
+					oldContent = await applyToPaper(amendment);
+				} catch (error) {
+					// Not accepted unless the paper changed
+					await db
+						.update(schema.amendment)
+						.set({ status: amendment.status })
+						.where(eq(schema.amendment.id, args.id));
+					throw error;
+				}
+				await recordAccepted({ amendment, oldContent });
+			}
 
 			return db.query.amendment
 				.findFirst(query(await readableAmendment(ctx, args.id)))
@@ -295,6 +337,7 @@ schemaBuilder.mutationFields((t) => ({
 		args: { id: t.arg.id({ required: true }) },
 		resolve: async (query, _root, args, ctx) => {
 			await setStatus({ ctx, id: args.id, status: 'REJECTED' });
+			await takeOffProjector(args.id);
 			return db.query.amendment
 				.findFirst(query(await readableAmendment(ctx, args.id)))
 				.then(assertFindFirstExists);
@@ -314,6 +357,7 @@ schemaBuilder.mutationFields((t) => ({
 				);
 			if (!existing) throw new GraphQLError('Amendment not found or not authorized');
 
+			await takeOffProjector(existing.id);
 			if (existing.status === 'PENDING') {
 				// Hard delete is safe for drafts — they have never been formally submitted
 				// and carry no training-data value yet.

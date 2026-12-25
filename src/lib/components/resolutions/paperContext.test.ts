@@ -91,6 +91,19 @@ describe('toAmendmentOverlays', () => {
 		expect(overlay.sponsorCount).toBe(0);
 	});
 
+	it('leaves out what is decided already', () => {
+		const statuses = [
+			'PENDING',
+			'SUBMITTED',
+			'ACCEPTED',
+			'CONSENSUS_ADOPTED',
+			'REJECTED',
+			'WITHDRAWN'
+		];
+		const rows = statuses.map((status) => ({ id: status, type: 'DELETE', status }));
+		expect(toAmendmentOverlays(rows).map((o) => o.id)).toEqual(['PENDING', 'SUBMITTED']);
+	});
+
 	it('drops rows whose markup does not parse', () => {
 		expect(
 			toAmendmentOverlays([

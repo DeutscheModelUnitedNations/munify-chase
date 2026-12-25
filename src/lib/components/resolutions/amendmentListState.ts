@@ -1,4 +1,5 @@
 import { m } from '#lib/paraglide/messages';
+import { insertionLabel, moveLabel } from './presentationAmendment';
 import {
 	amendmentStatusBadgeClass,
 	amendmentStatusLabel,
@@ -159,7 +160,6 @@ export function changeSummary(a: SummarizedAmendment): { headline: string; body?
 		a.targetOperativeIndex != null
 			? ` – ${m.operativeClausePresentation()} ${a.targetOperativeIndex + 1}`
 			: '';
-	const position = (a.targetPosition ?? 0) + 1;
 	switch (a.type) {
 		case 'DELETE':
 			return { headline: `${m.deleteClausePresentation()}${clauseRef}` };
@@ -167,12 +167,12 @@ export function changeSummary(a: SummarizedAmendment): { headline: string; body?
 			return { headline: `${m.alterClausePresentation()}${clauseRef}`, body: a.newContent };
 		case 'ADD':
 			return {
-				headline: `${m.addClausePresentation()} – ${m.insertAfterPresentation({ index: position })}`,
+				headline: `${m.addClausePresentation()} – ${insertionLabel(a.targetPosition)}`,
 				body: a.newContent
 			};
 		case 'ALTER_POSITION':
 			return {
-				headline: `${m.moveClausePresentation()} – ${m.moveToPositionPresentation({ position })}`
+				headline: `${m.moveClausePresentation()} – ${moveLabel({ from: a.targetOperativeIndex, after: a.targetPosition })}`
 			};
 		default:
 			return { headline: typeLabel(a.type) };

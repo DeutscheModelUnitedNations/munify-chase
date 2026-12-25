@@ -9,7 +9,7 @@ export type AmendmentType = 'DELETE' | 'ADD' | 'ALTER_TEXT' | 'ALTER_POSITION';
 export type AmendmentStatus =
 	'PENDING' | 'SUBMITTED' | 'CONSENSUS_ADOPTED' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
 
-export type ConferenceUserType = 'ADMIN' | 'TEAM' | 'DELEGATE' | 'NON_STATE_ACTOR' | 'SPECTATOR';
+type ConferenceUserType = 'ADMIN' | 'TEAM' | 'DELEGATE' | 'NON_STATE_ACTOR' | 'SPECTATOR';
 
 /** The acting user's identity within the conference, resolved once per page. */
 export interface ResolutionViewer {
@@ -130,7 +130,7 @@ export function canEditPaper(
 
 /** Shape of an amendment row as queried for overlay building (loose: the
  * generated client types enum columns as plain strings). */
-export interface AmendmentRow {
+interface AmendmentRow {
 	id: string;
 	type: string;
 	status: string;
@@ -172,6 +172,8 @@ function proposerNameOf(r: AmendmentRow): string | undefined {
 export function toAmendmentOverlays(rows: readonly AmendmentRow[]): AmendmentOverlay[] {
 	const overlays: AmendmentOverlay[] = [];
 	for (const r of rows) {
+		// A decided amendment is either in the text already or no longer proposed
+		if (r.status !== 'PENDING' && r.status !== 'SUBMITTED') continue;
 		const newContent = overlayContent(r);
 		if (newContent === null) continue;
 		overlays.push({

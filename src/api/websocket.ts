@@ -8,7 +8,9 @@ import { useServer } from 'graphql-ws/use/ws';
 import { createWs } from '#api/rumble';
 import type { IncomingMessage } from 'node:http';
 import { openYjsRoom } from './yjs/wss';
-import { authenticatedEvent, nativeToRequestEvent } from './services/auth';
+import { storeOpenPapers } from './yjs/server';
+import type { RequestEvent } from '@sveltejs/kit';
+import { authenticatedEvent, nativeToRequestEvent, responseCookies } from './services/auth';
 import type { Context } from './context';
 import { isLinkCall } from './services/link/linkCaller';
 import { LINK_TOKEN_HEADER } from './services/link/linkAuth';
@@ -91,12 +93,11 @@ async function acceptBearerToken(
 	}
 }
 
+/** Refreshed tokens go back with the upgrade's answer: the provider no longer takes the old ones. */
 const setHeaders = (headers: string[], req: IncomingMessage) => {
-	const cookies = (req as unknown as Record<string, unknown>)[SYNTHETIC_EVENT_FIELD] as
-		{ headers?: { 'set-cookie'?: string[] } } | undefined;
-	if (cookies?.headers?.['set-cookie']) {
-		for (const cookie of cookies.headers['set-cookie']) headers.push(`Set-Cookie: ${cookie}`);
-	}
+	const event = (req as UpgradeRequest)[SYNTHETIC_EVENT_FIELD] as RequestEvent | undefined;
+	const cookies = event && responseCookies.get(event);
+	for (const cookie of cookies ?? []) headers.push(`Set-Cookie: ${cookie}`);
 };
 gqlWSS.on('headers', setHeaders);
 yjsWSS.on('headers', setHeaders);
@@ -158,6 +159,17 @@ async function upgradeContext(req: UpgradeRequest, socket: Socket): Promise<Cont
 			openYjsRoom(ws, req, Promise.resolve(ctx));
 		});
 	}
+};
+
+/**
+ * The server is stopping (src/server.js): sends every client away, which reconnects to the next
+ * server, and waits for the open papers to be stored.
+ */
+(globalThis as Record<string, unknown>).__wssShutdown = async () => {
+	const clients = [...gqlWSS.clients, ...yjsWSS.clients];
+	for (const ws of clients) ws.close(1012, 'Service restart');
+	await storeOpenPapers();
+	for (const ws of clients) ws.terminate();
 };
 
 const SESSION_LIVENESS_CHECK_INTERVAL_MS = 5 * 60_000;

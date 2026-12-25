@@ -272,7 +272,7 @@ schemaBuilder.mutationFields((t) => ({
 				.returning()
 				.then(assertFirstEntryExists);
 
-			pubsub.updated(result.id);
+			pubsub.created();
 
 			return db.query.conferenceUser
 				.findFirst(query(await readableConferenceUser(ctx, result.id)))

@@ -216,7 +216,7 @@ schemaBuilder.mutationFields((t) => {
 					.returning()
 					.then(assertFirstEntryExists);
 
-				pubsub.updated(result.id);
+				pubsub.created();
 
 				return db.query.committee
 					.findFirst(query(await readableCommittee(ctx, result.id)))

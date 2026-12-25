@@ -1,6 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 import type { RequestEvent } from '@sveltejs/kit';
-import { parseCookie as parseCookies, type SerializeOptions } from 'cookie';
+import { parseCookie as parseCookies, stringifySetCookie, type SerializeOptions } from 'cookie';
 import { HOST_HEADER, ORIGIN, PORT_HEADER, PROTOCOL_HEADER } from '$app/env/private';
 import { requestOrigin, toHeaders } from './nodeHeaders';
 import { OIDC } from './OIDC';
@@ -16,14 +16,18 @@ function getRequestOrigin(headers: IncomingMessage['headers']): string {
 	});
 }
 
+/** The `Set-Cookie` headers an event's session handling asks for, for whoever answers the request. */
+export const responseCookies = new WeakMap<RequestEvent, string[]>();
+
 export function nativeToRequestEvent(
 	source: Pick<IncomingMessage, 'headers' | 'url'>,
 	{ setHeaders }: { setHeaders?: (headers: Record<string, string>) => void } = {}
 ): RequestEvent {
 	const url = new URL(source.url ?? '/', getRequestOrigin(source.headers));
 	const jar = parseCookies(source.headers.cookie ?? '');
+	const setCookies: string[] = [];
 
-	return {
+	const event = {
 		url,
 		request: new Request(url.toString(), { headers: toHeaders(source.headers) }),
 		locals: {} as RequestEvent['locals'],
@@ -38,11 +42,13 @@ export function nativeToRequestEvent(
 					.map(([name, value]) => ({ name, value, path: '/' }));
 				return all;
 			},
-			set: (name: string, value: string, _opts: SerializeOptions) => {
+			set: (name: string, value: string, options: SerializeOptions) => {
 				jar[name] = value;
+				setCookies.push(stringifySetCookie({ ...options, name, value }));
 			},
-			delete: (name: string, _opts: SerializeOptions) => {
+			delete: (name: string, options: SerializeOptions) => {
 				delete jar[name];
+				setCookies.push(stringifySetCookie({ ...options, name, value: '', maxAge: 0 }));
 			},
 			serialize: () => ''
 		},
@@ -56,6 +62,8 @@ export function nativeToRequestEvent(
 		isDataRequest: false,
 		isSubRequest: false
 	} as unknown as RequestEvent;
+	responseCookies.set(event, setCookies);
+	return event;
 }
 
 /**

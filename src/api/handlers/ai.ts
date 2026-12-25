@@ -37,21 +37,18 @@ async function chairsActiveConference(email: string) {
 	const member = await db.query.conferenceUser.findFirst({
 		where: {
 			userEmail: email,
-			OR: [{ conferenceUserType: 'ADMIN' }, { conferenceUserType: 'TEAM' }]
-		},
-		with: {
+			OR: [{ conferenceUserType: 'ADMIN' }, { conferenceUserType: 'TEAM' }],
+			// Part of the condition: somebody may be in the team of several conferences
 			conference: {
-				where: {
-					RAW: (t, { and, or, isNull, lte, gte }) =>
-						and(
-							or(isNull(t.startDate), lte(t.startDate, now)),
-							or(isNull(t.endDate), gte(t.endDate, now))
-						)!
-				}
+				RAW: (t, { and, or, isNull, lte, gte }) =>
+					and(
+						or(isNull(t.startDate), lte(t.startDate, now)),
+						or(isNull(t.endDate), gte(t.endDate, now))
+					)!
 			}
 		}
 	});
-	return !!member?.conference;
+	return !!member;
 }
 
 async function requireChairAccess(ctx: Context): Promise<void> {

@@ -107,7 +107,8 @@ schemaBuilder.mutationFields((t) => ({
 				return rep;
 			});
 
-			pubsub.updated(result.id);
+			pubsub.created();
+			if (args.type === 'DELEGATION') rumblePubsub({ table: 'committeeMember' }).created();
 
 			return db.query.representation
 				.findFirst(

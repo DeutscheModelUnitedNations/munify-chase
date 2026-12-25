@@ -11,9 +11,10 @@
 	import MyAttendanceTab from './MyAttendanceTab.svelte';
 	import NametagLink from '#lib/components/delegatorLink/NametagLink.svelte';
 	import { registerCommands } from '#lib/commands/registry.svelte';
-	import { loadParticipantUser, participantRepresentation } from './participantUser';
+	import { loadParticipantUsers, participantRepresentation } from './participantUser';
 
-	const conferenceUser = await loadParticipantUser(page.params.conferenceId);
+	const conferenceUsers = await loadParticipantUsers(page.params.conferenceId);
+	const conferenceUser = $derived(conferenceUsers?.[0]);
 
 	const conference = await client.liveQuery.conference({
 		__args: { id: page.params.conferenceId! },

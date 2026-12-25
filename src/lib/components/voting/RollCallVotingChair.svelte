@@ -18,6 +18,7 @@
 		finishVote,
 		voteSetupArgs,
 		idsByVote,
+		nextToVote,
 		presentDelegations,
 		rollCallIcon,
 		rollCallKeyVote,
@@ -47,6 +48,8 @@
 	const noVotes = (): Record<VotingOptions, string[]> => ({ PRO: [], CON: [], ABSTAIN: [] });
 
 	let currentIndex = $state(0);
+	/** Whose turn it is, as people coming and going move them within the list */
+	let currentMemberId: string | undefined;
 	let stage = $state<'ROLL_CALL' | 'EVALUATION'>('ROLL_CALL');
 	let sessionId = $state<string | null>(null);
 	let votes = $state(noVotes());
@@ -90,8 +93,28 @@
 
 	const moveTo = (index: number) => {
 		currentIndex = index;
+		currentMemberId = members[index]?.id;
 		syncIndex(index);
 	};
+
+	/** The next delegation without a vote, or the result once there is none. */
+	const moveOn = (after: number) => {
+		const next = nextToVote({ members, votes, after });
+		if (next === -1) stage = 'EVALUATION';
+		else moveTo(next);
+	};
+
+	const keepPlace = () => {
+		if (!sessionId || stage !== 'ROLL_CALL') return;
+		const index = members.findIndex((member) => member.id === currentMemberId);
+		if (index === -1) moveOn(currentIndex - 1);
+		else if (index !== currentIndex) moveTo(index);
+	};
+
+	$effect(() => {
+		void members;
+		untrack(keepPlace);
+	});
 
 	const setVote = (vote: VotingOptions) => {
 		const member = members[currentIndex];
@@ -100,10 +123,7 @@
 			return;
 		}
 		changeVote(member, vote);
-		if (currentIndex === members.length - 1) {
-			stage = 'EVALUATION';
-		}
-		moveTo((currentIndex + 1) % members.length);
+		moveOn(currentIndex);
 	};
 
 	const closeSession = (outcome: 'ADOPTED' | 'REJECTED' | null) => {
@@ -128,6 +148,7 @@
 	const reset = () => {
 		stage = 'ROLL_CALL';
 		currentIndex = 0;
+		currentMemberId = members[0]?.id;
 		votes = noVotes();
 	};
 
@@ -170,9 +191,12 @@
 					completeVotingSession({ id: result.id });
 					return;
 				}
+				// The vote just started: what the chair entered meanwhile is newer than the answer
+				if (result.id === id) return;
 				// Server may resume an existing session under a different id; adopt it.
 				sessionId = result.id;
 				currentIndex = result.currentMemberIndex;
+				currentMemberId = members[currentIndex]?.id;
 				votes = idsByVote(result.votes);
 			})
 			.catch(() => {
@@ -186,6 +210,8 @@
 			(document.activeElement as HTMLElement | null)?.blur();
 			hotkeys('j, k, l, esc', 'rollCallVote', (event, handler) => {
 				event.preventDefault();
+				// A held key repeats, and would vote for the delegations after this one
+				if (event.repeat) return;
 				onHotkey(handler.key);
 			});
 			hotkeys.setScope('rollCallVote');

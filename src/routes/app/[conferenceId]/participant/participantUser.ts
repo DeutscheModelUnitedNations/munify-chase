@@ -3,22 +3,21 @@ import { getCurrentUser } from '#lib/state/currentUser.svelte';
 import { participantSelection } from '../selections';
 
 /**
- * The signed-in user's part in the conference, with their seat, or undefined when they have
- * none. The live query starts on the calling component's behalf, like a direct call would.
+ * The signed-in user's part in the conference, with their seat, as a list that is empty when they
+ * have none. The live query starts on the calling component's behalf, like a direct call would.
+ * Read the entry in a `$derived`: only the list follows changes, an entry taken out does not.
  */
-export async function loadParticipantUser(conferenceId: string | undefined) {
+export async function loadParticipantUsers(conferenceId: string | undefined) {
 	const currentUser = await getCurrentUser();
-	const [conferenceUser] =
-		(await client.liveQuery.conferenceUsers({
-			__args: {
-				where: {
-					conference: { id: { eq: conferenceId } },
-					user: { id: { eq: currentUser?.id ?? '' } }
-				}
-			},
-			...participantSelection
-		})) ?? [];
-	return conferenceUser;
+	return client.liveQuery.conferenceUsers({
+		__args: {
+			where: {
+				conference: { id: { eq: conferenceId } },
+				user: { id: { eq: currentUser?.id ?? '' } }
+			}
+		},
+		...participantSelection
+	});
 }
 
 type Seated<R> = {

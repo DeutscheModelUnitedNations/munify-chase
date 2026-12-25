@@ -1,10 +1,15 @@
 import { db, schema } from '#api/db/db';
 import { abilityBuilder, schemaBuilder, object, pubsub as rumblePubsub, query } from '#api/rumble';
 import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
+import { and, isNull } from 'drizzle-orm';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { findUpdatableCommittee, type HandlerContext } from './helpers/scopedLookups';
-import { sessionStartColumns, setActiveSession } from './helpers/committeeSessions';
+import {
+	clearActiveSession,
+	sessionStartColumns,
+	setActiveSession
+} from './helpers/committeeSessions';
 
 abilityBuilder.rollCallSession.allow('read').when((ctx) => ({
 	where: { committee: isParticipantInConference(ctx) }
@@ -116,11 +121,12 @@ schemaBuilder.mutationFields((t) => {
 					await tx
 						.update(schema.rollCallSession)
 						.set({ completedAt: new Date() })
-						.where(sessionFilter.sql.where);
-					await setActiveSession({
+						.where(and(sessionFilter.sql.where, isNull(schema.rollCallSession.completedAt)));
+					await clearActiveSession({
 						tx,
 						committeeId: session.committeeId,
-						active: { activeRollCallSessionId: null }
+						kind: 'activeRollCallSessionId',
+						sessionId: args.id
 					});
 				});
 

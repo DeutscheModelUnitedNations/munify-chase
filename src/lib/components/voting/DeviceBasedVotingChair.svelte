@@ -114,6 +114,8 @@
 	});
 
 	const closeSession = (outcome: 'ADOPTED' | 'REJECTED' | null) => {
+		// Only a vote opened from this dialog: it also mounts closed, next to a vote running elsewhere
+		if (!mintedSessionId) return;
 		completeVotingSession({ id: sessionId, outcome });
 		mintedSessionId = null;
 	};

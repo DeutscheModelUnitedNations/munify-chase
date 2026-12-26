@@ -17,7 +17,7 @@
 		// screens (mission-control, a chair's own presentation tab), which
 		// may be muted, backgrounded, or just not an appropriate place for
 		// unprompted audio. Kiosk displays are the unattended, sound-appropriate
-		// case (see chase-kiosk.json's AutoplayAllowlist, needed for the
+		// case (see chase-kiosk.json's AutoplayAllowed, needed for the
 		// browser to actually let this play with no user gesture).
 		playSound?: boolean;
 	}
@@ -160,13 +160,24 @@
 		observedAt != null ? Math.floor((now - observedAt) / 1000) : null
 	);
 
-	const confettiExplosionCount = $derived(Math.floor(confettiDurationSec * 1.6));
-	function randomPercentage() {
-		return Math.random() * 100;
-	}
-	function randomDelay() {
-		return Math.random() * confettiDurationSec * 1000;
-	}
+	// Each burst exists only around its own second. All of them at once are 3600 animated pieces,
+	// most still waiting: a Pi needed seconds to show the first and dropped to a few frames a second.
+	const BURST_SECONDS = 3;
+	const bursts = $derived(
+		Array.from({ length: Math.floor(confettiDurationSec * 1.6) }, (_, id) => ({
+			id,
+			second: Math.floor(Math.random() * confettiDurationSec),
+			delay: Math.random() * 1000,
+			top: Math.random() * 100,
+			left: Math.random() * 100
+		}))
+	);
+	const dueBursts = $derived(
+		bursts.filter(({ second }) => {
+			const age = (timeSinceLastAdoption ?? -1) - second;
+			return age >= 0 && age < BURST_SECONDS;
+		})
+	);
 </script>
 
 {#if timeSinceLastAdoption != null && timeSinceLastAdoption < confettiDurationSec}
@@ -180,14 +191,13 @@
 			delay={[500, 2000]}
 			infinite
 			duration={5000}
-			amount={200}
+			amount={100}
 			fallDistance="100vh"
 		/>
 	</div>
 	<div class="pointer-events-none fixed inset-0 z-50" out:fade={{ duration: 3000 }}>
-		{#each Array(confettiExplosionCount) as _, idx (idx)}
-			{@const delay = randomDelay()}
-			<div style="position: absolute; top: {randomPercentage()}%; left: {randomPercentage()}%;">
+		{#each dueBursts as { id, delay, top, left } (id)}
+			<div style="position: absolute; top: {top}%; left: {left}%;">
 				<Confetti delay={[delay, delay]} duration={1000} x={[-0.5, 0.5]} y={[-0.5, 0.5]} />
 			</div>
 		{/each}

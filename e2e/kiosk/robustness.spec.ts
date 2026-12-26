@@ -285,3 +285,53 @@ test('mission control keeps every name readable with many committees', async ({
 	);
 	expect(covered).toEqual([]);
 });
+
+test('every view celebrates an adoption at once, with no more confetti than a Pi can move', async ({
+	browser,
+	baseURL
+}) => {
+	test.setTimeout(150_000);
+	const { kiosk, admin, row } = await pairDisplay(browser, baseURL!, 'GV — General Assembly');
+	const pieces = kiosk.locator('.confetti');
+	const { rows } = await sql(
+		`select id from committee where abbreviation = 'GV'
+		 and conference_id = (select id from conference where title = $1)`,
+		[CONFERENCE]
+	);
+	const adopt = async (at: Date | null) => {
+		await sql('update committee set last_resolution_adoption_date = $1 where id = $2', [
+			at,
+			rows[0].id
+		]);
+		// Publishes the committee like an adoption does
+		await graphql(
+			admin,
+			`mutation { updateCommittee(id: "${rows[0].id}", name: "General Assembly") { id } }`
+		);
+	};
+
+	const ready = {
+		'GV — General Assembly': kiosk.locator('.svelte-grid-extended'),
+		'All committees': kiosk.getByRole('heading', { name: CONFERENCE }),
+		'Mission Control': kiosk.getByRole('heading', { name: CONFERENCE })
+	};
+	for (const [view, content] of Object.entries(ready)) {
+		await row.getByLabel('Shows').selectOption({ label: view });
+		const save = row.getByRole('button', { name: 'Save' });
+		if (await save.isEnabled()) await save.click();
+		await expect(content).toBeVisible({ timeout: 30_000 });
+		await expect(pieces).toHaveCount(0, { timeout: 15_000 });
+
+		await adopt(new Date());
+		await expect(pieces.first()).toBeAttached({ timeout: 5_000 });
+		// Bursts come and go through the celebration
+		const counts: number[] = [];
+		for (let i = 0; i < 8; i++) {
+			counts.push(await pieces.count());
+			await kiosk.waitForTimeout(1_000);
+		}
+		expect(Math.max(...counts)).toBeGreaterThan(100);
+		expect(Math.max(...counts)).toBeLessThan(1_000);
+		await adopt(null);
+	}
+});

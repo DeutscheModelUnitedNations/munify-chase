@@ -19,7 +19,6 @@
 	import DeviceBasedVotingPresentation from '#lib/components/voting/DeviceBasedVotingPresentation.svelte';
 	import AdoptionConfetti from '#lib/components/AdoptionConfetti.svelte';
 	import { sortTranslatedCountries } from '#lib/utils/nationTranslationHelper.svelte';
-	import { browser } from '$app/env';
 	import { client } from '#lib/api/rumbleClient/client';
 	import { latchWhileDisconnected } from '#lib/state/connection.svelte';
 	import { compareRequests, requestRepresentation } from '#lib/helpers/requests';
@@ -203,6 +202,15 @@
 		commentsQueueResizeFn?.();
 	};
 
+	// Sixteen rows fill the window, also after it went fullscreen or moved to the projector. The
+	// grid only follows a new height when it is given the width too: 12 columns, 13 gaps of 10px.
+	let windowHeight = $state<number>();
+	let gridWidth = $state(0);
+	const itemSize = $derived({
+		height: windowHeight ? windowHeight / 16 : 60,
+		...(gridWidth && { width: (gridWidth - 130) / 12 })
+	});
+
 	$effect(() => {
 		if (committee?.presentationRootFontSize) {
 			document.documentElement.style.fontSize = `${committee.presentationRootFontSize}px`;
@@ -227,18 +235,15 @@
 	});
 </script>
 
+<svelte:window bind:innerHeight={windowHeight} />
+
 <svelte:head>
 	<title>{committee?.abbreviation ?? 'N/A'} {m.presentationMode()} - MUNify CHASE</title>
 </svelte:head>
 
 {#if committee}
-	<main id="main-content" tabindex="-1">
-		<Grid
-			itemSize={{ height: browser ? window.innerHeight / 16 : 60 }}
-			cols={12}
-			on:change={resizeQueues}
-			collision="none"
-		>
+	<div bind:clientWidth={gridWidth}>
+		<Grid {itemSize} cols={12} on:change={resizeQueues} collision="none">
 			<PresentationInfoTiles
 				{layout}
 				{committee}
@@ -273,7 +278,7 @@
 				requests={presentationRequests}
 			/>
 		</Grid>
-	</main>
+	</div>
 
 	<AdoptionConfetti
 		lastAdoptionDate={committee.lastResolutionAdoptionDate}

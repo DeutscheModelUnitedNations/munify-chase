@@ -122,6 +122,48 @@ test('the saved WiFi is not retried under someone setting up another', async ({ 
 	expect(world.has('hotspot')).toBe(true);
 });
 
+test.describe('with an ID token that expires before the access token', () => {
+	test.use({ pi: { idTokenLifetime: 60 } });
+
+	test('a display refreshes in time for it', async ({ world }) => {
+		await expect.poll(world.screen).toContain(SESSION);
+		expect(world.refreshes).toBe(1);
+		// 30 s is the shortest the helper waits
+		await expect.poll(() => world.refreshes, { timeout: 45_000 }).toBe(2);
+	});
+});
+
+test.describe('while someone signs a new display in', () => {
+	test.use({ pi: { signedIn: false } });
+
+	for (const status of [429, 502]) {
+		test(`the code stays when the provider answers ${status} for a moment`, async ({ world }) => {
+			await expect.poll(() => world.grantPolls).toBeGreaterThan(0);
+			const pending = world.grant;
+			world.grant = (res) => void res.writeHead(status).end('busy');
+			const before = world.grantPolls;
+			await expect.poll(() => world.grantPolls, { timeout: 15_000 }).toBeGreaterThan(before + 1);
+			world.grant = pending;
+			await expect.poll(() => world.grantPolls, { timeout: 15_000 }).toBeGreaterThan(before + 2);
+			expect(world.deviceGrants).toBe(1);
+		});
+	}
+
+	test('the code stays when the clock is set', async ({ world }) => {
+		await expect.poll(() => world.grantPolls).toBeGreaterThan(0);
+		world.syncClock();
+		const before = world.grantPolls;
+		await expect.poll(() => world.grantPolls, { timeout: 15_000 }).toBeGreaterThan(before + 2);
+		expect(world.deviceGrants).toBe(1);
+	});
+
+	test('a denied sign-in starts over', async ({ world }) => {
+		await expect.poll(() => world.grantPolls).toBeGreaterThan(0);
+		world.grant = (res) => void res.writeHead(400).end(JSON.stringify({ error: 'access_denied' }));
+		await expect.poll(() => world.deviceGrants, { timeout: 20_000 }).toBeGreaterThan(1);
+	});
+});
+
 test.describe('a new display', () => {
 	test.use({ pi: { signedIn: false, saved: false } });
 

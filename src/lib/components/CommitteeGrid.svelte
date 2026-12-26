@@ -8,6 +8,7 @@
 			abbreviation: string;
 			name: string;
 			status: CommitteestatusEnum;
+			statusHeadline?: string | null;
 			statusUntil: Date;
 			stateOfDebate?: string | null;
 			activeAgendaItem?: { title?: string | null } | null;
@@ -18,7 +19,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import IconInfoBox from './IconInfoBox.svelte';
-	import { getCommitteeStatusIcon, getCommitteeStatusText } from '#lib/utils/committeeStatus';
+	import CommitteeStatusBox from './CommitteeStatusBox.svelte';
 
 	interface Props {
 		conference: ConferenceData;
@@ -71,13 +72,7 @@
 				{#if environment === 'TEAM'}
 					<IconInfoBox text={committee.stateOfDebate ?? '—'} icon="steps" />
 				{/if}
-				<IconInfoBox
-					text={getCommitteeStatusText(committee.status)}
-					icon={getCommitteeStatusIcon(committee.status)}
-					committeeStatus={committee.status}
-					until={new Date(committee.statusUntil)}
-					timeZone={timezone}
-				/>
+				<CommitteeStatusBox {committee} timeZone={timezone} />
 			</div>
 		</a>
 	{/each}

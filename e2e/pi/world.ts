@@ -43,19 +43,33 @@ esac
 exit 0
 `;
 
+/** Runs the helper with a wall clock that jumps ahead a day while the file `clock` exists */
+const CLOCK = `import os, runpy, sys, time
+wall = time.time
+time.time = lambda: wall() + (86400 if os.path.exists(os.environ["WORLD"] + "/clock") else 0)
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+`;
+
+/** An ID token as far as the helper reads one: when it was issued, and when it expires */
+const idToken = (seconds: number) =>
+	`e30.${Buffer.from(JSON.stringify({ iat: 1_000, exp: 1_000 + seconds })).toString('base64url')}.x`;
+
 export type World = Awaited<ReturnType<typeof startWorld>>;
 
 /**
  * A Pi signed in and registered as a display, joined to the venue's WiFi, unless told otherwise
  * (`cable`: online without any WiFi,
- * `identity`: whether the sign-in provider answers).
+ * `identity`: whether the sign-in provider answers, `idTokenLifetime`: in seconds, while the access
+ * token lasts an hour).
  * `chase` answers /api/kiosk/status and may be replaced at any time.
  */
 export async function startWorld({
 	signedIn = true,
 	saved = true,
 	cable = false,
-	identity = true
+	identity = true,
+	idTokenLifetime = 3600
 } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'chase-pi-'));
 	const at = (name: string) => join(dir, name);
@@ -70,6 +84,7 @@ export async function startWorld({
 		chmodSync(at(`bin/${name}`), 0o755);
 		return at(`bin/${name}`);
 	};
+	writeFileSync(at('clock.py'), CLOCK);
 	const nothing = '#!/bin/sh\nexit 0\n';
 	set('venue');
 	if (saved) {
@@ -91,6 +106,10 @@ export async function startWorld({
 		chase: (res: ServerResponse) => void res.writeHead(204).end(),
 		statusChecks: 0,
 		deviceGrants: 0,
+		grantPolls: 0,
+		/** What the provider answers a display waiting for its sign-in */
+		grant: (res: ServerResponse) =>
+			void res.writeHead(400).end(JSON.stringify({ error: 'authorization_pending' })),
 		refreshes: 0
 	};
 	const answer = (req: IncomingMessage, res: ServerResponse) => {
@@ -102,7 +121,7 @@ export async function startWorld({
 		const tokens = (n: number) =>
 			json({
 				access_token: 'access',
-				id_token: 'id',
+				id_token: idToken(idTokenLifetime),
 				expires_in: 3600,
 				refresh_token: `refresh-${n}`
 			});
@@ -128,7 +147,8 @@ export async function startWorld({
 				req.on('data', (chunk) => (body += chunk));
 				req.on('end', () => {
 					if (body.includes('refresh_token')) return tokens(++world.refreshes);
-					res.writeHead(400).end(JSON.stringify({ error: 'authorization_pending' }));
+					world.grantPolls++;
+					world.grant(res);
 				});
 				return;
 			}
@@ -158,7 +178,7 @@ export async function startWorld({
 	const screenPort = await freePort();
 	const portalPort = await freePort();
 
-	const helper: ChildProcess = spawn('python3', ['-u', HELPER], {
+	const helper: ChildProcess = spawn('python3', ['-u', at('clock.py'), HELPER], {
 		stdio: ['ignore', 'pipe', 'pipe'],
 		env: {
 			PATH: process.env.PATH,
@@ -204,6 +224,8 @@ export async function startWorld({
 		},
 		/** The internet behind the venue's WiFi, which itself stays up */
 		setUplink: (on: boolean) => void (uplink = on),
+		/** The Pi's clock syncs for the first time, and jumps */
+		syncClock: () => set('clock'),
 		/** The sign-in provider, while everything else on the internet answers */
 		setIdentity: (on: boolean) => void (identity = on),
 		stop: async () => {

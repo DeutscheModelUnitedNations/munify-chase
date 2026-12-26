@@ -190,10 +190,98 @@ test('a display follows live again after CHASE was away for a minute', async ({
 	for (const ws of open) await ws.close();
 	// The default of five attempts is spent within 46 s
 	await kiosk.waitForTimeout(50_000);
+	// Nobody in the room can do anything about it, and the figures stay on screen
+	await expect(kiosk.getByText("You're offline")).toHaveCount(0);
 	away = false;
 
 	await row.getByRole('button', { name: 'Revoke' }).click();
 	await expect(kiosk.getByRole('heading', { name: 'Display revoked' })).toBeVisible({
 		timeout: 30_000
 	});
+});
+
+test("a display assigned to a conference appears on its team's open page", async ({ browser }) => {
+	const id = await waitingDisplay();
+	const team = await adminPage(browser, { sub: 'user' });
+	await team.goto('/app/displays');
+	await expect(team.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+	const admin = await adminPage(browser);
+	await admin.goto('/app/displays');
+	const row = rowOf(admin, id);
+	await expect(row).toBeVisible({ timeout: 30_000 });
+	await expect(rowOf(team, id)).toHaveCount(0);
+
+	await row.locator('select').first().selectOption({ label: CONFERENCE });
+	await row.getByRole('button', { name: 'Save' }).click();
+	await expect(rowOf(team, id)).toBeVisible({ timeout: 15_000 });
+});
+
+test("a display shows the chairs' headline, one main landmark, and fills its screen", async ({
+	browser,
+	baseURL
+}) => {
+	test.setTimeout(120_000);
+	const { kiosk, row } = await pairDisplay(browser, baseURL!, 'All committees');
+	await sql(
+		`update committee set status_headline = 'Back at the fountain' where abbreviation = 'GV'`
+	);
+	try {
+		await kiosk.reload();
+		await expect(kiosk.getByText('Back at the fountain').first()).toBeVisible({ timeout: 30_000 });
+	} finally {
+		await sql(`update committee set status_headline = '' where abbreviation = 'GV'`);
+	}
+
+	await row.getByLabel('Shows').selectOption({ label: 'GV — General Assembly' });
+	await row.getByRole('button', { name: 'Save' }).click();
+	const tile = kiosk.locator('.svelte-grid-extended > *').first();
+	await expect(tile).toBeVisible({ timeout: 30_000 });
+	await expect(kiosk.getByRole('main')).toHaveCount(1);
+
+	// The rows follow the window's height, as when it goes fullscreen
+	const height = async () => (await tile.boundingBox())!.height;
+	const before = await height();
+	await kiosk.setViewportSize({ width: 1920, height: 540 });
+	await expect.poll(height).toBeLessThan(before * 0.6);
+});
+
+test('mission control keeps every name readable with many committees', async ({
+	browser,
+	baseURL
+}) => {
+	test.setTimeout(120_000);
+	const { kiosk, display } = await pairDisplay(browser, baseURL!, 'Mission Control');
+	// The person who signed the display in is on that conference's team too
+	await sql(
+		`insert into conference (id, title) values ('e2ecrowded', 'Crowded Conference')
+		 on conflict do nothing`
+	);
+	await sql(
+		`insert into conference_user (id, conference_id, user_email, conference_user_type)
+		 values ('e2ecrowded', 'e2ecrowded', 'user@dmun.de', 'TEAM') on conflict do nothing`
+	);
+	await sql(
+		`insert into committee (id, conference_id, abbreviation, name)
+		 select 'e2ecrowded' || n, 'e2ecrowded', 'C' || n, 'Committee number ' || n
+		 from generate_series(1, 30) n on conflict do nothing`
+	);
+	await sql(`update display_device set conference_id = 'e2ecrowded' where id = $1`, [display.id]);
+	await kiosk.reload();
+	const cards = kiosk.locator('.card', { hasText: 'Committee number' });
+	await expect(cards).toHaveCount(30, { timeout: 30_000 });
+
+	const covered = await cards.evaluateAll((all) =>
+		all.flatMap((card) => {
+			const name = [...card.querySelectorAll('div')].find(
+				(div) => !div.children.length && div.textContent?.includes('Committee number')
+			)!;
+			const boxes = [...card.querySelectorAll('.alert')].map((box) => box.getBoundingClientRect());
+			const bottom = card.getBoundingClientRect().bottom;
+			const fits =
+				name.getBoundingClientRect().bottom <= Math.min(...boxes.map((box) => box.top)) + 1 &&
+				Math.max(...boxes.map((box) => box.bottom)) <= bottom + 1;
+			return fits ? [] : [name.textContent!.trim()];
+		})
+	);
+	expect(covered).toEqual([]);
 });

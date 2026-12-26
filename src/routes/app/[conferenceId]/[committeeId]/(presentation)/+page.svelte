@@ -11,5 +11,8 @@
      the component instance across a dynamic-param-only navigation) needs a
      fresh instance rather than an in-place prop update. -->
 {#key committeeId}
-	<CommitteePresentation {committeeId} />
+	<!-- Here and not in the component, as the display's page (/kiosk) has its own -->
+	<main id="main-content" tabindex="-1">
+		<CommitteePresentation {committeeId} />
+	</main>
 {/key}

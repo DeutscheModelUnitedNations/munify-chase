@@ -12,6 +12,7 @@ the device id, refresh token, and per-device hotspot PSK are persisted
 root-only under STATE_DIR.
 """
 
+import base64
 import hashlib
 import http.server
 import json
@@ -22,7 +23,7 @@ import socket
 import socketserver
 import subprocess
 import threading
-import time
+import time  # monotonic() for every wait: a Pi has no clock chip, its clock jumps at the first sync
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -444,8 +445,8 @@ def _nm_device_ready(name: str, timeout: float = 8.0, interval: float = 0.5) -> 
     `nmcli device wifi hotspot` before that point reliably fails with
     "device is not available" even though `ip link show` already sees it.
     """
-    deadline = time.time() + timeout
-    while time.time() < deadline:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
         res = _nmcli("-t", "-f", "DEVICE,STATE", "device", "status", timeout=10)
         for line in res.stdout.splitlines():
             device, sep, state = line.partition(":")
@@ -1092,7 +1093,7 @@ class PortalHandler(http.server.BaseHTTPRequestHandler):
 
     @classmethod
     def _scan_cached(cls) -> list:
-        now = time.time()
+        now = time.monotonic()
         if not cls.networks_cache or now - cls.networks_cache_at > 10:
             try:
                 cls.networks_cache = scan_networks()
@@ -1278,8 +1279,8 @@ def try_captive_portal_bridge(
         return False, f"this WiFi hardware couldn't run a bridge network alongside {upstream_ssid} ({e})"
 
     try:
-        deadline = time.time() + timeout_seconds
-        while time.time() < deadline:
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
             # connectivity_ok() alone isn't enough here: it only probes
             # PROVISION_PROBE_URL (the OIDC authority, one specific
             # third-party domain). Real venue portals routinely open general
@@ -1505,8 +1506,8 @@ def run_provisioning(state: dict, device_id: str) -> None:
 
 def wait_for_connectivity(max_wait_seconds: int) -> bool:
     """Return True once connectivity_ok(); False after the budget elapses."""
-    deadline = time.time() + max_wait_seconds
-    while time.time() < deadline:
+    deadline = time.monotonic() + max_wait_seconds
+    while time.monotonic() < deadline:
         if connectivity_ok():
             return True
         time.sleep(2)
@@ -1526,8 +1527,8 @@ def device_authorization(meta: dict) -> dict:
     reload_kiosk()
 
     interval = int(resp.get("interval", 5))
-    deadline = time.time() + int(resp.get("expires_in", 600))
-    while time.time() < deadline:
+    deadline = time.monotonic() + int(resp.get("expires_in", 600))
+    while time.monotonic() < deadline:
         time.sleep(interval)
         try:
             tokens = http_post_form(
@@ -1538,15 +1539,16 @@ def device_authorization(meta: dict) -> dict:
                     "client_id": CLIENT_ID,
                 },
             )
-        except urllib.error.HTTPError as e:
-            err = (_parse_oauth_error(e) or {}).get("error", "")
-            if err == "authorization_pending":
-                continue
-            if err == "slow_down":
-                interval += 5
-                continue
-            raise
         except (urllib.error.URLError, TimeoutError, OSError) as e:
+            if isinstance(e, urllib.error.HTTPError):
+                err = (_parse_oauth_error(e) or {}).get("error", "")
+                if err == "authorization_pending":
+                    continue
+                if err == "slow_down":
+                    interval += 5
+                    continue
+                if e.code != 429 and e.code < 500:
+                    raise  # the provider's verdict on this code: denied, expired
             # The operator may be signing in right now: keep this code and
             # poll it less often (RFC 8628 3.5) instead of starting a new one
             print("chase-kiosk-helper: device token poll failed:", repr(e), flush=True)
@@ -1565,6 +1567,20 @@ def refresh(meta: dict, refresh_token: str) -> dict:
             "client_id": CLIENT_ID,
         },
     )
+
+
+def session_lifetime(tokens: dict) -> int:
+    """Seconds until the first of the two tokens expires. CHASE knows a display
+    by its ID token when the access token is opaque, so a shorter-lived ID
+    token ends the session too. Read from the token's own iat and exp, as this
+    clock may be off."""
+    lifetime = int(tokens.get("expires_in", 3600))
+    try:
+        payload = tokens["id_token"].split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        return min(lifetime, int(claims["exp"]) - int(claims["iat"]))
+    except (KeyError, IndexError, AttributeError, TypeError, ValueError):
+        return lifetime
 
 
 def _parse_oauth_error(exc: BaseException) -> "dict | None":
@@ -1738,18 +1754,17 @@ def main() -> None:
             # cookies until the next refresh; retry it below with these
             # same tokens instead of rotating the refresh token again.
             handed_off = reload_kiosk()
-            handed_off_at = time.time()
+            handed_off_at = time.monotonic()
             reconnect_attempts = 0
 
             # 3. Sleep until just before expiry, but keep probing so we can
             # fall back to provisioning if the venue WiFi dies mid-session.
-            expires_in = int(tokens.get("expires_in", 3600))
-            sleep_until = time.time() + max(30, expires_in - REFRESH_MARGIN)
-            while time.time() < sleep_until:
-                time.sleep(min(PROVISION_PROBE_INTERVAL, max(1, int(sleep_until - time.time()))))
+            sleep_until = time.monotonic() + max(30, session_lifetime(tokens) - REFRESH_MARGIN)
+            while time.monotonic() < sleep_until:
+                time.sleep(min(PROVISION_PROBE_INTERVAL, max(1, int(sleep_until - time.monotonic()))))
                 if not handed_off:
                     handed_off = reload_kiosk()
-                    handed_off_at = time.time()
+                    handed_off_at = time.monotonic()
                 if not connectivity_ok():
                     consecutive_failures += 1
                     if consecutive_failures >= PROVISION_FAILURE_THRESHOLD:
@@ -1773,7 +1788,7 @@ def main() -> None:
                         state["registered"] = True
                         save_state(state)
                     registration_due = (
-                        handed_off and time.time() - handed_off_at > REGISTER_GRACE
+                        handed_off and time.monotonic() - handed_off_at > REGISTER_GRACE
                     )
                     if status == "absent" and (state.get("registered") or registration_due):
                         print(

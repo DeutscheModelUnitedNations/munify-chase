@@ -106,7 +106,8 @@ the access token expires.
   here: the normal web app's tokens can carry the same one.
 - Recommended: a **long access-token TTL** (hours). The kiosk briefly
   reloads when it re-seeds the session each token period; a long TTL makes
-  that rare.
+  that rare. The **ID token TTL** has to be as long: the helper refreshes
+  before the first of the two expires.
 
 ## Build & flash
 

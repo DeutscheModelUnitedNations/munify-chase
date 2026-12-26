@@ -128,7 +128,7 @@
 	{#if fill}
 		<!-- On the kiosk nobody clicks, so the card is no link and keeps still -->
 		<div
-			class="card bg-base-100 border-primary/40 flex h-full min-h-0 w-full flex-col border-2 shadow-sm {dueSoon
+			class="fill-card card bg-base-100 border-primary/40 flex h-full min-h-0 w-full flex-col border-2 shadow-sm {dueSoon
 				? 'mission-control-due-soon'
 				: ''}"
 		>
@@ -161,11 +161,11 @@
 			<h2 class="card-title text-5xl" style="view-transition-name: committee-abbr-{committee.id};">
 				{committee.abbreviation}
 			</h2>
-			<div class="text-base-content/60 truncate text-xl">
+			<div class="text-base-content/60 committee-name truncate text-xl">
 				{committee.name}
 			</div>
 		</div>
-		<div class="flex min-h-0 flex-1 flex-col justify-end gap-3">
+		<div class="committee-boxes flex min-h-0 flex-1 flex-col justify-end gap-3">
 			<IconInfoBox
 				text={committee.activeAgendaItem?.title ?? '—'}
 				icon="lectern"
@@ -208,7 +208,7 @@
 		style="grid-template-columns: repeat({fillShape.columns}, minmax(0, 1fr)); grid-template-rows: repeat({fillShape.rows}, minmax(0, 1fr));"
 	>
 		{#each masonryEntries as item (item.id)}
-			<div class="min-h-0 min-w-0 overflow-hidden">
+			<div class="fill-cell min-h-0 min-w-0 overflow-hidden">
 				{@render entry(item)}
 			</div>
 		{/each}
@@ -230,6 +230,39 @@
 {/if}
 
 <style>
+	/* On a display the cells share one screen, so with many entries a card shrinks its text to its
+	   cell (cqh: a hundredth of its height) instead of running the boxes over the name */
+	.fill-cell {
+		container-type: size;
+	}
+	.fill-card :global {
+		.card-body {
+			padding: min(1.25rem, 4cqh);
+			gap: min(0.75rem, 2cqh);
+		}
+		.card-title {
+			font-size: min(3rem, 13cqh);
+			line-height: 1;
+		}
+		.committee-name {
+			font-size: min(1.25rem, 7cqh);
+			line-height: 1.4;
+		}
+		.committee-boxes {
+			gap: min(0.75rem, 2cqh);
+		}
+		.alert {
+			font-size: min(1.5rem, 7cqh);
+			line-height: 1.33;
+		}
+		.alert > div {
+			padding-block: min(0.5rem, 2cqh);
+		}
+		.alert h3 ~ p {
+			font-size: min(1rem, 5cqh);
+			line-height: 1.5;
+		}
+	}
 	@keyframes mission-control-blink {
 		0%,
 		100% {

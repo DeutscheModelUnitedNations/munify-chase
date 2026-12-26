@@ -1495,4 +1495,17 @@ describe('live lists', () => {
 		});
 		expect(keys).toEqual(['Request:new']);
 	});
+
+	it('replace the Query twin of a list without arguments', () => {
+		const keys = makeCacheRunner()((cache) => {
+			for (const id of ['old', 'new']) {
+				cache.writeFragment(gql('fragment _ on Request { id }'), { __typename: 'Request', id });
+			}
+			cache.link('Query', 'requests', ['Request:old']);
+			const push = { requests: [{ __typename: 'Request', id: 'new' }] };
+			(updates.Subscription!.requests as UpdateResolver)(push, {}, cache, {} as never);
+			return cache.resolve('Query', 'requests');
+		});
+		expect(keys).toEqual(['Request:new']);
+	});
 });

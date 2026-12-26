@@ -325,6 +325,8 @@ schemaBuilder.mutationFields((t) => ({
 			}
 
 			pubsub.updated(args.id);
+			// New to the lists of the conference's team, which `updated` doesn't reach (see above)
+			pubsub.created();
 
 			return db.query.displayDevice
 				.findFirst(query(await readable(ctx, args.id)))

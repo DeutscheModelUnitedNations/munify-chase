@@ -6,8 +6,9 @@
 	import { fly } from 'svelte/transition';
 	import { dodgeOnHover } from './dodgeOnHover';
 
-	// Presentation view sits at /app/{conferenceId}/{committeeId} with no further segments.
-	let isPresentation = $derived(/^\/app\/[^/]+\/[^/]+\/?$/.test(page.url.pathname));
+	// Presentation view sits at /app/{conferenceId}/{committeeId} with no further segments. A
+	// display (/kiosk) is a screen for the room as well.
+	let isPresentation = $derived(/^\/(app\/[^/]+\/[^/]+|kiosk)\/?$/.test(page.url.pathname));
 
 	// Home page and conference selection don't need the offline hint.
 	let isHomeOrSelection = $derived(/^\/(app(\/import)?)?\/?$/.test(page.url.pathname));

@@ -2102,7 +2102,8 @@ function liveListsToQuery(): NonNullable<UpdatesConfig['Subscription']> {
 				const keys = list.map((item) => cache.keyOfEntity(item));
 				// Unkeyed results (stats) live embedded in their parent, there is nothing to share
 				if (keys.some((key) => !key)) return;
-				cache.link('Query', name, args, keys);
+				// A query without arguments is stored under its bare name, not under `{}`
+				cache.link('Query', name, Object.keys(args ?? {}).length > 0 ? args : null, keys);
 			}
 		])
 	);

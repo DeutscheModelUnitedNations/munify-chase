@@ -125,6 +125,9 @@ The image leaves out what a display does not need (`image.nix`), such as rescue
 tools, `nixos-rebuild` and the firmware of other boards' WiFi chips. A USB WiFi
 stick needs its firmware added there.
 
+A TV with more than 1080p, such as a 4K one, is switched to 1080p. A Pi 4 is too slow
+to draw more.
+
 The gong plays over HDMI at full volume, the TV sets how loud it is. The headphone
 jack is switched off.
 

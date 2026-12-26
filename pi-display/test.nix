@@ -20,15 +20,17 @@
       oidcClientId = "chase-kiosk";
     };
     # A sound card, and the client to ask PipeWire about it
-    virtualisation.qemu.options = [ "-audiodev none,id=a -device intel-hda -device hda-output,audiodev=a" ];
+    virtualisation.qemu.options = [
+      "-audiodev none,id=a -device intel-hda -device hda-output,audiodev=a"
+      # A 4K TV
+      "-vga none -device virtio-gpu-pci,xres=3840,yres=2160"
+    ];
+    environment.systemPackages = [ pkgs.wlr-randr ];
     # Offline as in here, the helper restarts the screen every few seconds, which would hide a
     # missing restart and take the sound card away in between
     systemd.services.chase-kiosk-auth.wantedBy = pkgs.lib.mkForce [ ];
-    # No graphics card in here
-    services.cage.environment = {
-      WLR_BACKENDS = "headless";
-      WLR_RENDERER = "pixman";
-    };
+    # No 3D graphics in here
+    services.cage.environment.WLR_RENDERER = "pixman";
   };
   testScript = ''
     chromium = "pgrep -x chromium"
@@ -37,6 +39,17 @@
 
     with subtest("the clock shows German time"):
         assert "Europe/Berlin" in pi.succeed("readlink /etc/localtime")
+
+    with subtest("a 4K TV shows 1080p, also after it was switched off"):
+        randr = (
+            "runuser -u kiosk -- env XDG_RUNTIME_DIR=/run/user/$(id -u kiosk)"
+            " WAYLAND_DISPLAY=wayland-0 wlr-randr"
+        )
+        full_hd = f"{randr} | grep current | grep -F 1920x1080"
+        pi.wait_until_succeeds(full_hd, timeout=30)
+        assert "3840x2160" in pi.succeed(randr), "the TV offers no 4K, so this shows nothing"
+        pi.succeed(f"{randr} --output Virtual-1 --mode 3840x2160")
+        pi.wait_until_succeeds(full_hd, timeout=30)
 
     with subtest("the gong is not turned down"):
         pi.wait_until_succeeds(

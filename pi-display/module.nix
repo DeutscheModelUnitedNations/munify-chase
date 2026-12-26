@@ -47,6 +47,29 @@ Name=transparent
 Comment=Invisible cursor for kiosk mode
 THEME
   '';
+
+  # Starts the browser and keeps the screen at 1080p where cage picked more: a Pi 4 draws 4K too
+  # slowly, with tiny text. Repeated, as a TV switched off and on starts over at its own resolution.
+  limitResolution = pkgs.writeShellScript "chase-kiosk-limit-resolution" ''
+    limit() {
+      ${pkgs.wlr-randr}/bin/wlr-randr | ${pkgs.gawk}/bin/awk '
+        /^[^ ]/ { output = $1 }
+        /current/ { split($1, size, "x"); if (size[1] > 1920 || size[2] > 1200) print output }
+      ' | while read -r output; do
+        ${pkgs.wlr-randr}/bin/wlr-randr --output "$output" --mode 1920x1080
+      done
+    }
+    limit
+    (
+      # cage notices the browser ending by a pipe it hands down, which must not stay open here
+      for fd in /proc/$BASHPID/fd/*; do
+        fd=''${fd##*/}
+        if [ "$fd" -gt 2 ]; then eval "exec $fd>&-"; fi
+      done
+      while ${pkgs.coreutils}/bin/sleep 5; do limit; done
+    ) &
+    exec "$@"
+  '';
 in
 {
   options.services.chaseKiosk = {
@@ -267,6 +290,10 @@ in
     # output, so the gong cannot end up on the jack instead of the TV.
     boot.blacklistedKernelModules = [ "snd_bcm2835" ];
 
+    # A 4K frame takes 32 MiB of the memory the Pi 4 sets aside for the screen, 64 MiB by
+    # default: the console's and cage's own two don't fit, and the screen stays black.
+    boot.kernelParams = [ "cma=256M" ];
+
     # --- Auto-login + Wayland kiosk (cage runs a single Chromium) ---------
     services.cage = {
       enable = true;
@@ -274,7 +301,7 @@ in
       # Chromium points at the LOCAL bootstrap page. The helper writes that
       # page; it auto-submits the OIDC tokens to CHASE (top-level navigation
       # so cookies land in Chromium's jar) and 303-redirects to /kiosk.
-      program = "${pkgs.chromium}/bin/chromium "
+      program = "${limitResolution} ${pkgs.chromium}/bin/chromium "
         + "--kiosk --noerrdialogs --disable-infobars --incognito "
         + "--disable-session-crashed-bubble --check-for-update-interval=31536000 "
         # --disable-infobars doesn't cover it: Chromium moved the translate

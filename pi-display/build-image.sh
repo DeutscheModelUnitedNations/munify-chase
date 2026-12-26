@@ -174,7 +174,8 @@ git add -f local.nix
 trap 'git restore --staged local.nix 2>/dev/null || git reset -- local.nix 2>/dev/null || true' EXIT
 
 echo "Building SD image (this takes a while)…"
-nix build --impure \
+# --max-jobs: the system is some 300 tiny builds, one at a time by default on many installs
+nix build --impure --max-jobs auto \
   '.#nixosConfigurations.chase-kiosk.config.system.build.sdImage'
 
 echo

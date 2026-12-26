@@ -19,6 +19,11 @@
       oidcAuthority = "https://idp.test/.well-known/openid-configuration";
       oidcClientId = "chase-kiosk";
     };
+    # A sound card, and the client to ask PipeWire about it
+    virtualisation.qemu.options = [ "-audiodev none,id=a -device intel-hda -device hda-output,audiodev=a" ];
+    # Offline as in here, the helper restarts the screen every few seconds, which would hide a
+    # missing restart and take the sound card away in between
+    systemd.services.chase-kiosk-auth.wantedBy = pkgs.lib.mkForce [ ];
     # No graphics card in here
     services.cage.environment = {
       WLR_BACKENDS = "headless";
@@ -33,10 +38,14 @@
     with subtest("the clock shows German time"):
         assert "Europe/Berlin" in pi.succeed("readlink /etc/localtime")
 
+    with subtest("the gong is not turned down"):
+        pi.wait_until_succeeds(
+            "runuser -u kiosk -- env XDG_RUNTIME_DIR=/run/user/$(id -u kiosk)"
+            " wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -F 1.00",
+            timeout=60,
+        )
+
     with subtest("the browser comes back after every crash"):
-        # Signed in, the helper sleeps until the next token refresh. Offline as in here it
-        # restarts the screen every few seconds, which would hide a missing restart
-        pi.succeed("systemctl stop chase-kiosk-auth")
         for _ in range(6):
             pid = pi.succeed(chromium).strip()
             pi.succeed(f"kill -SEGV {pid}")

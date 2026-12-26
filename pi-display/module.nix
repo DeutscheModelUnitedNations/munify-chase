@@ -251,17 +251,21 @@ in
     # null sink, silently. PipeWire is the current NixOS-recommended stack
     # (replacing standalone PulseAudio) and works under a plain systemd
     # user session like the one `services.cage`'s autologin creates for
-    # `kiosk` below. Unverified on real hardware — flagging in case the
-    # gong still doesn't come through after this: could be HDMI audio
-    # disabled at the firmware/config.txt level, a chip needing its own
-    # extra config, or the user systemd session not starting the service
-    # the way this assumes.
+    # `kiosk` below. Tested in a virtual machine up to its sound card, not yet
+    # on a Pi's HDMI port.
     security.rtkit.enable = true;
     services.pipewire = {
       enable = true;
       alsa.enable = true;
       pulse.enable = true;
+      # New outputs start at 40 %, and nobody can turn a display up: leave it to the TV
+      wireplumber.extraConfig."10-chase-kiosk"."wireplumber.settings" = {
+        "device.routes.default-sink-volume" = 1.0;
+      };
     };
+    # The Pi's headphone jack. Without it HDMI (vc4's own sound card) is the only
+    # output, so the gong cannot end up on the jack instead of the TV.
+    boot.blacklistedKernelModules = [ "snd_bcm2835" ];
 
     # --- Auto-login + Wayland kiosk (cage runs a single Chromium) ---------
     services.cage = {

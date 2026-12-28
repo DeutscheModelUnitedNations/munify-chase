@@ -129,6 +129,8 @@ function runWorker() {
 			await writeMirror({ conferenceId, source, papers, missing });
 		};
 
+		/** Releases under way. A mirror waits for them, so none clears what it has just marked. */
+		let releasing: Promise<void> = Promise.resolve();
 		const leftOut = leftOutNotes();
 		const writeMirror = async ({
 			conferenceId,
@@ -139,6 +141,7 @@ function runWorker() {
 			ReturnType<typeof joinTables>,
 			'source' | 'papers' | 'missing'
 		>) => {
+			await releasing;
 			try {
 				await reconcileConference(mirrorConference(source));
 				// after the mirror: a draft needs its committee, agenda item and seat in place
@@ -204,9 +207,10 @@ function runWorker() {
 				watches.delete(conferenceId);
 				conferences.delete(conferenceId);
 			}
-			void releaseConferencesExcept(current).catch((error) =>
-				recordError({ linkId: link.id, error })
-			);
+			// goes by `conferences`, which `follow` keeps current, so one offered again is left alone
+			releasing = releasing
+				.then(() => releaseConferencesExcept(conferences))
+				.catch((error) => recordError({ linkId: link.id, error }));
 		};
 
 		const follow = (row: ConferenceRow) => {

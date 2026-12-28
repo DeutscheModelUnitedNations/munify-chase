@@ -5,7 +5,7 @@ import { ConferenceRef } from './conference';
 import { GraphQLError } from 'graphql';
 import { isGlobalAdmin } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { takenIdMessage } from './helpers/importConflicts';
+import { refersOnlyToItself, takenIdMessage } from './helpers/importConflicts';
 import type { PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
 import type { Transaction } from './helpers/scopedLookups';
 import { importRows, speakersListsOf } from './helpers/importRows';
@@ -161,6 +161,9 @@ schemaBuilder.mutationFields((t) => ({
 
 			// also while a DELEGATOR is linked: what is created here is this instance's own, next to the
 			// conferences the link brings (`docs/plans/delegator-link.md`)
+			if (!refersOnlyToItself(data)) {
+				throw new GraphQLError('Rows of this file refer to rows that are not in it');
+			}
 			await assertIdsFree(data);
 
 			const rows = importRows({ data, creatorEmail: ctx.oidc!.user.email! });

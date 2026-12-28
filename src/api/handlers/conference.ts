@@ -10,7 +10,10 @@ import {
 } from '#api/services/authHelper';
 import { assertFindFirstExists, mapNullFieldsToUndefined } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
-import { assertNotManagedByDelegator } from '#api/services/link/managedRows';
+import {
+	assertNotManagedByDelegator,
+	NOT_MANAGED_BY_DELEGATOR
+} from '#api/services/link/managedRows';
 import { logoSvgUpdate } from './helpers/conferenceLogo';
 
 // The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
@@ -140,19 +143,23 @@ schemaBuilder.mutationFields((t) => ({
 			id: t.arg.id({ required: true })
 		},
 		resolve: async (root, args, ctx) => {
-			// the next sync would bring a conference from DELEGATOR back, without what was run here
-			const row = await db.query.conference.findFirst({
-				where: { id: args.id },
-				columns: { managedByDelegator: true }
-			});
-			assertNotManagedByDelegator({ managed: row?.managedByDelegator });
-
-			await db
+			// The next sync would bring a conference from DELEGATOR back, without what was run here. Part
+			// of the delete itself, so one the sync takes over meanwhile is not deleted either.
+			const deleted = await db
 				.delete(schema.conference)
 				.where(
-					(await ctx.abilities.conference.filter('delete')).merge({ where: { id: args.id } }).sql
-						.where
-				);
+					(await ctx.abilities.conference.filter('delete')).merge({
+						where: { id: args.id, ...NOT_MANAGED_BY_DELEGATOR }
+					}).sql.where
+				)
+				.returning({ id: schema.conference.id });
+			if (deleted.length === 0) {
+				const row = await db.query.conference.findFirst({
+					where: { id: args.id },
+					columns: { managedByDelegator: true }
+				});
+				assertNotManagedByDelegator({ managed: row?.managedByDelegator });
+			}
 
 			pubsub.removed();
 

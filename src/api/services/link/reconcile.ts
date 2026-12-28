@@ -159,6 +159,7 @@ export async function reconcileConference(mirror: Mirror) {
 				]
 			})
 		};
+		await assertRowsOfConference({ tx, conferenceId, changes: c });
 		const removedUsers = [
 			...c.users.remove,
 			...displacedExtras({ current: users, mirrored: mirror.conferenceUsers })
@@ -295,6 +296,68 @@ export async function reconcileConference(mirror: Mirror) {
 	};
 }
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type NewRows = { write: readonly { id: string }[] };
+
+/**
+ * The upserts go by id alone, so a row another conference holds under the same id (an import of a
+ * copied file) would be overwritten there. The sync of this conference fails instead, which the
+ * link's `lastError` shows.
+ */
+async function assertRowsOfConference({
+	tx,
+	conferenceId,
+	changes
+}: {
+	tx: Transaction;
+	conferenceId: string;
+	changes: Record<
+		| 'committees'
+		| 'agendaItems'
+		| 'representations'
+		| 'committeeMembers'
+		| 'conferenceMembers'
+		| 'users',
+		NewRows
+	>;
+}) {
+	const elsewhere = { conferenceId: { ne: conferenceId } };
+	const idsOf = ({ write }: NewRows) => ({ id: { in: write.map((row) => row.id) } });
+	const columns = { id: true } as const;
+	const foreign = await Promise.all([
+		tx.query.committee.findFirst({
+			where: { ...idsOf(changes.committees), ...elsewhere },
+			columns
+		}),
+		tx.query.agendaItem.findFirst({
+			where: { ...idsOf(changes.agendaItems), committee: elsewhere },
+			columns
+		}),
+		tx.query.representation.findFirst({
+			where: { ...idsOf(changes.representations), ...elsewhere },
+			columns
+		}),
+		tx.query.committeeMember.findFirst({
+			where: { ...idsOf(changes.committeeMembers), committee: elsewhere },
+			columns
+		}),
+		tx.query.conferenceMember.findFirst({
+			where: { ...idsOf(changes.conferenceMembers), ...elsewhere },
+			columns
+		}),
+		tx.query.conferenceUser.findFirst({
+			where: { ...idsOf(changes.users), ...elsewhere },
+			columns
+		})
+	]);
+	const taken = foreign.find((row) => row !== undefined);
+	if (taken) {
+		throw new Error(
+			`Conference ${conferenceId} is not synced: another conference here already holds its row ${taken.id}. Delete the copy created in CHASE.`
+		);
+	}
+}
+
 type RemovableTable =
 	| typeof schema.conferenceUser
 	| typeof schema.conferenceMember
@@ -320,13 +383,21 @@ function announce({
  * Takes the conferences DELEGATOR does not offer (any more: over, or deleted there) out of the sync,
  * so they are changed here from then on. Goes by the rows rather than by what the worker watched, so
  * a conference that ended while this instance was down does not stay locked.
+ * One failing does not keep the others locked. `offered` is asked right before each release.
  */
 export async function releaseConferencesExcept(offered: { has(id: string): boolean }) {
 	const managed = await db.query.conference.findMany({
 		where: { managedByDelegator: true },
 		columns: { id: true }
 	});
-	for (const { id } of managed) if (!offered.has(id)) await releaseConference(id);
+	const failures: string[] = [];
+	for (const { id } of managed) {
+		if (offered.has(id)) continue;
+		await releaseConference(id).catch((error) => failures.push(`${id}: ${String(error)}`));
+	}
+	if (failures.length > 0) {
+		throw new Error(`Conferences could not be released: ${failures.join('; ')}`);
+	}
 }
 
 async function releaseConference(conferenceId: string) {

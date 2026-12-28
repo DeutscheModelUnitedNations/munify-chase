@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { takenIdMessage } from './importConflicts';
+import { refersOnlyToItself, takenIdMessage } from './importConflicts';
 
 describe('takenIdMessage', () => {
 	it('lets a new conference through', () => {
@@ -20,5 +20,36 @@ describe('takenIdMessage', () => {
 		expect(takenIdMessage({ conference: undefined, committee: { id: 'ga' } })).toMatch(
 			/belong to another conference/
 		);
+	});
+});
+
+describe('refersOnlyToItself', () => {
+	const data = {
+		committees: [{ id: 'ga' }],
+		representations: [{ id: 'peru' }],
+		conferenceMembers: [{ id: 'nsa', representationId: 'peru' }],
+		committeeMembers: [{ id: 'seat', committeeId: 'ga', representationId: 'peru' }],
+		agendaItems: [{ committeeId: 'ga' }],
+		conferenceUsers: [{ committeeMemberId: 'seat' }, { conferenceMemberId: 'nsa' }, {}]
+	};
+
+	it('accepts a complete file', () => {
+		expect(refersOnlyToItself(data)).toBe(true);
+		expect(refersOnlyToItself({ ...data, agendaItems: undefined, conferenceUsers: null })).toBe(
+			true
+		);
+	});
+
+	it('refuses rows pointing outside the file', () => {
+		const seat = data.committeeMembers[0];
+		for (const outside of [
+			{ agendaItems: [{ committeeId: 'other' }] },
+			{ committeeMembers: [{ ...seat, committeeId: 'other' }] },
+			{ conferenceMembers: [{ id: 'nsa', representationId: 'other' }] },
+			{ conferenceUsers: [{ committeeMemberId: 'other' }] },
+			{ conferenceUsers: [{ conferenceMemberId: 'other' }] }
+		]) {
+			expect(refersOnlyToItself({ ...data, ...outside })).toBe(false);
+		}
 	});
 });

@@ -95,4 +95,10 @@ describe('remoteFunctionsExchange', () => {
 		expect(query.data).toEqual({ conference: { id: 'c' } });
 		expect(remote.graphqlQuery).toHaveBeenCalledOnce();
 	});
+
+	it('answers with an error when the remote function refuses the call', async () => {
+		remote.graphqlMutation.mockRejectedValue(new Error('remote_command_method'));
+		const [mutation] = await collect(operation('mutation'));
+		expect(mutation.error?.networkError?.message).toBe('remote_command_method');
+	});
 });

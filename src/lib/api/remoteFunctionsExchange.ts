@@ -1,4 +1,4 @@
-import { CombinedError, type Exchange, type Operation } from '@urql/core';
+import { CombinedError, makeErrorResult, type Exchange, type Operation } from '@urql/core';
 import { empty, filter, fromPromise, fromValue, merge, mergeMap, pipe } from 'wonka';
 import { graphqlMutation, graphqlQuery } from '#api/graphql.remote';
 import { browser } from '$app/env';
@@ -36,13 +36,12 @@ const REMOTE_FUNCTIONS: Partial<
 	Record<Operation['kind'], typeof graphqlQuery | typeof graphqlMutation>
 > = { query: graphqlQuery, mutation: graphqlMutation };
 
-async function remoteResult({
-	operation,
-	caller
-}: {
+type RemoteCall = {
 	operation: Operation;
 	caller: typeof graphqlQuery | typeof graphqlMutation;
-}) {
+};
+
+async function remoteResult({ operation, caller }: RemoteCall) {
 	const result = await caller({
 		query: operation.query,
 		variables: operation.variables as Exclude<typeof operation.variables, void>
@@ -57,6 +56,17 @@ async function remoteResult({
 		extensions: result.extensions ? { ...result.extensions } : undefined,
 		stale: false
 	};
+}
+
+/**
+ * A remote function that refuses the call (SvelteKit runs no mutation while a page renders) fails
+ * the operation. wonka's `fromPromise` does not handle rejections, so they are caught here.
+ */
+function settledRemoteResult(call: RemoteCall) {
+	return remoteResult(call).catch((cause: unknown) => {
+		const networkError = cause instanceof Error ? cause : new Error(String(cause));
+		return makeErrorResult(call.operation, networkError);
+	});
 }
 
 /**
@@ -79,7 +89,7 @@ function serverResult(operation: Operation) {
 	if (operation.kind === 'subscription') return empty;
 	if (isLocalDemoRender()) return fromValue(localDemoResult(operation));
 	const caller = REMOTE_FUNCTIONS[operation.kind];
-	return caller ? fromPromise(remoteResult({ operation, caller })) : empty;
+	return caller ? fromPromise(settledRemoteResult({ operation, caller })) : empty;
 }
 
 /**

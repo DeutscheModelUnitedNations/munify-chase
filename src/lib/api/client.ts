@@ -1,6 +1,7 @@
 import { nativeDateExchange } from '@m1212e/rumble/client';
 import {
 	Client,
+	type ClientOptions,
 	CombinedError,
 	type Exchange,
 	type Operation,
@@ -23,6 +24,7 @@ import {
 	removeClearOfflineCacheMarker
 } from '#lib/helpers/clearOfflineCacheMarker';
 import { makeLocalDemoMutationResult, makeSuccessResult } from './localDemo/operationResults';
+import { createIsolatedClient } from './isolatedOperations';
 import { cleanupStaleCaches, hashSchema } from './offlineCacheStorage';
 import { remoteFunctionsExchange } from './remoteFunctionsExchange';
 import { keepSyntheticOptimisticExchange } from './syntheticOptimisticExchange';
@@ -308,14 +310,16 @@ if (!browser) {
 
 exchanges.push(fetchExchange);
 
-export const urqlClient = new Client({
+const options: ClientOptions = {
 	url: '/api/graphql',
 	requestPolicy: 'cache-and-network',
 	exchanges,
 	fetchOptions: {
 		credentials: 'include'
 	}
-});
+};
+
+export const urqlClient = browser ? new Client(options) : createIsolatedClient(options);
 
 if (browser) {
 	seedLocalDemoConference(urqlClient);

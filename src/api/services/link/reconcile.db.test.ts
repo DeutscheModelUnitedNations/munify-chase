@@ -20,7 +20,7 @@ vi.mock('#api/db/db', async () => {
 });
 
 const { db, schema } = await import('#api/db/db');
-const { reconcileConference } = await import('./reconcile');
+const { reconcileConference, releaseConferencesExcept } = await import('./reconcile');
 
 const conferenceId = 'conference';
 const peru = {
@@ -87,6 +87,38 @@ describe('additions made in CHASE to a synced conference', () => {
 		]);
 	});
 
+	it('keep a person whose seat DELEGATOR removes, without the seat', async () => {
+		const seat = { id: 'delegator-seat', committeeId: assembly.id, representationId: peru.id };
+		const actor = { id: 'delegator-member', representationId: peru.id };
+		const rows = { committees: [assembly], representations: [peru] };
+		await reconcileConference(
+			mirror({ ...rows, committeeMembers: [seat], conferenceMembers: [actor] })
+		);
+		await db.insert(schema.conferenceUser).values([
+			{
+				id: 'guest-delegate',
+				conferenceId,
+				conferenceUserType: 'DELEGATE',
+				userEmail: 'delegate@example.org',
+				committeeMemberId: seat.id
+			},
+			{
+				id: 'guest-nsa',
+				conferenceId,
+				conferenceUserType: 'NON_STATE_ACTOR',
+				userEmail: 'nsa@example.org',
+				conferenceMemberId: actor.id
+			}
+		]);
+
+		await reconcileConference(mirror(rows));
+
+		expect(await db.query.conferenceUser.findMany({ orderBy: { id: 'asc' } })).toMatchObject([
+			{ id: 'guest-delegate', committeeMemberId: null },
+			{ id: 'guest-nsa', conferenceMemberId: null }
+		]);
+	});
+
 	/**
 	 * Known gap, not the wanted behaviour: DELEGATOR's row and the one added here collide, and the
 	 * whole sync of the conference is rolled back, so the Security Council sent along is missing too.
@@ -131,5 +163,30 @@ describe('additions made in CHASE to a synced conference', () => {
 			);
 			expect(await committeeIds()).toEqual(['local']);
 		});
+	});
+});
+
+describe('releaseConferencesExcept', () => {
+	const managedCommittees = () =>
+		db.query.committee.findMany({ where: { managedByDelegator: true } });
+
+	it('hands over conferences DELEGATOR no longer offers, and no other', async () => {
+		await reconcileConference(mirror({ committees: [assembly] }));
+
+		await releaseConferencesExcept(new Set([conferenceId]));
+		expect(await managedCommittees()).toHaveLength(1);
+
+		await releaseConferencesExcept(new Set());
+		expect(await managedCommittees()).toEqual([]);
+		expect(await db.query.conference.findMany()).toMatchObject([{ managedByDelegator: false }]);
+	});
+
+	it("unlocks rows left marked in a conference that is CHASE's own already", async () => {
+		await reconcileConference(mirror({ committees: [assembly] }));
+		await db.update(schema.conference).set({ managedByDelegator: false });
+
+		await releaseConferencesExcept(new Set());
+
+		expect(await managedCommittees()).toEqual([]);
 	});
 });

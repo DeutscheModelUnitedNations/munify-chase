@@ -303,10 +303,10 @@ explains it.
   system-level link card lives in the admin area.
 - **Chase:** a "managed by DELEGATOR" badge with a link back to the conference in delegator on
   synced rows. NSAs in chase get "Show my nametag", linking to delegator's check-in page. The
-  launcher hides the import wizard while linked and points system admins to delegator for new
-  conferences.
+  launcher keeps the import wizard for chase's own conferences and shows global admins which
+  conferences are whose.
 - **Fallback files:** delegator's CHASE export and presence import, and chase's import wizard and
-  presence export, move under "advanced" and are hidden while linked.
+  presence export, stay for conferences that do not come through the link.
 
 ## Status (2026-11-04)
 
@@ -322,8 +322,7 @@ configuration over the shared OIDC provider ("Trust").
 
 1. **Link and roster** (both repos): `instanceLink`, the link's trust and read rules, the
    link worker with advisory lock and reconcile into chase with `managedByDelegator`, the release
-   rule, the role mappings; chase's creation locked
-   and DELEGATOR's fields read-only while linked.
+   rule, the role mappings; DELEGATOR's fields read-only while linked.
 2. **Back to delegator:** chase's link read rules on presence and resolutions; delegator's link
    worker, its live presence view and the resolution import.
 3. **NSA codes and cards:** the card variant in both copies of `identityCode.ts`, the card

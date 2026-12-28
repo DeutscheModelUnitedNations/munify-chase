@@ -8,8 +8,9 @@ import { displacedExtras, rowChanges } from './rowChanges';
  * Writes one DELEGATOR conference into CHASE (`docs/plans/delegator-link.md`): compares the mirror
  * with the rows CHASE holds and writes only the rows that are new or differ, deletes the managed
  * rows DELEGATOR no longer has (with what hangs on them), and announces only those. Local extras
- * stay, but one sharing an address with a mirrored person gives way to them. One transaction, so a
- * conference never shows half a sync.
+ * stay, but one sharing an address with a mirrored person gives way to them, and one assigned to a
+ * seat DELEGATOR removes loses that assignment. One transaction, so a conference never shows half a
+ * sync.
  */
 
 const pubsubs = {
@@ -169,6 +170,17 @@ export async function reconcileConference(mirror: Mirror) {
 		const remove = (table: RemovableTable, ids: readonly string[]) =>
 			inChunks(ids, (chunk) => tx.delete(table).where(inArray(table.id, chunk)));
 		await remove(schema.conferenceUser, removedUsers);
+		const unseated = await unseatUsers({
+			tx,
+			committeeMemberIds: committeeMembers
+				.filter(
+					(seat) =>
+						c.committeeMembers.remove.includes(seat.id) ||
+						c.committees.remove.includes(seat.committeeId)
+				)
+				.map((seat) => seat.id),
+			conferenceMemberIds: c.conferenceMembers.remove
+		});
 		await remove(schema.conferenceMember, c.conferenceMembers.remove);
 		await remove(schema.committeeMember, c.committeeMembers.remove);
 		await remove(schema.representation, c.representations.remove);
@@ -278,7 +290,10 @@ export async function reconcileConference(mirror: Mirror) {
 				});
 		});
 
-		return { ...c, users: { ...c.users, remove: removedUsers } };
+		return {
+			...c,
+			users: { ...c.users, write: [...c.users.write, ...unseated], remove: removedUsers }
+		};
 	});
 
 	if (changes.conference.write.length) pubsubs.conference.updated(conferenceId);
@@ -358,6 +373,38 @@ async function assertRowsOfConference({
 	}
 }
 
+/**
+ * Takes the people who stay off the seats that go, which would take them along (`cascade`), with
+ * their presence and all else that hangs on them. Returns the local ones: DELEGATOR's own are
+ * written anyway, with their new seat.
+ */
+async function unseatUsers({
+	tx,
+	committeeMemberIds,
+	conferenceMemberIds
+}: {
+	tx: Transaction;
+	committeeMemberIds: readonly string[];
+	conferenceMemberIds: readonly string[];
+}) {
+	const t = schema.conferenceUser;
+	const returning = { id: t.id, managed: t.managedByDelegator };
+	const unseated: { id: string; managed: boolean }[] = [];
+	await inChunks(committeeMemberIds, async (ids) => {
+		const where = inArray(t.committeeMemberId, ids);
+		unseated.push(
+			...(await tx.update(t).set({ committeeMemberId: null }).where(where).returning(returning))
+		);
+	});
+	await inChunks(conferenceMemberIds, async (ids) => {
+		const where = inArray(t.conferenceMemberId, ids);
+		unseated.push(
+			...(await tx.update(t).set({ conferenceMemberId: null }).where(where).returning(returning))
+		);
+	});
+	return unseated.filter((user) => !user.managed);
+}
+
 type RemovableTable =
 	| typeof schema.conferenceUser
 	| typeof schema.conferenceMember
@@ -382,12 +429,23 @@ function announce({
 /**
  * Takes the conferences DELEGATOR does not offer (any more: over, or deleted there) out of the sync,
  * so they are changed here from then on. Goes by the rows rather than by what the worker watched, so
- * a conference that ended while this instance was down does not stay locked.
+ * a conference that ended while this instance was down does not stay locked, nor do rows left
+ * marked in one that is CHASE's own already.
  * One failing does not keep the others locked. `offered` is asked right before each release.
  */
 export async function releaseConferencesExcept(offered: { has(id: string): boolean }) {
 	const managed = await db.query.conference.findMany({
-		where: { managedByDelegator: true },
+		where: {
+			OR: [
+				MANAGED,
+				{ committees: MANAGED },
+				{ committees: { agendaItems: MANAGED } },
+				{ committees: { members: MANAGED } },
+				{ representations: MANAGED },
+				{ members: MANAGED },
+				{ users: MANAGED }
+			]
+		},
 		columns: { id: true }
 	});
 	const failures: string[] = [];

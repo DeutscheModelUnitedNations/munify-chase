@@ -61,6 +61,14 @@
 		form = settingsForm(conference);
 	});
 
+	// DELEGATOR's fields cannot be edited while locked, so they follow every sync. Otherwise they
+	// would unlock with outdated values once the conference is CHASE's own, and be saved like that.
+	$effect(() => {
+		if (!managed) return;
+		const { title, location, startDate, endDate } = settingsForm(conference);
+		Object.assign(form, { title, location, startDate, endDate });
+	});
+
 	async function saveSettings() {
 		isSaving = true;
 		try {

@@ -11,7 +11,11 @@ import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
 import { nanoidValidation } from '#lib/helpers/nanoid';
 import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
-import { findUpdatableConference, type Transaction } from './helpers/scopedLookups';
+import {
+	assertRepresentationOf,
+	findUpdatableConference,
+	type Transaction
+} from './helpers/scopedLookups';
 import { presenceEventsFor } from './helpers/rollCallPresence';
 
 // The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
@@ -98,6 +102,10 @@ schemaBuilder.mutationFields((t) => {
 				if (!committee) throw new GraphQLError('Committee not found');
 
 				await findUpdatableConference(ctx, committee.conferenceId);
+				await assertRepresentationOf({
+					representationId: args.representationId,
+					conferenceId: committee.conferenceId
+				});
 
 				const result = await db
 					.insert(schema.committeeMember)

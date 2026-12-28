@@ -108,11 +108,7 @@
 					{#each committees as committee (committee.id)}
 						{@const locked = !!seatOf({ committee, representationId: delegation.id })
 							?.managedByDelegator}
-						<label
-							class="label justify-start gap-3"
-							class:cursor-pointer={!locked}
-							title={locked ? m.lockedByDelegator() : undefined}
-						>
+						<label class="label justify-start gap-3" class:cursor-pointer={!locked}>
 							<input
 								type="checkbox"
 								class="checkbox checkbox-primary"
@@ -123,6 +119,9 @@
 							<span>
 								<span class="font-mono font-semibold">{committee.abbreviation}</span>
 								— {committee.name}
+								{#if locked}
+									<span class="text-base-content/60 block text-xs">{m.lockedByDelegator()}</span>
+								{/if}
 							</span>
 						</label>
 					{/each}

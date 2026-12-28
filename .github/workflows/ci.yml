@@ -407,15 +407,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   # ============================================
-  # LAYER 3: DEPLOY (push to main / tag only)
+  # LAYER 3: DEPLOY (version tag push only)
   # ============================================
   # Triggers a Dokploy redeploy of the application once the new image has
   # been built, scanned and published under its tags. Dokploy's per-app
   # deploy webhook just needs a POST to its URL — the application to
   # redeploy is encoded in the URL itself, so no body/auth header is needed.
+  # Only version tags (v1.2.3) deploy; a push to main just publishes the `main` image.
 
   deploy:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [publish]
     runs-on: ubuntu-latest
     env:

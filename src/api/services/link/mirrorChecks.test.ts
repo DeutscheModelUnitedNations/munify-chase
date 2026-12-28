@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Mirror } from './mirror';
-import { assertNoCollisions, assertPlausible } from './mirrorChecks';
+
+vi.mock('#api/db/db', async () => ({ schema: await import('#api/db/schema') }));
+
+const { assertNoCollisions, assertPlausible } = await import('./mirrorChecks');
 
 const committee = (id: string, name: string, abbreviation: string, managedByDelegator = true) => ({
 	id,

@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Who gets their card from CHASE in a conference synced from DELEGATOR, which prints its own. */
 vi.mock('#api/db/db', async () => (await import('./link/testing/pgliteDb')).pgliteDb());
-vi.mock('./signingKeys', async (original) => ({
-	...(await original<object>()),
-	signCode: () => Promise.resolve('MUN1.code')
+vi.mock('./signingKeys', () => ({
+	signCode: () => Promise.resolve('MUN1.code'),
+	signedCodeKeys: () => Promise.resolve([])
 }));
 
 const { db, schema } = await import('#api/db/db');

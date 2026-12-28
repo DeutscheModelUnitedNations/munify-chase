@@ -37,6 +37,8 @@ vi.mock('#api/rumble', async () => ({
 	}
 }));
 vi.mock('#api/yjs/server', () => ({ applyServerMutation: vi.fn() }));
+// only asked by the "sync now" mutation, and it reads the server's environment
+vi.mock('#api/services/authHelper', () => ({ isGlobalAdmin: () => false }));
 vi.mock('./linkAuth', () => ({
 	linkConfig: () => (link.configured ? { remoteUrl: 'https://delegator.example' } : undefined),
 	linkAccessToken: () => Promise.resolve('token')

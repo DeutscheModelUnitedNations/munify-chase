@@ -6,7 +6,7 @@ import { assertFindFirstExists } from '@m1212e/rumble';
 
 /**
  * NSA cards and the keys their codes are checked with (`docs/plans/delegator-link.md`). The cards
- * here are the ones this instance prints for its own conferences.
+ * here are the ones this instance prints for the people added in it.
  */
 
 type SigningKeyShape = { kid: number; publicKey: string };
@@ -83,7 +83,7 @@ schemaBuilder.queryFields((t) => ({
 schemaBuilder.mutationFields((t) => ({
 	issueNsaCards: t.field({
 		description:
-			"The printable cards of a conference's NSAs, all or the given ones, signed by this instance (admins). Refused for a conference synced from DELEGATOR, which prints those. A mutation so no cache hands back old codes; it writes nothing.",
+			"The printable cards of a conference's NSAs, all or the given ones, signed by this instance (admins). Without the people synced from DELEGATOR, which prints theirs. A mutation so no cache hands back old codes; it writes nothing.",
 		type: [NsaCard],
 		args: {
 			conferenceId: t.arg.id({ required: true }),

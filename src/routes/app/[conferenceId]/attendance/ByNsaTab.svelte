@@ -28,6 +28,7 @@
 		id: true,
 		userEmail: true,
 		name: true,
+		managedByDelegator: true,
 		conferenceMember: {
 			id: true,
 			representation: { id: true, name: true, icon: true }
@@ -74,7 +75,12 @@
 		cardNumber: number;
 	} | null>(null);
 
-	/** The card as it is now, signed by this instance (only for a conference of its own). */
+	/** People from DELEGATOR get their card there. */
+	let printsCards = $derived(
+		!conference?.managedByDelegator || (nsaUsers ?? []).some((user) => !user.managedByDelegator)
+	);
+
+	/** The card as it is now, signed by this instance (only for people added in it). */
 	async function openQrFor(user: NsaUser) {
 		const [card] = await client.mutate.issueNsaCards({
 			__args: { conferenceId, conferenceUserIds: [user.id] },
@@ -111,7 +117,8 @@
 			<span class="text-base-content/60 text-sm">
 				<i aria-hidden="true" class="ph-fill ph-link mr-1"></i>{m.nsaCardsFromDelegator()}
 			</span>
-		{:else}
+		{/if}
+		{#if printsCards}
 			<a
 				href={resolve('/app/[conferenceId]/attendance/print', { conferenceId })}
 				class="btn btn-secondary btn-sm"
@@ -136,7 +143,7 @@
 						icon={org.icon}
 						name={user.name ?? user.userEmail}
 						committee={checkedInCommittee(user.id)}
-						onQr={conference?.managedByDelegator ? undefined : () => openQrFor(user)}
+						onQr={user.managedByDelegator ? undefined : () => openQrFor(user)}
 					/>
 				{/each}
 			</ul>

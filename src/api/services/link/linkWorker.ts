@@ -2,7 +2,7 @@ import { db, schema } from '#api/db/db';
 import { and, eq, sql } from 'drizzle-orm';
 import {
 	conferenceChange,
-	leftOutNotes,
+	conferenceNotes,
 	leftOutWarning,
 	openConferences,
 	tablesToAskAgain,
@@ -16,7 +16,8 @@ import { followSyncRequests } from './linkSync';
 import { instanceSignals } from '#api/rumble';
 import { linkAccessToken, linkConfig } from './linkAuth';
 import { syncLinkRow } from './linkState';
-import { createGate, handled } from './liveTable';
+import { createRetries } from './conferenceRetries';
+import { createGate, liveTable } from './liveTable';
 import { mirrorConference } from './mirror';
 import { reconcileConference, releaseConferencesExcept } from './reconcile';
 import { createReleaseTurns } from './releaseTurns';
@@ -37,6 +38,10 @@ import { syncWorkingPapers } from './workingPaperSync';
 const LEADER_LOCK_KEY = 4_812_771;
 /** A change usually touches several tables at once; one write after it is enough. */
 const DEBOUNCE_MS = 400;
+/** Under constant changes, a conference is still written this often. */
+const DEBOUNCE_MAX_MS = 5_000;
+/** The wait before the worker starts again after it stopped on an error. */
+const RESTART_MS = 10_000;
 /** First answers awaited at once, so starting up does not ask DELEGATOR for everything at once. */
 const FIRST_ANSWERS_AT_ONCE = 4;
 
@@ -49,44 +54,70 @@ const CONFERENCE = {
 	assignmentReleased: true
 } as const;
 
-let running: { stop: () => void } | undefined;
+type Running = { stop: () => void };
 
-function startLinkWorker() {
-	running ??= runWorker();
+let running: Running | undefined;
+
+/**
+ * On server start: brings the link's row in line with the configuration and starts syncing. A
+ * database that is not there yet, or goes away later, is waited for.
+ */
+export async function resumeLinkWorker(): Promise<Running> {
+	let restart: ReturnType<typeof setTimeout> | undefined;
+	let stopped = false;
+	const again = (error: unknown) => {
+		console.error('[link] the link worker stopped, and starts again shortly', error);
+		running?.stop();
+		running = undefined;
+		clearTimeout(restart);
+		if (!stopped) restart = setTimeout(() => void start(), RESTART_MS);
+	};
+	const start = async () => {
+		try {
+			if ((await syncLinkRow()) && !stopped) running ??= runWorker(again);
+		} catch (error) {
+			again(error);
+		}
+	};
+	await start();
+	return {
+		stop: () => {
+			stopped = true;
+			clearTimeout(restart);
+			running?.stop();
+			running = undefined;
+		}
+	};
 }
 
-function stopLinkWorker() {
-	running?.stop();
-	running = undefined;
-}
-
-/** On server start: brings the link's row in line with the configuration and starts syncing. */
-export async function resumeLinkWorker() {
-	if (await syncLinkRow()) startLinkWorker();
-}
-
-function runWorker() {
+function runWorker(onLost: (error: unknown) => void): Running {
 	let stopped = false;
 	const cleanups: (() => void)[] = [];
+	const lost = (error: unknown) => {
+		if (!stopped) onLost(error);
+	};
 	const stop = () => {
 		stopped = true;
 		for (const cleanup of cleanups.splice(0).reverse()) cleanup();
 	};
 
 	(async () => {
-		if (!(await awaitLeadership(cleanups)) || stopped) return;
+		if (!(await awaitLeadership({ cleanups, onLost: lost }))) return;
+		if (stopped) return stop();
 
 		const active = await activeLink();
-		if (!active) return stop();
+		if (!active || stopped) return stop();
 		const { config, link } = active;
 
 		const conferences = new Map<string, ConferenceRow>();
 		const watches = new Map<string, ConferenceTables>();
 		/** Per conference, the ids rows pointed at that were missing and have been asked for again. */
 		const askedAgain = new Map<string, Set<string>>();
-		const timers = new Map<string, ReturnType<typeof setTimeout>>();
+		const timers = new Map<string, { timer: ReturnType<typeof setTimeout>; since: number }>();
+		const retries = createRetries((conferenceId) => run(conferenceId));
 		cleanups.push(() => {
-			for (const timer of timers.values()) clearTimeout(timer);
+			retries.stop();
+			for (const { timer } of timers.values()) clearTimeout(timer);
 			for (const watch of watches.values()) watch.stop();
 		});
 
@@ -106,7 +137,6 @@ function runWorker() {
 		});
 		cleanups.push(() => remote.dispose());
 
-		/** Brings one conference's mirror up to what the tables hold, once they all answered. */
 		/** A conference whose tables have all answered, with them. */
 		const answered = (conferenceId: string) => {
 			const watch = watches.get(conferenceId);
@@ -114,6 +144,7 @@ function runWorker() {
 			return watch?.ready() && conference ? { watch, conference } : undefined;
 		};
 
+		/** Brings one conference's mirror up to what the tables hold, once they all answered. */
 		const apply = async (conferenceId: string) => {
 			const ready = answered(conferenceId);
 			if (!ready) return;
@@ -131,7 +162,7 @@ function runWorker() {
 		};
 
 		const turns = createReleaseTurns();
-		const leftOut = leftOutNotes();
+		const notes = conferenceNotes();
 		const writeMirror = async ({
 			conferenceId,
 			source,
@@ -142,6 +173,11 @@ function runWorker() {
 			'source' | 'papers' | 'missing'
 		>) => {
 			try {
+				if (!(await stillOffered(conferenceId))) {
+					// released once the list says so as well, else tried again
+					retries.failed(conferenceId);
+					return conferenceList.refresh();
+				}
 				const mirrored = await turns.mirror({
 					wanted: () => conferences.has(conferenceId),
 					run: () => reconcileConference(mirrorConference(source))
@@ -149,17 +185,33 @@ function runWorker() {
 				if (!mirrored) return;
 				// after the mirror: a draft needs its committee, agenda item and seat in place
 				await syncWorkingPapers({ remote, conferenceId, papers });
+				retries.done(conferenceId);
 				const warning = leftOutWarning({ title: source.conference.title, missing });
 				if (warning) console.warn('[link]', warning);
-				leftOut.note({ conferenceId, warning });
+				notes.note({ conferenceId, text: warning });
 				await db
 					.update(schema.instanceLink)
-					.set({ lastEventAt: new Date(), lastReconcileAt: new Date(), lastError: leftOut.text() })
+					.set({ lastEventAt: new Date(), lastReconcileAt: new Date(), lastError: notes.text() })
 					.where(eq(schema.instanceLink.id, link.id));
 				instanceLinkPubsub.updated(link.id);
 			} catch (error) {
-				await recordError({ linkId: link.id, error });
+				if (stopped || !conferences.has(conferenceId)) return;
+				retries.failed(conferenceId);
+				notes.note({ conferenceId, text: `${source.conference.title}: ${messageOf(error)}` });
+				await recordError({ linkId: link.id, error, text: notes.text() });
 			}
+		};
+
+		/**
+		 * Asked right before writing: the tables of a conference just deleted in DELEGATOR, or of a
+		 * link that lost its role there, may answer empty before the list of conferences tells.
+		 */
+		const stillOffered = async (conferenceId: string) => {
+			const rows = await remote.query.conferences({
+				__args: { where: { id: { eq: conferenceId } } },
+				...CONFERENCE
+			});
+			return openConferences(rows).has(conferenceId);
 		};
 
 		// One write per conference at a time: two at once would both create what is new. A change
@@ -172,21 +224,27 @@ function runWorker() {
 				return;
 			}
 			applying.add(conferenceId);
-			void apply(conferenceId).finally(() => {
-				applying.delete(conferenceId);
-				if (again.delete(conferenceId) && !stopped) run(conferenceId);
-			});
+			void apply(conferenceId)
+				.catch((error) => {
+					retries.failed(conferenceId);
+					return failed(error);
+				})
+				.finally(() => {
+					applying.delete(conferenceId);
+					if (again.delete(conferenceId) && !stopped) run(conferenceId);
+				});
 		};
 
 		const schedule = (conferenceId: string) => {
-			clearTimeout(timers.get(conferenceId));
-			timers.set(
-				conferenceId,
-				setTimeout(() => {
-					timers.delete(conferenceId);
-					if (!stopped) run(conferenceId);
-				}, DEBOUNCE_MS)
-			);
+			const waiting = timers.get(conferenceId);
+			clearTimeout(waiting?.timer);
+			const since = waiting?.since ?? Date.now();
+			const wait = Math.min(DEBOUNCE_MS, Math.max(0, since + DEBOUNCE_MAX_MS - Date.now()));
+			const timer = setTimeout(() => {
+				timers.delete(conferenceId);
+				if (!stopped) run(conferenceId);
+			}, wait);
+			timers.set(conferenceId, { timer, since });
 		};
 
 		const gate = createGate(FIRST_ANSWERS_AT_ONCE);
@@ -209,6 +267,9 @@ function runWorker() {
 				tables.stop();
 				watches.delete(conferenceId);
 				conferences.delete(conferenceId);
+				askedAgain.delete(conferenceId);
+				retries.done(conferenceId);
+				notes.note({ conferenceId, text: undefined });
 			}
 			// goes by `conferences`, which `follow` keeps current, so one offered again is left alone
 			void turns
@@ -225,27 +286,28 @@ function runWorker() {
 			if (change.write) schedule(row.id);
 		};
 
-		let unwatchConferences: (() => void) | undefined;
-		const watchConferences = () => {
-			unwatchConferences?.();
-			const list = handled(remote.liveQuery.conferences(CONFERENCE), failed);
-			unwatchConferences = list.subscribe((rows) => {
-				if (!rows || stopped) return;
-				const current = openConferences(rows);
+		const conferenceList = liveTable<ConferenceRow>({
+			watchPage: (page) =>
+				remote.liveQuery.conferences({ __args: { ...page, where: {} }, ...CONFERENCE }),
+			readIds: (ids) =>
+				remote.query.conferences({ __args: { where: { id: { in: ids } } }, ...CONFERENCE }),
+			onChange: () => {
+				if (conferenceList.rows().length === 0) return void nothingOffered(link.id);
+				const current = openConferences(conferenceList.rows());
 				release(current);
 				for (const row of current.values()) follow(row);
-			});
-		};
+			},
+			onError: failed
+		});
+		cleanups.push(() => conferenceList.stop());
 		// A stream that broke takes the subscriptions on it along, so every table is asked again
 		const readAll = () => {
 			// rows still missing get their one more ask (`tablesToAskAgain`) again
 			askedAgain.clear();
 			for (const tables of watches.values()) tables.refresh();
-			watchConferences();
+			conferenceList.refresh();
 		};
 		reconnected = readAll;
-		watchConferences();
-		cleanups.push(() => unwatchConferences?.());
 		// "Sync now", asked on whichever instance (`requestLinkSync`), reaches this one as a signal
 		cleanups.push(
 			followSyncRequests({
@@ -255,11 +317,7 @@ function runWorker() {
 				}
 			})
 		);
-	})().catch((error) => {
-		console.error('[link] the link worker stopped', error);
-		stop();
-		running = undefined;
-	});
+	})().catch(lost);
 
 	return { stop };
 }
@@ -268,14 +326,29 @@ function runWorker() {
  * Waits until this process holds the worker's lock, which the instance holding it now gives up
  * when it stops or dies. False where there is no database to hold it on.
  */
-async function awaitLeadership(cleanups: (() => void)[]) {
+async function awaitLeadership({
+	cleanups,
+	onLost
+}: {
+	cleanups: (() => void)[];
+	/** The connection broke, and the lock with it: another instance may hold it by now. */
+	onLost: (error: unknown) => void;
+}) {
 	// a string under `drizzle.mock()`, which only `vite build` uses
 	if (typeof db.$client === 'string') return false;
 	const leadership = await db.$client.connect();
+	let broken = false;
+	// without a listener, a lost connection would end the whole process
+	leadership.on('error', (error) => {
+		broken = true;
+		onLost(error);
+	});
 	cleanups.push(() => {
-		leadership
-			.query('select pg_advisory_unlock($1)', [LEADER_LOCK_KEY])
-			.finally(() => leadership.release());
+		if (broken) return leadership.release(true);
+		leadership.query('select pg_advisory_unlock($1)', [LEADER_LOCK_KEY]).then(
+			() => leadership.release(),
+			() => leadership.release(true)
+		);
 	});
 	await leadership.query('select pg_advisory_lock($1)', [LEADER_LOCK_KEY]);
 	return true;
@@ -312,11 +385,39 @@ async function storeIdentityKey({ remote, linkId }: { remote: DelegatorClient; l
 	}
 }
 
-async function recordError({ linkId, error }: { linkId: string; error: unknown }) {
+/**
+ * A link that lost its role in DELEGATOR sees no conference at all, just as if all were deleted.
+ * The conferences here stay as they are, locked, until somebody looks.
+ */
+async function nothingOffered(linkId: string) {
+	const synced = await db.query.conference
+		.findFirst({ where: { managedByDelegator: true }, columns: { id: true } })
+		.catch(() => undefined);
+	if (!synced) return;
+	const error = new Error(
+		'DELEGATOR shows no conferences any more, so nothing is synced. Check that the link still has its role there.'
+	);
+	await recordError({ linkId, error });
+}
+
+function messageOf(error: unknown) {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/** Notes on the link why something failed; `text` names it together with what else is wrong. */
+async function recordError({
+	linkId,
+	error,
+	text
+}: {
+	linkId: string;
+	error: unknown;
+	text?: string | null;
+}) {
 	console.error('[link] syncing from DELEGATOR failed', error);
 	await db
 		.update(schema.instanceLink)
-		.set({ lastError: error instanceof Error ? error.message : String(error) })
+		.set({ lastError: text ?? messageOf(error) })
 		.where(eq(schema.instanceLink.id, linkId))
 		.catch(() => undefined);
 	instanceLinkPubsub.updated(linkId);

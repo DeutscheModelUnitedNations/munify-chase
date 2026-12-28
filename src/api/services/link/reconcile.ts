@@ -1,15 +1,19 @@
 import { db, schema } from '#api/db/db';
 import { pubsub } from '#api/rumble';
+import { speakersListsOf } from '#api/handlers/helpers/importRows';
+import type { Transaction } from '#api/handlers/helpers/scopedLookups';
 import { eq, inArray, sql } from 'drizzle-orm';
 import type { Mirror } from './mirror';
-import { displacedExtras, rowChanges } from './rowChanges';
+import { assertNoCollisions, assertPlausible } from './mirrorChecks';
+import { rowChanges, stillSeated } from './rowChanges';
+import { parkUniqueValues, takeOverDoubles } from './takeOver';
 
 /**
  * Writes one DELEGATOR conference into CHASE (`docs/plans/delegator-link.md`): compares the mirror
  * with the rows CHASE holds and writes only the rows that are new or differ, deletes the managed
  * rows DELEGATOR no longer has (with what hangs on them), and announces only those. Local extras
- * stay, but one sharing an address with a mirrored person gives way to them, and one assigned to a
- * seat DELEGATOR removes loses that assignment. One transaction, so a conference never shows half a
+ * stay, but one DELEGATOR has as well becomes its row (`takeOver.ts`), and a person assigned to a seat DELEGATOR removes loses that
+ * assignment. One transaction, so a conference never shows half a
  * sync.
  */
 
@@ -17,6 +21,7 @@ const pubsubs = {
 	conference: pubsub({ table: 'conference' }),
 	committee: pubsub({ table: 'committee' }),
 	agendaItem: pubsub({ table: 'agendaItem' }),
+	speakersList: pubsub({ table: 'speakersList' }),
 	representation: pubsub({ table: 'representation' }),
 	committeeMember: pubsub({ table: 'committeeMember' }),
 	conferenceMember: pubsub({ table: 'conferenceMember' }),
@@ -51,7 +56,9 @@ export async function reconcileConference(mirror: Mirror) {
 	const ofConference = { conferenceId };
 	const ofCommittees = { committee: { conferenceId } };
 
-	const changes = await db.transaction(async (tx) => {
+	const { tookOver, addedLists, ...changes } = await db.transaction(async (tx) => {
+		await assertRowsOfConference({ tx, mirror });
+		const tookOver = await takeOverDoubles({ tx, mirror });
 		const [
 			conference,
 			committees,
@@ -160,16 +167,22 @@ export async function reconcileConference(mirror: Mirror) {
 				]
 			})
 		};
-		await assertRowsOfConference({ tx, conferenceId, changes: c });
-		const removedUsers = [
-			...c.users.remove,
-			...displacedExtras({ current: users, mirrored: mirror.conferenceUsers })
-		];
+		assertPlausible({ mirror, committees, users });
+		// a country with a seat added here stays for it, as CHASE's own
+		const kept = stillSeated({
+			representationIds: c.representations.remove,
+			seats: [
+				...committeeMembers.filter((seat) => !c.committees.remove.includes(seat.committeeId)),
+				...conferenceMembers
+			]
+		});
+		assertNoCollisions({ mirror, committees, representations, kept });
+		const removedRepresentations = c.representations.remove.filter((id) => !kept.has(id));
 
 		// --- removals first, children before parents, so renames and moves do not collide
 		const remove = (table: RemovableTable, ids: readonly string[]) =>
 			inChunks(ids, (chunk) => tx.delete(table).where(inArray(table.id, chunk)));
-		await remove(schema.conferenceUser, removedUsers);
+		await remove(schema.conferenceUser, c.users.remove);
 		const unseated = await unseatUsers({
 			tx,
 			committeeMemberIds: committeeMembers
@@ -183,11 +196,29 @@ export async function reconcileConference(mirror: Mirror) {
 		});
 		await remove(schema.conferenceMember, c.conferenceMembers.remove);
 		await remove(schema.committeeMember, c.committeeMembers.remove);
-		await remove(schema.representation, c.representations.remove);
+		const withoutActiveItem = await clearActiveAgendaItems({
+			tx,
+			// one moved to another committee is not on the agenda of the old one any more
+			gone: [...c.agendaItems.remove, ...movedItems({ current: agendaItems, mirror })]
+		});
 		await remove(schema.agendaItem, c.agendaItems.remove);
+		// before the countries: a seat added here may hold one
 		await remove(schema.committee, c.committees.remove);
+		await remove(schema.representation, removedRepresentations);
+		await inChunks([...kept], (ids) =>
+			tx
+				.update(schema.representation)
+				.set({ managedByDelegator: false })
+				.where(inArray(schema.representation.id, ids))
+		);
 
 		// --- writes, parents before children
+		await inChunks(c.committees.write, (rows) =>
+			parkUniqueValues({ tx, table: schema.committee, ids: rows.map((row) => row.id) })
+		);
+		await inChunks(c.representations.write, (rows) =>
+			parkUniqueValues({ tx, table: schema.representation, ids: rows.map((row) => row.id) })
+		);
 		if (c.conference.write.length) {
 			const t = schema.conference;
 			await tx
@@ -224,6 +255,7 @@ export async function reconcileConference(mirror: Mirror) {
 					set: { title: excluded(t.title), committeeId: excluded(t.committeeId), ...MANAGED }
 				});
 		});
+		const addedLists = await addMissingLists({ tx, conferenceId });
 		await inChunks(c.representations.write, (rows) => {
 			const t = schema.representation;
 			return tx
@@ -268,8 +300,12 @@ export async function reconcileConference(mirror: Mirror) {
 		});
 		// the accounts first, so a person's conference user reaches theirs (`user`, by address); one
 		// that signed in already, or was written by another conference, stays as it is
+		await renewAccountAddresses({ tx, accounts: mirror.accounts });
 		await inChunks(mirror.accounts, (rows) =>
 			tx.insert(schema.user).values(rows).onConflictDoNothing()
+		);
+		await inChunks(c.users.write, (rows) =>
+			parkUniqueValues({ tx, table: schema.conferenceUser, ids: rows.map((row) => row.id) })
 		);
 		await inChunks(c.users.write, (rows) => {
 			const t = schema.conferenceUser;
@@ -292,7 +328,15 @@ export async function reconcileConference(mirror: Mirror) {
 
 		return {
 			...c,
-			users: { ...c.users, write: [...c.users.write, ...unseated], remove: removedUsers }
+			tookOver,
+			addedLists,
+			committees: { ...c.committees, write: [...c.committees.write, ...withoutActiveItem] },
+			representations: {
+				...c.representations,
+				write: [...c.representations.write, ...[...kept].map((id) => ({ id }))],
+				remove: removedRepresentations
+			},
+			users: { ...c.users, write: [...c.users.write, ...unseated] }
 		};
 	});
 
@@ -303,65 +347,145 @@ export async function reconcileConference(mirror: Mirror) {
 	announce({ pubsub: pubsubs.committeeMember, changes: changes.committeeMembers });
 	announce({ pubsub: pubsubs.conferenceMember, changes: changes.conferenceMembers });
 	announce({ pubsub: pubsubs.conferenceUser, changes: changes.users });
+	if (addedLists) pubsubs.speakersList.created();
+	// ids changed, also in what points at them
+	if (tookOver) {
+		for (const table of Object.values(pubsubs)) {
+			table.created();
+			table.updated();
+			table.removed();
+		}
+	}
 	return {
 		/** Something was written or removed; a sync that found everything as it was is false. */
-		changed: Object.values(changes).some(
-			(table) => table.write.length > 0 || table.remove.length > 0
-		)
+		changed:
+			tookOver ||
+			addedLists ||
+			Object.values(changes).some((table) => table.write.length > 0 || table.remove.length > 0)
 	};
 }
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type NewRows = { write: readonly { id: string }[] };
+function movedItems({
+	current,
+	mirror
+}: {
+	current: readonly { id: string; committeeId: string }[];
+	mirror: Mirror;
+}) {
+	const before = new Map(current.map((item) => [item.id, item.committeeId]));
+	return mirror.agendaItems
+		.filter((item) => (before.get(item.id) ?? item.committeeId) !== item.committeeId)
+		.map((item) => item.id);
+}
+
+/** An active agenda item that goes would hold its committee's row, and with it the whole sync. */
+async function clearActiveAgendaItems({ tx, gone }: { tx: Transaction; gone: readonly string[] }) {
+	const t = schema.committee;
+	const cleared: { id: string }[] = [];
+	await inChunks(gone, async (ids) => {
+		cleared.push(
+			...(await tx
+				.update(t)
+				.set({ activeAgendaItemId: null })
+				.where(inArray(t.activeAgendaItemId, ids))
+				.returning({ id: t.id }))
+		);
+	});
+	return cleared;
+}
+
+/**
+ * Somebody whose address changed is found by the new one: their account goes by their id, their
+ * conference user by the address. In two steps, as one may have the address another had.
+ */
+async function renewAccountAddresses({
+	tx,
+	accounts
+}: {
+	tx: Transaction;
+	accounts: Mirror['accounts'];
+}) {
+	const t = schema.user;
+	const addresses = new Map(accounts.map(({ id, email }) => [id, email]));
+	const changed: { id: string; email: string }[] = [];
+	await inChunks([...addresses.keys()], async (ids) => {
+		const known = await tx.query.user.findMany({
+			where: { id: { in: ids } },
+			columns: { id: true, email: true }
+		});
+		for (const { id, email } of known) {
+			const wanted = addresses.get(id);
+			if (wanted && wanted !== email.toLowerCase()) changed.push({ id, email: wanted });
+		}
+	});
+	if (changed.length === 0) return;
+	await inChunks(changed, (rows) =>
+		tx
+			.update(t)
+			.set({ email: t.id })
+			.where(
+				inArray(
+					t.id,
+					rows.map((row) => row.id)
+				)
+			)
+	);
+	for (const { id, email } of changed) {
+		// an account DELEGATOR does not name may hold it still: its owner signs in with a new one
+		await tx.update(t).set({ email: t.id }).where(eq(t.email, email));
+		await tx.update(t).set({ email }).where(eq(t.id, id));
+	}
+}
+
+/** The lists every agenda item has here and DELEGATOR knows nothing of. True when some were missing. */
+async function addMissingLists({ tx, conferenceId }: { tx: Transaction; conferenceId: string }) {
+	const items = await tx.query.agendaItem.findMany({
+		where: { committee: { conferenceId } },
+		columns: { id: true },
+		with: { speakersList: { columns: { type: true } } }
+	});
+	const missing = items.flatMap(({ id, speakersList }) =>
+		speakersListsOf(id).filter(({ type }) => !speakersList.some((list) => list.type === type))
+	);
+	await inChunks(missing, (rows) =>
+		tx.insert(schema.speakersList).values(rows).onConflictDoNothing()
+	);
+	return missing.length > 0;
+}
 
 /**
  * The upserts go by id alone, so a row another conference holds under the same id (an import of a
  * copied file) would be overwritten there. The sync of this conference fails instead, which the
  * link's `lastError` shows.
  */
-async function assertRowsOfConference({
-	tx,
-	conferenceId,
-	changes
-}: {
-	tx: Transaction;
-	conferenceId: string;
-	changes: Record<
-		| 'committees'
-		| 'agendaItems'
-		| 'representations'
-		| 'committeeMembers'
-		| 'conferenceMembers'
-		| 'users',
-		NewRows
-	>;
-}) {
+async function assertRowsOfConference({ tx, mirror }: { tx: Transaction; mirror: Mirror }) {
+	const conferenceId = mirror.conference.id;
 	const elsewhere = { conferenceId: { ne: conferenceId } };
-	const idsOf = ({ write }: NewRows) => ({ id: { in: write.map((row) => row.id) } });
+	const idsOf = (rows: readonly { id: string }[]) => ({ id: { in: rows.map((row) => row.id) } });
 	const columns = { id: true } as const;
 	const foreign = await Promise.all([
 		tx.query.committee.findFirst({
-			where: { ...idsOf(changes.committees), ...elsewhere },
+			where: { ...idsOf(mirror.committees), ...elsewhere },
 			columns
 		}),
 		tx.query.agendaItem.findFirst({
-			where: { ...idsOf(changes.agendaItems), committee: elsewhere },
+			where: { ...idsOf(mirror.agendaItems), committee: elsewhere },
 			columns
 		}),
 		tx.query.representation.findFirst({
-			where: { ...idsOf(changes.representations), ...elsewhere },
+			where: { ...idsOf(mirror.representations), ...elsewhere },
 			columns
 		}),
 		tx.query.committeeMember.findFirst({
-			where: { ...idsOf(changes.committeeMembers), committee: elsewhere },
+			where: { ...idsOf(mirror.committeeMembers), committee: elsewhere },
 			columns
 		}),
 		tx.query.conferenceMember.findFirst({
-			where: { ...idsOf(changes.conferenceMembers), ...elsewhere },
+			where: { ...idsOf(mirror.conferenceMembers), ...elsewhere },
 			columns
 		}),
 		tx.query.conferenceUser.findFirst({
-			where: { ...idsOf(changes.users), ...elsewhere },
+			where: { ...idsOf(mirror.conferenceUsers), ...elsewhere },
 			columns
 		})
 	]);

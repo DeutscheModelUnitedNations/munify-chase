@@ -7,10 +7,7 @@ export type LiveResult<T> = PromiseLike<unknown> & {
 };
 
 /** Lets a live query's first answer fail without an unhandled rejection; it still subscribes. */
-export function handled<T extends PromiseLike<unknown>>(
-	result: T,
-	onError: (error: unknown) => void
-): T {
+function handled<T extends PromiseLike<unknown>>(result: T, onError: (error: unknown) => void): T {
 	Promise.resolve(result).then(undefined, onError);
 	return result;
 }
@@ -83,6 +80,7 @@ export function liveTable<Row extends { id: string }>({
 	let settles = 0;
 	let settling = false;
 	let stopped = false;
+	let recheck: ReturnType<typeof setTimeout> | undefined;
 
 	const open = (index: number, failures = 0) => {
 		const page: Page = { rows: undefined, stop: () => {} };
@@ -90,15 +88,19 @@ export function liveTable<Row extends { id: string }>({
 		let closed = false;
 		let retry: ReturnType<typeof setTimeout> | undefined;
 		let unsubscribe = () => {};
+		let leaveGate = () => {};
 		page.stop = () => {
 			closed = true;
 			clearTimeout(retry);
+			// an answer nobody waits for any more must not keep others out
+			leaveGate();
 			unsubscribe();
 		};
 		const current = () => !closed && !stopped && pages[index] === page;
 
 		void gate.enter().then((leave) => {
 			if (!current()) return leave();
+			leaveGate = leave;
 			const result = watchPage({
 				limit: PAGE_SIZE,
 				offset: index * PAGE_SIZE,
@@ -106,10 +108,11 @@ export function liveTable<Row extends { id: string }>({
 			});
 			Promise.resolve(result).then(leave, (error: unknown) => {
 				leave();
+				if (!current()) return;
 				onError(error);
 				// a page whose first answer failed would hold the table back until something in it
 				// changes, so it is asked again, later each time
-				if (!current() || page.rows) return;
+				if (page.rows) return;
 				retry = setTimeout(
 					() => {
 						if (!current() || page.rows) return;
@@ -147,13 +150,17 @@ export function liveTable<Row extends { id: string }>({
 
 	/**
 	 * The rows among `departed` that still exist. Across several pages a row may only have moved
-	 * between them; when asking fails, they stay until a later answer tells.
+	 * between them; when asking fails, they stay and are asked for again later.
 	 */
 	const stillThere = async (departed: string[]) => {
 		try {
 			return await readIds(departed);
 		} catch (error) {
 			onError(error);
+			clearTimeout(recheck);
+			recheck = setTimeout(() => {
+				if (!stopped && pages.every((page) => page.rows)) void settle();
+			}, RETRY_MAX_MS);
 			return departed.flatMap((id) => rows.get(id) ?? []);
 		}
 	};
@@ -193,6 +200,7 @@ export function liveTable<Row extends { id: string }>({
 		},
 		stop: () => {
 			stopped = true;
+			clearTimeout(recheck);
 			stopPages();
 		}
 	};

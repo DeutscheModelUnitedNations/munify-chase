@@ -784,7 +784,7 @@
 	"nsaCardReprint": "New card",
 	"nsaCardReprintConfirm": "Void earlier cards",
 	"nsaCardReprintHint": "For a lost card: the new card gets the next number, and earlier cards no longer scan.",
-	"nsaCardsFromDelegator": "This conference's NSA cards are printed in DELEGATOR.",
+	"nsaCardsFromDelegator": "Cards of NSAs from DELEGATOR are printed there.",
 	"nsaCheckInSuccess": "{name} checked in",
 	"nsaCheckOutFromOther": "{name} checked out of another committee",
 	"nsaCheckOutSuccess": "{name} checked out",

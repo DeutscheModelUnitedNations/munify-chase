@@ -24,6 +24,7 @@ import { and, count, eq, inArray } from 'drizzle-orm';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
 import * as Y from 'yjs';
 import { jsonToYDoc } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
+import { findCommittee } from './helpers/scopedLookups';
 import { assertChairsPaper, chairsPaper, type ResolverContext } from './helpers/paperAccess';
 import {
 	assertSubmittable,
@@ -485,12 +486,25 @@ schemaBuilder.mutationFields((t) => ({
 		type: 'Boolean',
 		args: { id: t.arg.id({ required: true }) },
 		resolve: async (_root, args, ctx) => {
-			await db
-				.delete(schema.resolutionPaper)
-				.where(
-					(await ctx.abilities.resolutionPaper.filter('delete')).merge({ where: { id: args.id } })
-						.sql.where
-				);
+			const filter = (await ctx.abilities.resolutionPaper.filter('delete')).merge({
+				where: { id: args.id }
+			});
+			await db.transaction(async (tx) => {
+				const [deleted] = await tx
+					.delete(schema.resolutionPaper)
+					.where(filter.sql.where)
+					.returning({
+						delegatorPaperId: schema.resolutionPaper.delegatorPaperId,
+						committeeId: schema.resolutionPaper.committeeId
+					});
+				if (!deleted?.delegatorPaperId) return;
+				// or the next sync would bring it back
+				const { conferenceId } = await findCommittee(deleted.committeeId);
+				await tx
+					.insert(schema.dismissedDelegatorPaper)
+					.values({ delegatorPaperId: deleted.delegatorPaperId, conferenceId })
+					.onConflictDoNothing();
+			});
 			pubsub.removed();
 			// the paper's snapshots went with it
 			snapshotPubsub.removed();

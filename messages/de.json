@@ -784,7 +784,7 @@
 	"nsaCardReprint": "Neue Karte",
 	"nsaCardReprintConfirm": "Frühere Karten ungültig machen",
 	"nsaCardReprintHint": "Für eine verlorene Karte: Die neue Karte bekommt die nächste Nummer, frühere Karten lassen sich dann nicht mehr scannen.",
-	"nsaCardsFromDelegator": "Die NSA-Karten dieser Konferenz werden in DELEGATOR gedruckt.",
+	"nsaCardsFromDelegator": "Die Karten der NSAs aus DELEGATOR werden dort gedruckt.",
 	"nsaCheckInSuccess": "{name} eingecheckt",
 	"nsaCheckOutFromOther": "{name} aus anderem Gremium ausgecheckt",
 	"nsaCheckOutSuccess": "{name} ausgecheckt",

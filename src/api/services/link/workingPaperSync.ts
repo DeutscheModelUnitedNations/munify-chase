@@ -8,6 +8,7 @@ import {
 } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
 import { nanoid } from '#lib/helpers/nanoid';
 import { applyServerMutation } from '#api/yjs/server';
+import type { Transaction } from '#api/handlers/helpers/scopedLookups';
 import type { DelegatorClient } from './delegatorRemote';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
 import { PAGE_SIZE } from './liveTable';
@@ -37,14 +38,26 @@ export async function syncWorkingPapers({
 	conferenceId: string;
 	papers: readonly DelegatorWorkingPaper[];
 }) {
-	const [existing, seatRows] = await Promise.all([
+	const [existing, seatRows, dismissed] = await Promise.all([
 		db.query.resolutionPaper.findMany({
 			where: { committee: { conferenceId }, delegatorPaperId: { isNotNull: true } },
-			columns: { id: true, delegatorPaperId: true, delegatorVersion: true, detachedAt: true }
+			columns: {
+				id: true,
+				delegatorPaperId: true,
+				delegatorVersion: true,
+				detachedAt: true,
+				committeeId: true,
+				agendaItemId: true,
+				creatorCommitteeMemberId: true
+			}
 		}),
 		db.query.committeeMember.findMany({
 			where: { committee: { conferenceId } },
 			columns: { id: true }
+		}),
+		db.query.dismissedDelegatorPaper.findMany({
+			where: { conferenceId },
+			columns: { delegatorPaperId: true }
 		})
 	]);
 	const changes = workingPaperChanges({
@@ -52,7 +65,8 @@ export async function syncWorkingPapers({
 		existing: existing.flatMap(({ delegatorPaperId, ...draft }) =>
 			delegatorPaperId ? [{ ...draft, delegatorPaperId }] : []
 		),
-		seats: new Set(seatRows.map((row) => row.id))
+		seats: new Set(seatRows.map((row) => row.id)),
+		dismissed: new Set(dismissed.map((row) => row.delegatorPaperId))
 	});
 
 	const contents = await readContents({
@@ -61,6 +75,7 @@ export async function syncWorkingPapers({
 	});
 	const leftBehind: LeftBehind[] = [...changes.leftBehind];
 
+	for (const draft of changes.move) await moveDraft(draft);
 	for (const paper of changes.takeOver) {
 		const taken = await takeOver({ paper, content: contents.get(paper.versionId) });
 		if (!taken) leftBehind.push({ paperId: paper.delegatorPaperId, reason: 'unreadable' });
@@ -79,6 +94,53 @@ async function takeOver({ paper, content }: { paper: PaperToTakeOver; content: u
 		await createDraft({ paper, content: resolution });
 	}
 	return true;
+}
+
+/** Puts a draft where DELEGATOR has its paper now, sponsored by the seat that writes it. */
+async function moveDraft({
+	id,
+	...place
+}: {
+	id: string;
+	committeeId: string;
+	agendaItemId: string;
+	creatorCommitteeMemberId: string;
+}) {
+	await db.transaction(async (tx) => {
+		const moved = await tx
+			.update(schema.resolutionPaper)
+			.set(place)
+			.where(and(eq(schema.resolutionPaper.id, id), isNull(schema.resolutionPaper.detachedAt)))
+			.returning({ id: schema.resolutionPaper.id });
+		if (moved.length > 0)
+			await addAuthors({ tx, paperId: id, seat: place.creatorCommitteeMemberId });
+	});
+	paperPubsub.updated(id);
+}
+
+/** Its delegation sponsors a draft and its delegates edit it, as with a paper written here. */
+async function addAuthors({
+	tx,
+	paperId,
+	seat
+}: {
+	tx: Transaction;
+	paperId: string;
+	seat: string;
+}) {
+	await tx
+		.insert(schema.paperSponsor)
+		.values({ paperId, committeeMemberId: seat })
+		.onConflictDoNothing();
+	const delegates = await tx.query.conferenceUser.findMany({
+		where: { committeeMemberId: seat },
+		columns: { id: true }
+	});
+	if (delegates.length === 0) return;
+	await tx
+		.insert(schema.paperEditor)
+		.values(delegates.map((delegate) => ({ paperId, conferenceUserId: delegate.id })))
+		.onConflictDoNothing();
 }
 
 /** Drafts whose paper DELEGATOR no longer offers; one somebody detached stays. */
@@ -132,6 +194,7 @@ async function createDraft({ paper, content }: { paper: PaperToTakeOver; content
 		await tx
 			.insert(schema.paperYjsDoc)
 			.values({ paperId: id, state: Buffer.from(Y.encodeStateAsUpdate(doc)) });
+		await addAuthors({ tx, paperId: id, seat: paper.creatorCommitteeMemberId });
 	});
 	paperPubsub.created();
 }
@@ -145,6 +208,12 @@ async function replaceText({
 	version: number;
 	content: Resolution;
 }) {
+	// somebody may have started editing it since the drafts were read
+	const following = await db.query.resolutionPaper.findFirst({
+		where: { id: draftId, detachedAt: { isNull: true } },
+		columns: { id: true }
+	});
+	if (!following) return;
 	await applyServerMutation(draftId, (doc) => replaceResolution(doc, content));
 	await db
 		.update(schema.resolutionPaper)

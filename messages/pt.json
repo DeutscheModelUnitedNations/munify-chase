@@ -784,7 +784,7 @@
 	"nsaCardReprint": "Novo cartão",
 	"nsaCardReprintConfirm": "Invalidar cartões anteriores",
 	"nsaCardReprintHint": "Para um cartão perdido: o novo cartão recebe o próximo número e os anteriores deixam de ser lidos.",
-	"nsaCardsFromDelegator": "Os cartões de ANE desta conferência são impressos no DELEGATOR.",
+	"nsaCardsFromDelegator": "Os cartões dos ANE vindos do DELEGATOR são impressos lá.",
 	"nsaCheckInSuccess": "Entrada de {name} registada",
 	"nsaCheckOutFromOther": "{name} saiu de outra comissão",
 	"nsaCheckOutSuccess": "Saída de {name} registada",

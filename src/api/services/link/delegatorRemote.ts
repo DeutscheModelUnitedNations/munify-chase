@@ -1,5 +1,5 @@
 import { Client, fetchExchange, subscriptionExchange, type CombinedError } from '@urql/core';
-import { createClient as createSSEClient } from 'graphql-sse';
+import { createClient as createSSEClient, NetworkError } from 'graphql-sse';
 import {
 	makeLiveQuery,
 	makeMutation,
@@ -11,6 +11,7 @@ import { schema } from './delegatorClient/schema';
 import type { Mutation, Query, Subscription } from './delegatorClient/client';
 import { LINK_TOKEN_HEADER } from './linkAuth';
 import { coalesceConnections } from './coalesceConnections';
+import { lostStreams } from './lostStreams';
 
 /** The subscriptions DELEGATOR's schema offers, which a live query subscribes to by name. */
 const availableSubscriptions = new Set(
@@ -52,9 +53,14 @@ export function createDelegatorClient({
 		return fetch(input, { ...init, headers: merged });
 	};
 	const connections = coalesceConnections(onConnected);
+	const streams = lostStreams(connections.connected);
 	const sse = createSSEClient({
 		url: new URL('/api/graphql', url).toString(),
-		headers,
+		// a failed token request counts as DELEGATOR being away: anything else ends the subscription
+		headers: () =>
+			headers().catch((error: unknown) => {
+				throw new NetworkError(error instanceof Error ? error : String(error));
+			}),
 		// keep trying while DELEGATOR is away; the worker reconciles once it is back
 		retryAttempts: Infinity,
 		on: { connected: connections.connected }
@@ -69,9 +75,19 @@ export function createDelegatorClient({
 			fetchExchange,
 			subscriptionExchange({
 				forwardSubscription: (request) => ({
-					subscribe: (sink) => ({
-						unsubscribe: sse.subscribe({ ...request, query: request.query ?? '' }, sink)
-					})
+					subscribe: (sink) => {
+						const watched = streams.watch(sink);
+						const unsubscribe = sse.subscribe(
+							{ ...request, query: request.query ?? '' },
+							watched.sink
+						);
+						return {
+							unsubscribe: () => {
+								watched.stop();
+								unsubscribe();
+							}
+						};
+					}
 				})
 			})
 		]
@@ -85,6 +101,7 @@ export function createDelegatorClient({
 		mutate: makeMutation<Mutation, 'id'>(options),
 		subscribe: makeSubscription<Subscription, 'id'>(options),
 		dispose: () => {
+			streams.dispose();
 			connections.dispose();
 			sse.dispose();
 		}

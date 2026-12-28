@@ -49,6 +49,7 @@
         "@deutschemodelunitednations/munify-brand": "^0.1.2",
         "@deutschemodelunitednations/munify-resolution-editor": "^0.7.0",
         "@deutschemodelunitednations/world-countries": "^0.1.1",
+        "@electric-sql/pglite": "^0.6.4",
         "@eslint/compat": "^2.1.1",
         "@eslint/js": "^10.0.1",
         "@floating-ui/dom": "^1.8.0",
@@ -260,6 +261,8 @@
     "@deutschemodelunitednations/munify-resolution-editor": ["@deutschemodelunitednations/munify-resolution-editor@0.7.0", "", { "dependencies": { "diff": "^9.0.0", "pagedjs": "^0.4.3", "typst": "^0.10.0-8", "zod": "^3.24.1" }, "peerDependencies": { "@phosphor-icons/web": "^2.1.2", "svelte": "^5.0.0", "y-protocols": "^1.0.0", "yjs": "^13.6.0" }, "optionalPeers": ["y-protocols", "yjs"] }, "sha512-C2RcrkvHV1QglXp/wWRILqqe5q+o5n5SLo2aRJz2Vv5LpR3H+K9R1ORJSWsStNHGqk7wkycZx4/ha0+Cy7nXhQ=="],
 
     "@deutschemodelunitednations/world-countries": ["@deutschemodelunitednations/world-countries@0.1.1", "", { "peerDependencies": { "world-countries": ">=5" } }, "sha512-6mnU38vq3IBVNpm8/MAfyff9iu5MFd7jnqouf9zjRRYsq0K6JbTxYlR4vRfB/5KGaDjKtpPfXoSQt9CDLuqhsQ=="],
+
+    "@electric-sql/pglite": ["@electric-sql/pglite@0.6.4", "", {}, "sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ=="],
 
     "@emnapi/core": ["@emnapi/core@1.11.1", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.2", "tslib": "^2.4.0" } }, "sha512-RSvbQmHzdKzNsLYa/wHrbc3KN4sYLKAdPZxqiM2HATqv/SBk2/ENSHpvXGaLOMcsAyz0poEGqkmmKYG3OWiJEQ=="],
 

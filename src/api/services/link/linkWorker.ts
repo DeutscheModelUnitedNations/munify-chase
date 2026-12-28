@@ -18,7 +18,7 @@ import { linkAccessToken, linkConfig } from './linkAuth';
 import { syncLinkRow } from './linkState';
 import { createGate, handled } from './liveTable';
 import { mirrorConference } from './mirror';
-import { reconcileConference, releaseConference } from './reconcile';
+import { reconcileConference, releaseConferencesExcept } from './reconcile';
 import { syncWorkingPapers } from './workingPaperSync';
 
 /**
@@ -203,10 +203,10 @@ function runWorker() {
 				tables.stop();
 				watches.delete(conferenceId);
 				conferences.delete(conferenceId);
-				void releaseConference(conferenceId).catch((error) =>
-					recordError({ linkId: link.id, error })
-				);
 			}
+			void releaseConferencesExcept(current).catch((error) =>
+				recordError({ linkId: link.id, error })
+			);
 		};
 
 		const follow = (row: ConferenceRow) => {

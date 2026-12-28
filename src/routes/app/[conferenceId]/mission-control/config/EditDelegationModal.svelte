@@ -11,6 +11,7 @@
 	import {
 		committeesSeating,
 		seatChanges,
+		seatOf,
 		type Committee,
 		type Representation
 	} from './delegations';
@@ -105,11 +106,18 @@
 			{:else}
 				<div class="flex flex-col gap-2">
 					{#each committees as committee (committee.id)}
-						<label class="label cursor-pointer justify-start gap-3">
+						{@const locked = !!seatOf({ committee, representationId: delegation.id })
+							?.managedByDelegator}
+						<label
+							class="label justify-start gap-3"
+							class:cursor-pointer={!locked}
+							title={locked ? m.lockedByDelegator() : undefined}
+						>
 							<input
 								type="checkbox"
 								class="checkbox checkbox-primary"
 								checked={checkedCommittees.has(committee.id)}
+								disabled={locked}
 								onchange={() => toggleCommittee(committee.id)}
 							/>
 							<span>

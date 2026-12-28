@@ -53,10 +53,13 @@ On the final **Edit** step, Global Admins click **Create Conference**. You're ta
 
 Instead of moving files, CHASE can be linked to one MUNify DELEGATOR instance. The link is set up on the server, not in the interface: both instances sign people in at the same provider and know each other through it. Once it is set up, the launcher shows Global Admins how it fares. From then on:
 
-- Every DELEGATOR conference appears here by itself, with its committees, agenda items, roles, team and, once the assignment is released, its participants. The launcher no longer creates or imports conferences.
-- What comes from DELEGATOR is changed there: names, abbreviations, dates and people can't be edited or deleted here. Session state, presentation settings and anything you add locally stay yours.
+- Every DELEGATOR conference appears here by itself, with its committees, agenda items, roles, team and, once the assignment is released, its participants.
+- You still create conferences of your own with **Create Conference**. They are managed entirely in CHASE, and DELEGATOR never hears of them. In the launcher, Global Admins see on every conference whether it is **Managed in DELEGATOR** or **Managed in CHASE**.
+- What comes from DELEGATOR is changed there: names, abbreviations, dates and people can't be edited or deleted here, nor can the conference itself. The configuration shows them locked. Session state, presentation settings and anything you add locally stay yours.
 - DELEGATOR reads back the presence and the resolutions a committee adopts, and accepted working papers arrive here as drafts (marked **From DELEGATOR, version n**) until someone changes them here.
 - Changes arrive by themselves. Should something be missing, Global Admins click **Sync now** on the launcher's link card or above a conference's users in the configuration: CHASE asks DELEGATOR for everything again, and DELEGATOR reads CHASE again.
+- When a conference ends in DELEGATOR or is deleted there, it stays here and is managed in CHASE from then on.
+- A file of a conference that is already here can't be imported again. If you take over the conference ID from DELEGATOR when creating a conference, it belongs to DELEGATOR as soon as it arrives from there.
 - Removing the link from the setup stops all of this. The rows stay as ordinary local ones.
 
-The file import and the presence export stay available under "advanced" for when there is no link.
+The file import and the presence export stay available for conferences that don't come through the link.

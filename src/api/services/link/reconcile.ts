@@ -316,8 +316,20 @@ function announce({
 	if (changes.remove.length) pubsub.removed();
 }
 
-/** Takes a conference out of the sync when DELEGATOR stops offering it (over, or deleted there). */
-export async function releaseConference(conferenceId: string) {
+/**
+ * Takes the conferences DELEGATOR does not offer (any more: over, or deleted there) out of the sync,
+ * so they are changed here from then on. Goes by the rows rather than by what the worker watched, so
+ * a conference that ended while this instance was down does not stay locked.
+ */
+export async function releaseConferencesExcept(offered: { has(id: string): boolean }) {
+	const managed = await db.query.conference.findMany({
+		where: { managedByDelegator: true },
+		columns: { id: true }
+	});
+	for (const { id } of managed) if (!offered.has(id)) await releaseConference(id);
+}
+
+async function releaseConference(conferenceId: string) {
 	await db.transaction(async (tx) => {
 		const committees = tx
 			.select({ id: schema.committee.id })

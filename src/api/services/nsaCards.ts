@@ -16,7 +16,7 @@ function cardExpiry(endDate: Date) {
 
 /**
  * NSA attendance by signed codes (`docs/plans/delegator-link.md`): DELEGATOR's digital nametags,
- * the NSA cards DELEGATOR prints while linked, and the cards this instance prints otherwise.
+ * the NSA cards DELEGATOR prints for its conferences, and the cards this instance prints for its own.
  */
 
 /**

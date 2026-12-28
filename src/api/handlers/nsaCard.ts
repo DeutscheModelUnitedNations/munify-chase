@@ -6,7 +6,7 @@ import { assertFindFirstExists } from '@m1212e/rumble';
 
 /**
  * NSA cards and the keys their codes are checked with (`docs/plans/delegator-link.md`). The cards
- * here are the ones this instance prints while no DELEGATOR is linked.
+ * here are the ones this instance prints for its own conferences.
  */
 
 type SigningKeyShape = { kid: number; publicKey: string };

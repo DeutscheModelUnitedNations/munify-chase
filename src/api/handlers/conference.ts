@@ -140,6 +140,13 @@ schemaBuilder.mutationFields((t) => ({
 			id: t.arg.id({ required: true })
 		},
 		resolve: async (root, args, ctx) => {
+			// the next sync would bring a conference from DELEGATOR back, without what was run here
+			const row = await db.query.conference.findFirst({
+				where: { id: args.id },
+				columns: { managedByDelegator: true }
+			});
+			assertNotManagedByDelegator({ managed: row?.managedByDelegator });
+
 			await db
 				.delete(schema.conference)
 				.where(

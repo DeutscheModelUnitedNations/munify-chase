@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { LauncherConference } from '#lib/components/launcher/types';
 import {
 	conferenceHref,
+	conferenceOrigin,
 	greetingSuffix,
 	groupByStatus,
 	launcherHeadingKind,
@@ -32,6 +33,28 @@ describe('conferenceHref', () => {
 		expect(conferenceHref('DELEGATE', 'c1', { committeeId: 'k1' })).toBe('/app/c1/participant/k1');
 		expect(conferenceHref('DELEGATE', 'c1', null)).toBe('/app/c1/participant');
 		expect(conferenceHref('SPECTATOR', 'c1')).toBe('/app/c1/participant');
+	});
+});
+
+describe('conferenceOrigin', () => {
+	const remoteUrl = 'https://delegator.example.org';
+
+	test('tells synced conferences from those created here while a DELEGATOR is linked', () => {
+		expect(
+			conferenceOrigin({ conference: { id: 'c1', managedByDelegator: true }, remoteUrl })
+		).toEqual({ managedIn: 'DELEGATOR', url: `${remoteUrl}/dashboard/c1` });
+		expect(
+			conferenceOrigin({ conference: { id: 'c1', managedByDelegator: false }, remoteUrl })
+		).toEqual({ managedIn: 'CHASE' });
+	});
+
+	test('says nothing without a link', () => {
+		expect(
+			conferenceOrigin({
+				conference: { id: 'c1', managedByDelegator: false },
+				remoteUrl: undefined
+			})
+		).toBeUndefined();
 	});
 });
 
@@ -104,7 +127,9 @@ describe('toUserConference', () => {
 
 describe('toAdminConference', () => {
 	test('opens every conference in mission control', () => {
-		expect(toAdminConference({ ...conference, committees: undefined })).toEqual({
+		expect(
+			toAdminConference({ ...conference, managedByDelegator: false, committees: undefined })
+		).toEqual({
 			id: 'c1',
 			title: 'Model UN',
 			location: 'Berlin',

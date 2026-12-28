@@ -15,8 +15,11 @@ import {
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { nanoidValidation } from '#lib/helpers/nanoid';
-import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
-import { findUpdatableConference } from './helpers/scopedLookups';
+import {
+	assertNotManagedByDelegator,
+	NOT_MANAGED_BY_DELEGATOR
+} from '#api/services/link/managedRows';
+import { assertRepresentationOf, findUpdatableConference } from './helpers/scopedLookups';
 
 // The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
 abilityBuilder.conferenceMember.allow('read').when(
@@ -53,6 +56,7 @@ schemaBuilder.mutationFields((t) => ({
 		},
 		resolve: async (query, root, args, ctx) => {
 			await findUpdatableConference(ctx, args.conferenceId);
+			await assertRepresentationOf(args);
 
 			const result = await db
 				.insert(schema.conferenceMember)
@@ -83,12 +87,20 @@ schemaBuilder.mutationFields((t) => ({
 			id: t.arg.id({ required: true })
 		},
 		resolve: async (root, args, ctx) => {
-			await db
+			const deleted = await db
 				.delete(schema.conferenceMember)
 				.where(
 					(await ctx.abilities.conferenceMember.filter('delete')).merge({ where: { id: args.id } })
 						.sql.where
-				);
+				)
+				.returning({ id: schema.conferenceMember.id });
+			if (deleted.length === 0) {
+				const row = await db.query.conferenceMember.findFirst({
+					where: { id: args.id },
+					columns: { managedByDelegator: true }
+				});
+				assertNotManagedByDelegator({ managed: row?.managedByDelegator });
+			}
 
 			pubsub.removed();
 

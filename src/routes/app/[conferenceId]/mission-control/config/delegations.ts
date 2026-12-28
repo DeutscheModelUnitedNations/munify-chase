@@ -2,6 +2,8 @@
 
 export interface Representation {
 	id: string;
+	/** Synced from a linked DELEGATOR, and removed there. */
+	managedByDelegator: boolean;
 	name: string | null;
 	alpha2Code: string | null;
 	alpha3Code: string | null;
@@ -15,6 +17,7 @@ export interface Committee {
 	abbreviation: string;
 	members: {
 		id: string;
+		managedByDelegator: boolean;
 		representation: { id: string };
 	}[];
 }

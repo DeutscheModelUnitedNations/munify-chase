@@ -1,5 +1,5 @@
 import { db, schema } from '#api/db/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { building, dev } from '$app/env';
 import { OIDC_CLIENT_SECRET, OIDC_SCOPES } from '$app/env/private';
 import {
@@ -40,7 +40,13 @@ export const OIDC = !building
 					await db
 						.update(schema.conferenceUser)
 						.set({ name: fullName })
-						.where(eq(schema.conferenceUser.userEmail, fields.email));
+						.where(
+							and(
+								eq(schema.conferenceUser.userEmail, fields.email),
+								// DELEGATOR's name for its people: the next sync would write it back
+								eq(schema.conferenceUser.managedByDelegator, false)
+							)
+						);
 				}
 			}
 		})

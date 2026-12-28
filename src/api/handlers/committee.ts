@@ -229,12 +229,20 @@ schemaBuilder.mutationFields((t) => {
 				id: t.arg.id({ required: true })
 			},
 			resolve: async (_root, args, ctx) => {
-				await db
+				const deleted = await db
 					.delete(schema.committee)
 					.where(
 						(await ctx.abilities.committee.filter('delete')).merge({ where: { id: args.id } }).sql
 							.where
-					);
+					)
+					.returning({ id: schema.committee.id });
+				if (deleted.length === 0) {
+					const row = await db.query.committee.findFirst({
+						where: { id: args.id },
+						columns: { managedByDelegator: true }
+					});
+					assertNotManagedByDelegator({ managed: row?.managedByDelegator });
+				}
 
 				pubsub.removed();
 

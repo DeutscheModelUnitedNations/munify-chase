@@ -10,8 +10,15 @@ import {
 import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
 import { GraphQLError } from 'graphql';
 import { nanoidValidation } from '#lib/helpers/nanoid';
-import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
-import { findUpdatableConference, type Transaction } from './helpers/scopedLookups';
+import {
+	assertNotManagedByDelegator,
+	NOT_MANAGED_BY_DELEGATOR
+} from '#api/services/link/managedRows';
+import {
+	assertRepresentationOf,
+	findUpdatableConference,
+	type Transaction
+} from './helpers/scopedLookups';
 import { presenceEventsFor } from './helpers/rollCallPresence';
 
 // The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
@@ -98,6 +105,16 @@ schemaBuilder.mutationFields((t) => {
 				if (!committee) throw new GraphQLError('Committee not found');
 
 				await findUpdatableConference(ctx, committee.conferenceId);
+				await assertRepresentationOf({
+					representationId: args.representationId,
+					conferenceId: committee.conferenceId
+				});
+				// two seats would count twice in roll calls and majorities
+				const seat = await db.query.committeeMember.findFirst({
+					where: { committeeId: args.committeeId, representationId: args.representationId },
+					columns: { id: true }
+				});
+				if (seat) throw new GraphQLError('This representation already has a seat in the committee');
 
 				const result = await db
 					.insert(schema.committeeMember)
@@ -128,12 +145,20 @@ schemaBuilder.mutationFields((t) => {
 				id: t.arg.id({ required: true })
 			},
 			resolve: async (_root, args, ctx) => {
-				await db
+				const deleted = await db
 					.delete(schema.committeeMember)
 					.where(
 						(await ctx.abilities.committeeMember.filter('delete')).merge({ where: { id: args.id } })
 							.sql.where
-					);
+					)
+					.returning({ id: schema.committeeMember.id });
+				if (deleted.length === 0) {
+					const row = await db.query.committeeMember.findFirst({
+						where: { id: args.id },
+						columns: { managedByDelegator: true }
+					});
+					assertNotManagedByDelegator({ managed: row?.managedByDelegator });
+				}
 
 				pubsub.removed();
 

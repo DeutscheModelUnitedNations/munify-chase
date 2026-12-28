@@ -36,6 +36,22 @@ export function findCommittee(committeeId: string) {
 	return db.query.committee.findFirst({ where: { id: committeeId } }).then(assertFindFirstExists);
 }
 
+/**
+ * Refuses to seat another conference's representation: it would count here, and its own conference
+ * could no longer remove it.
+ */
+export async function assertRepresentationOf({
+	representationId,
+	conferenceId
+}: {
+	representationId: string;
+	conferenceId: string;
+}) {
+	await db.query.representation
+		.findFirst({ where: { id: representationId, conferenceId }, columns: { id: true } })
+		.then(assertFindFirstExists);
+}
+
 /** The caller's own seat in a conference, if they have one there. */
 export function findOwnConferenceUser(ctx: HandlerContext, conferenceId: string) {
 	return db.query.conferenceUser.findFirst({

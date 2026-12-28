@@ -8,6 +8,9 @@ export type LauncherRepresentation = {
 	name?: string | null;
 };
 
+/** Where a conference is managed: the linked DELEGATOR it is synced from, or this instance. */
+export type ConferenceOrigin = { managedIn: 'DELEGATOR'; url: string } | { managedIn: 'CHASE' };
+
 export type LauncherConference = {
 	id: string;
 	title: string;
@@ -20,4 +23,6 @@ export type LauncherConference = {
 	representation?: LauncherRepresentation | null;
 	href: string;
 	committeeId?: string | null;
+	/** Only told apart while a DELEGATOR is linked. */
+	origin?: ConferenceOrigin;
 };

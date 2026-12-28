@@ -2,6 +2,7 @@ import { db, schema } from '#api/db/db';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { identifyNsa, type IdentityKeys, type NsaScanFailure } from '#lib/helpers/nsaScan';
+import { NOT_MANAGED_BY_DELEGATOR } from './link/managedRows';
 import { signCode, signedCodeKeys } from './signingKeys';
 
 /** The largest card number a card carries; a reprint past it is refused. */
@@ -16,7 +17,7 @@ function cardExpiry(endDate: Date) {
 
 /**
  * NSA attendance by signed codes (`docs/plans/delegator-link.md`): DELEGATOR's digital nametags,
- * the NSA cards DELEGATOR prints while linked, and the cards this instance prints otherwise.
+ * the NSA cards DELEGATOR prints for its conferences, and the cards this instance prints for its own.
  */
 
 /**
@@ -107,8 +108,8 @@ function pickedNsa<T>({
 }
 
 /**
- * The cards of a conference's NSAs, signed by this instance, or those of the given people. Only
- * for a conference of this instance's own: a synced one's cards are DELEGATOR's.
+ * The cards of a conference's NSAs, signed by this instance, or those of the given people. Without
+ * the people synced from DELEGATOR, which prints their cards.
  */
 export async function ownNsaCards({
 	conferenceId,
@@ -117,11 +118,11 @@ export async function ownNsaCards({
 	conferenceId: string;
 	conferenceUserIds?: readonly string[] | null;
 }) {
-	const endDate = await printableConference(conferenceId);
 	const users = await db.query.conferenceUser.findMany({
 		where: {
 			conferenceId,
 			conferenceUserType: 'NON_STATE_ACTOR',
+			...NOT_MANAGED_BY_DELEGATOR,
 			...onlyIds(conferenceUserIds)
 		},
 		columns: { id: true, name: true, userEmail: true, cardNumber: true },
@@ -129,7 +130,8 @@ export async function ownNsaCards({
 			conferenceMember: { with: { representation: { columns: { name: true, icon: true } } } }
 		}
 	});
-	const expiresAt = cardExpiry(endDate);
+	if (users.length === 0) return [];
+	const expiresAt = cardExpiry(await conferenceEnd(conferenceId));
 	return Promise.all(
 		users.map(async (user) => {
 			const code = await signCode({
@@ -155,16 +157,13 @@ export async function ownNsaCards({
 	);
 }
 
-/** The end date of a conference this instance prints NSA cards for, which they count until. */
-async function printableConference(conferenceId: string) {
+/** The end date of a conference, which its NSA cards count until. */
+async function conferenceEnd(conferenceId: string) {
 	const conference = await db.query.conference.findFirst({
 		where: { id: conferenceId },
-		columns: { managedByDelegator: true, endDate: true }
+		columns: { endDate: true }
 	});
 	if (!conference) throw new GraphQLError('Conference not found');
-	if (conference.managedByDelegator) {
-		throw new GraphQLError('This conference comes from DELEGATOR, which prints its NSA cards');
-	}
 	if (!conference.endDate) {
 		throw new GraphQLError("Set the conference's end date first: the cards count until then");
 	}

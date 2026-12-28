@@ -72,6 +72,7 @@ abilityBuilder.conferenceUser.allow('read').when((ctx) => {
 			committeeMemberId: true,
 			conferenceMemberId: true,
 			conferenceUserType: true,
+			managedByDelegator: true,
 			cardNumber: true,
 			createdAt: true,
 			updatedAt: true

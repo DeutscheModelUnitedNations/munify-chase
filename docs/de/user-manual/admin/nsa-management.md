@@ -24,6 +24,6 @@ Die Karten druckst du unter **Anwesenheit** im Reiter **Nach NA** aus. Dort steh
 
 Verliert jemand seine Karte, öffne seine **QR-Karte** und wähle **Neue Karte**. Die neue Karte bekommt die nächste Nummer, frühere Karten lehnen die Scanner ab.
 
-Kommt eine Konferenz aus einem verbundenen MUNify DELEGATOR, druckt DELEGATOR die Karten (auf seiner Download-Seite und in der Nutzerkarte jeder Person). Der Reiter weist dann darauf hin, statt das Drucken anzubieten.
+Kommt eine Konferenz aus einem verbundenen MUNify DELEGATOR, druckt DELEGATOR die Karten (auf seiner Download-Seite und in der Nutzerkarte jeder Person). Der Reiter weist dann darauf hin. Personen, die du hier selbst ergänzt hast, bekommen ihre Karte weiterhin hier.
 
 ![Der Anwesenheitsreiter Nach NA mit Buttons für QR-Karten und Alle Karten drucken](shot:admin/attendance-by-nsa)

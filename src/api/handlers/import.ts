@@ -5,13 +5,29 @@ import { ConferenceRef } from './conference';
 import { GraphQLError } from 'graphql';
 import { isGlobalAdmin } from '#api/services/authHelper';
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { linkConfig } from '#api/services/link/linkAuth';
+import { refersOnlyToItself, takenIdMessage } from './helpers/importConflicts';
 import type { PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
 import type { Transaction } from './helpers/scopedLookups';
 import { importRows, speakersListsOf } from './helpers/importRows';
 
 async function insertRows<T extends PgTable>(tx: Transaction, table: T, rows: PgInsertValue<T>[]) {
 	if (rows.length > 0) await tx.insert(table).values(rows);
+}
+
+/** A file of a conference that is here already (imported before, or synced) is refused. */
+async function assertIdsFree(data: { id: string; committees: { id: string }[] }) {
+	const [conference, committee] = await Promise.all([
+		db.query.conference.findFirst({
+			where: { id: data.id },
+			columns: { managedByDelegator: true }
+		}),
+		db.query.committee.findFirst({
+			where: { id: { in: data.committees.map(({ id }) => id) } },
+			columns: { id: true }
+		})
+	]);
+	const message = takenIdMessage({ conference, committee });
+	if (message) throw new GraphQLError(message);
 }
 
 const Input = schemaBuilder.inputType('ImportData', {
@@ -139,16 +155,16 @@ schemaBuilder.mutationFields((t) => ({
 				throw new GraphQLError('You must be a global admin to create conferences!');
 			}
 
-			// a linked DELEGATOR brings its conferences itself (`docs/plans/delegator-link.md`)
-			if (linkConfig()) {
-				throw new GraphQLError(
-					'This instance is linked to MUNify DELEGATOR: create the conference there.'
-				);
-			}
-
 			// we want to ensure consistency between frontend and backend
 			// therfore the explicit extra parsing
 			const data = importDataSchema.parse(args.data);
+
+			// also while a DELEGATOR is linked: what is created here is this instance's own, next to the
+			// conferences the link brings (`docs/plans/delegator-link.md`)
+			if (!refersOnlyToItself(data)) {
+				throw new GraphQLError('Rows of this file refer to rows that are not in it');
+			}
+			await assertIdsFree(data);
 
 			const rows = importRows({ data, creatorEmail: ctx.oidc!.user.email! });
 

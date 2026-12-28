@@ -19,6 +19,11 @@ vi.mock('#api/db/db', async () => {
 	return { db: drizzle({ client, relations }), schema };
 });
 
+// the real one needs the whole server's environment
+vi.mock('#api/rumble', () => ({
+	pubsub: () => ({ created() {}, updated() {}, removed() {} })
+}));
+
 const { db, schema } = await import('#api/db/db');
 const { reconcileConference, releaseConferencesExcept } = await import('./reconcile');
 

@@ -6,12 +6,6 @@ export type LiveResult<T> = PromiseLike<unknown> & {
 	subscribe: (next: (value: T) => void) => () => void;
 };
 
-/** Lets a live query's first answer fail without an unhandled rejection; it still subscribes. */
-function handled<T extends PromiseLike<unknown>>(result: T, onError: (error: unknown) => void): T {
-	Promise.resolve(result).then(undefined, onError);
-	return result;
-}
-
 /** A page whose first answer failed is asked again after this, doubling up to the maximum. */
 const RETRY_FIRST_MS = 1_000;
 const RETRY_MAX_MS = 60_000;

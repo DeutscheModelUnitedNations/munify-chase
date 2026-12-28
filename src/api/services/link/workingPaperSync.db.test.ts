@@ -133,6 +133,61 @@ describe('syncWorkingPapers', () => {
 		expect(await draft()).toMatchObject({ agendaItemId: 'mun-water' });
 	});
 
+	it('leaves its former seat when its delegation gets another one, but not whom it was shared with', async () => {
+		await sync();
+		const { id } = await draft();
+		await db.insert(schema.conferenceUser).values({
+			id: 'friend',
+			conferenceId: 'mun',
+			userEmail: 'friend@example.org',
+			conferenceUserType: 'SPECTATOR'
+		});
+		await db.insert(schema.representation).values({
+			id: 'chile',
+			conferenceId: 'mun',
+			type: 'DELEGATION',
+			alpha2Code: 'CL',
+			alpha3Code: 'CHL'
+		});
+		await db
+			.insert(schema.committeeMember)
+			.values({ id: 'former', committeeId: 'mun-ga', representationId: 'chile' });
+		await db.insert(schema.conferenceUser).values({
+			id: 'former-delegate',
+			conferenceId: 'mun',
+			userEmail: 'former@example.org',
+			conferenceUserType: 'DELEGATE',
+			committeeMemberId: 'former'
+		});
+		await db.update(schema.resolutionPaper).set({ creatorCommitteeMemberId: 'former' });
+		await db.insert(schema.paperSponsor).values({ paperId: id, committeeMemberId: 'former' });
+		await db.insert(schema.paperEditor).values([
+			{ paperId: id, conferenceUserId: 'former-delegate' },
+			{ paperId: id, conferenceUserId: 'friend' }
+		]);
+		await sync();
+		const paper = await draft();
+		expect(paper.sponsors.map((row) => row.committeeMemberId)).toEqual(['mun-peru_mun-ga']);
+		expect(paper.editors.map((row) => row.conferenceUserId).sort()).toEqual([
+			'friend',
+			'mun-member'
+		]);
+	});
+
+	it('is edited by delegates who arrive after it, until CHASE changed it', async () => {
+		const members = delegator.tables.delegationMembers.splice(0);
+		await sync();
+		expect((await draft()).editors).toEqual([]);
+		delegator.tables.delegationMembers.push(...members);
+		await sync();
+		expect((await draft()).editors).toMatchObject([{ conferenceUserId: 'mun-member' }]);
+
+		await db.delete(schema.paperEditor);
+		await db.update(schema.resolutionPaper).set({ detachedAt: new Date() });
+		await sync();
+		expect((await draft()).editors).toEqual([]);
+	});
+
 	it('does not come back after somebody deleted it here', async () => {
 		await sync();
 		const { delegatorPaperId } = await draft();

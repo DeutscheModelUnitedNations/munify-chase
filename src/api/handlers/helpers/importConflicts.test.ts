@@ -44,6 +44,7 @@ describe('refersOnlyToItself', () => {
 		const seat = data.committeeMembers[0];
 		for (const outside of [
 			{ agendaItems: [{ committeeId: 'other' }] },
+			{ agendaItems: [{ committeeId: '' }] },
 			{ committeeMembers: [{ ...seat, committeeId: 'other' }] },
 			{ conferenceMembers: [{ id: 'nsa', representationId: 'other' }] },
 			{ conferenceUsers: [{ committeeMemberId: 'other' }] },

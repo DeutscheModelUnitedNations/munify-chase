@@ -81,18 +81,32 @@ type TakenOverTable =
 function referencesTo(target: TakenOverTable) {
 	const tables = Object.values(schema).filter((entry) => is(entry, PgTable));
 	return tables.flatMap((table) => {
-		const { foreignKeys, uniqueConstraints } = getTableConfig(table);
+		const { foreignKeys, uniqueConstraints, indexes } = getTableConfig(table);
+		const uniques = [
+			...uniqueConstraints.map(({ columns }) => ({ columns, where: undefined })),
+			// one that counts for some rows only: a requester has one pending request of a type
+			...indexes
+				.filter((index) => index.config.unique)
+				.map(({ config }) => ({
+					columns: config.columns.flatMap((column) =>
+						'name' in column && column.name ? [{ name: column.name }] : []
+					),
+					where: config.where
+				}))
+		];
 		return foreignKeys.flatMap((foreignKey) => {
 			const { columns, foreignTable } = foreignKey.reference();
 			const [column] = columns;
 			if (foreignTable !== target || !column) return [];
 			const property = Object.entries(getColumns(table)).find(([, own]) => own === column)?.[0];
 			if (!property) return [];
-			/** For each constraint the column is part of, the others: one voter has one vote per session. */
-			const uniqueWith = uniqueConstraints
-				.map((constraint) => constraint.columns)
-				.filter((unique) => unique.some((other) => other.name === column.name))
-				.map((unique) => unique.filter((other) => other.name !== column.name));
+			/** What is unique together with the column: one voter has one vote per session. */
+			const uniqueWith = uniques
+				.filter(({ columns }) => columns.some((other) => other.name === column.name))
+				.map(({ columns, where }) => ({
+					others: columns.filter((other) => other.name !== column.name),
+					where
+				}));
 			return [{ table, column, property, uniqueWith }];
 		});
 	});
@@ -100,7 +114,8 @@ function referencesTo(target: TakenOverTable) {
 
 /**
  * Points everything at `to` that pointed at `from`, and deletes `from`. Where both have what only
- * one may (a vote in the same session), the one of `to` stays and the other goes with `from`.
+ * one may (a vote in the same session, a pending request), the one of `to` stays and the other goes
+ * with `from`.
  */
 async function moveInto({
 	tx,
@@ -109,18 +124,17 @@ async function moveInto({
 	to
 }: { tx: Transaction; table: TakenOverTable } & Pair) {
 	for (const { table: referring, column, property, uniqueWith } of referencesTo(table)) {
-		const taken = uniqueWith.map((others) => {
-			const same = others.map(
-				(other) =>
-					sql`taken.${sql.identifier(other.name)} = ${referring}.${sql.identifier(other.name)}`
-			);
-			const pointsAtTo = sql`taken.${sql.identifier(column.name)} = ${to}`;
-			return sql`not exists (select 1 from ${referring} taken where ${sql.join([pointsAtTo, ...same], sql` and `)})`;
+		const free = uniqueWith.map(({ others, where = sql`true` }) => {
+			const names = others.map((other) => sql`${referring}.${sql.identifier(other.name)}`);
+			const key = sql.join([sql`true`, ...names], sql`, `);
+			// inside the subquery the table's names stand for its own rows, outside for the one moved;
+			// "is not true", as an empty column collides with nothing
+			return sql`(${where} and (${key}) in (select ${key} from ${referring} where ${column} = ${to} and ${where})) is not true`;
 		});
 		await tx
 			.update(referring)
 			.set({ [property]: to })
-			.where(and(eq(column, from), ...taken));
+			.where(and(eq(column, from), ...free));
 	}
 	if (table === schema.committeeMember) await stayPresent({ tx, from, to });
 	await tx.delete(table).where(eq(table.id, from));

@@ -14,6 +14,7 @@ import { joinTables } from './joinTables';
 import { instanceLinkPubsub } from './linkPubsub';
 import { followSyncRequests } from './linkSync';
 import { instanceSignals } from '#api/rumble';
+import { logger } from '#lib/logger';
 import { linkAccessToken, linkConfig } from './linkAuth';
 import { syncLinkRow } from './linkState';
 import { createRetries } from './conferenceRetries';
@@ -66,7 +67,7 @@ export async function resumeLinkWorker(): Promise<Running> {
 	let restart: ReturnType<typeof setTimeout> | undefined;
 	let stopped = false;
 	const again = (error: unknown) => {
-		console.error('[link] the link worker stopped, and starts again shortly', error);
+		logger.error('The link worker stopped, and starts again shortly', error);
 		running?.stop();
 		running = undefined;
 		clearTimeout(restart);
@@ -123,7 +124,9 @@ function runWorker(onLost: (error: unknown) => void): Running {
 
 		// A live query's answer may fail (DELEGATOR unreachable, a rule refusing): that is noted on the
 		// link, never left to crash the app. A first answer is asked again, an update waits for the next.
-		const failed = (error: unknown) => void recordError({ linkId: link.id, error });
+		const failed = (error: unknown) => {
+			if (!stopped) void recordError({ linkId: link.id, error });
+		};
 
 		let reconnected = () => {};
 		const remote: DelegatorClient = createDelegatorClient({
@@ -173,21 +176,25 @@ function runWorker(onLost: (error: unknown) => void): Running {
 			'source' | 'papers' | 'missing'
 		>) => {
 			try {
-				if (!(await stillOffered(conferenceId))) {
+				const offered = await stillOffered(conferenceId);
+				// another instance may hold the lock by now, and know better
+				if (stopped) return;
+				if (!offered) {
 					// released once the list says so as well, else tried again
 					retries.failed(conferenceId);
 					return conferenceList.refresh();
 				}
 				const mirrored = await turns.mirror({
-					wanted: () => conferences.has(conferenceId),
+					wanted: () => !stopped && conferences.has(conferenceId),
 					run: () => reconcileConference(mirrorConference(source))
 				});
-				if (!mirrored) return;
+				if (!mirrored || stopped) return;
 				// after the mirror: a draft needs its committee, agenda item and seat in place
 				await syncWorkingPapers({ remote, conferenceId, papers });
+				if (stopped) return;
 				retries.done(conferenceId);
 				const warning = leftOutWarning({ title: source.conference.title, missing });
-				if (warning) console.warn('[link]', warning);
+				if (warning) logger.warn('Rows were left out of a conference', { conferenceId, warning });
 				notes.note({ conferenceId, text: warning });
 				await db
 					.update(schema.instanceLink)
@@ -271,10 +278,10 @@ function runWorker(onLost: (error: unknown) => void): Running {
 				retries.done(conferenceId);
 				notes.note({ conferenceId, text: undefined });
 			}
-			// goes by `conferences`, which `follow` keeps current, so one offered again is left alone
-			void turns
-				.release(() => releaseConferencesExcept(conferences))
-				.catch((error) => recordError({ linkId: link.id, error }));
+			// goes by `conferences`, which `follow` keeps current, so one offered again is left alone;
+			// a worker that stopped before its turn, or between two conferences, releases nothing more
+			const kept = { has: (id: string) => stopped || conferences.has(id) };
+			void turns.release(() => releaseConferencesExcept(kept)).catch(failed);
 		};
 
 		const follow = (row: ConferenceRow) => {
@@ -414,7 +421,7 @@ async function recordError({
 	error: unknown;
 	text?: string | null;
 }) {
-	console.error('[link] syncing from DELEGATOR failed', error);
+	logger.error('Syncing from DELEGATOR failed', error);
 	await db
 		.update(schema.instanceLink)
 		.set({ lastError: text ?? messageOf(error) })

@@ -60,7 +60,9 @@ export function fakeDelegator() {
 			.map((row) => structuredClone(row));
 	};
 
-	const query = (name: Table) => (input: Args) => Promise.resolve().then(() => answer(name, input));
+	/** What single queries wait for before they are answered. */
+	let held: Promise<void> = Promise.resolve();
+	const query = (name: Table) => (input: Args) => held.then(() => answer(name, input));
 	const liveQuery = (name: Table) => (input: Args) => {
 		const subscribers = new Set<(rows: Row[]) => void>();
 		const tell = () => {
@@ -106,6 +108,12 @@ export function fakeDelegator() {
 		},
 		fail: (error: Error | undefined) => {
 			failure = error;
+		},
+		/** Keeps single queries waiting until the function it answers is called. */
+		hold: () => {
+			let letGo = () => {};
+			held = new Promise((resolve) => (letGo = resolve));
+			return letGo;
 		},
 		allow: (allowed: boolean) => {
 			mayRead = allowed;

@@ -47,6 +47,7 @@ export function refersOnlyToItself(data: Referencing) {
 	];
 	return references.every(({ ids, rows }) => {
 		const known = new Set(rows.map((row) => row.id));
-		return ids.every((id) => !id || known.has(id));
+		// an empty id is one too, which another conference's row may have
+		return ids.every((id) => id === null || id === undefined || known.has(id));
 	});
 }

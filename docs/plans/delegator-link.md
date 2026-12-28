@@ -236,9 +236,10 @@ The module is `#lib/helpers/identityCode.ts` in delegator and a copy in chase
   `#api/services/nsaCards.ts`). The **name search** (`searchNsas`: name, e-mail, NSA, ignoring
   case and diacritics) sends `{ conferenceUserId }` alone. The optimistic update reads the target
   by that id.
-- Chase prints the cards of its own conferences itself (`issueNsaCards` / `reprintNsaCard`, admins;
-  refused for a synced conference): the print page and the card modal show the signed code, the names
-  and the card number. A synced conference's NSA tab and print page point to DELEGATOR.
+- Chase prints the cards of the NSAs added in chase itself, in synced conferences too
+  (`issueNsaCards` / `reprintNsaCard`, admins): the print page and the card modal show the signed
+  code, the names and the card number. For the synced NSAs, the tab and the print page point to
+  DELEGATOR, which prints theirs.
 
 ## Working papers → chase
 
@@ -253,7 +254,8 @@ The module is `#lib/helpers/identityCode.ts` in delegator and a copy in chase
   (`committeeMemberId(roleId, committeeId)`); `resolutionPaper.delegatorPaperId` (unique),
   `delegatorVersion` and `detachedAt` record where it came from. The Yjs document is written with
   the draft, before anybody can open it. The seat becomes its sponsor and the delegates on it its
-  editors, so the delegation can open and submit it. A draft deleted in chase does not come back
+  editors, so the delegation can open and submit it; delegates who arrive later are added while
+  the draft still follows DELEGATOR, and a seat it moves away from loses its access. A draft deleted in chase does not come back
   (`dismissedDelegatorPaper`), and one whose paper changes its agenda item moves along.
 - **Kept in sync until chase changes it:** a newer accepted version replaces the text through the
   live document (`applyServerMutation` + `replaceResolution`), so open editors see it. The first

@@ -21,6 +21,7 @@ import {
 } from './workingPapers';
 
 const paperPubsub = pubsub({ table: 'resolutionPaper' });
+const editorPubsub = pubsub({ table: 'paperEditor' });
 
 /**
  * Takes a DELEGATOR conference's accepted working papers over as CHASE drafts
@@ -81,6 +82,7 @@ export async function syncWorkingPapers({
 		if (!taken) leftBehind.push({ paperId: paper.delegatorPaperId, reason: 'unreadable' });
 	}
 	await removeDrafts(changes.remove);
+	await addLateDelegates(conferenceId);
 	return leftBehind;
 }
 
@@ -107,13 +109,20 @@ async function moveDraft({
 	creatorCommitteeMemberId: string;
 }) {
 	await db.transaction(async (tx) => {
+		const before = await tx.query.resolutionPaper.findFirst({
+			where: { id },
+			columns: { creatorCommitteeMemberId: true }
+		});
 		const moved = await tx
 			.update(schema.resolutionPaper)
 			.set(place)
 			.where(and(eq(schema.resolutionPaper.id, id), isNull(schema.resolutionPaper.detachedAt)))
 			.returning({ id: schema.resolutionPaper.id });
-		if (moved.length > 0)
-			await addAuthors({ tx, paperId: id, seat: place.creatorCommitteeMemberId });
+		if (!before || moved.length === 0) return;
+		if (before.creatorCommitteeMemberId !== place.creatorCommitteeMemberId) {
+			await removeAuthors({ tx, paperId: id, seat: before.creatorCommitteeMemberId });
+		}
+		await addAuthors({ tx, paperId: id, seat: place.creatorCommitteeMemberId });
 	});
 	paperPubsub.updated(id);
 }
@@ -141,6 +150,58 @@ async function addAuthors({
 		.insert(schema.paperEditor)
 		.values(delegates.map((delegate) => ({ paperId, conferenceUserId: delegate.id })))
 		.onConflictDoNothing();
+}
+
+/** The seat a draft moved away from; anybody else it was shared with keeps their access. */
+async function removeAuthors({
+	tx,
+	paperId,
+	seat
+}: {
+	tx: Transaction;
+	paperId: string;
+	seat: string;
+}) {
+	const { paperSponsor, paperEditor, conferenceUser } = schema;
+	await tx
+		.delete(paperSponsor)
+		.where(and(eq(paperSponsor.paperId, paperId), eq(paperSponsor.committeeMemberId, seat)));
+	const delegates = tx
+		.select({ id: conferenceUser.id })
+		.from(conferenceUser)
+		.where(eq(conferenceUser.committeeMemberId, seat));
+	await tx
+		.delete(paperEditor)
+		.where(and(eq(paperEditor.paperId, paperId), inArray(paperEditor.conferenceUserId, delegates)));
+}
+
+/** Delegates who took their seat after its draft arrived edit it like the others. */
+async function addLateDelegates(conferenceId: string) {
+	const drafts = await db.query.resolutionPaper.findMany({
+		where: {
+			committee: { conferenceId },
+			delegatorPaperId: { isNotNull: true },
+			detachedAt: { isNull: true }
+		},
+		columns: { id: true, creatorCommitteeMemberId: true },
+		with: { editors: { columns: { conferenceUserId: true } } }
+	});
+	if (drafts.length === 0) return;
+	const delegates = await db.query.conferenceUser.findMany({
+		where: { committeeMemberId: { in: drafts.map((draft) => draft.creatorCommitteeMemberId) } },
+		columns: { id: true, committeeMemberId: true }
+	});
+	const late = drafts.flatMap((draft) => {
+		const editors = new Set(draft.editors.map((editor) => editor.conferenceUserId));
+		return delegates
+			.filter((delegate) => delegate.committeeMemberId === draft.creatorCommitteeMemberId)
+			.filter((delegate) => !editors.has(delegate.id))
+			.map((delegate) => ({ paperId: draft.id, conferenceUserId: delegate.id }));
+	});
+	if (late.length === 0) return;
+	await db.insert(schema.paperEditor).values(late).onConflictDoNothing();
+	editorPubsub.created();
+	for (const id of new Set(late.map((row) => row.paperId))) paperPubsub.updated(id);
 }
 
 /** Drafts whose paper DELEGATOR no longer offers; one somebody detached stays. */
@@ -181,7 +242,12 @@ async function createDraft({ paper, content }: { paper: PaperToTakeOver; content
 	const doc = new Y.Doc();
 	jsonToYDoc(doc, content);
 	const id = nanoid();
-	await db.transaction(async (tx) => {
+	const created = await db.transaction(async (tx) => {
+		// deleted here after the dismissed ones were read, but before the drafts were
+		const dismissed = await tx.query.dismissedDelegatorPaper.findFirst({
+			where: { delegatorPaperId: paper.delegatorPaperId }
+		});
+		if (dismissed) return false;
 		await tx.insert(schema.resolutionPaper).values({
 			id,
 			committeeId: paper.committeeId,
@@ -195,8 +261,9 @@ async function createDraft({ paper, content }: { paper: PaperToTakeOver; content
 			.insert(schema.paperYjsDoc)
 			.values({ paperId: id, state: Buffer.from(Y.encodeStateAsUpdate(doc)) });
 		await addAuthors({ tx, paperId: id, seat: paper.creatorCommitteeMemberId });
+		return true;
 	});
-	paperPubsub.created();
+	if (created) paperPubsub.created();
 }
 
 async function replaceText({

@@ -417,6 +417,39 @@ describe('additions made in CHASE to a synced conference', () => {
 		]);
 	});
 
+	it('merge into a seat that has a pending request of the same type, keeping the settled ones', async () => {
+		await sync();
+		await db
+			.insert(schema.committeeMember)
+			.values({ id: 'local-seat', committeeId: 'ga', representationId: 'peru' });
+		await db
+			.insert(schema.requestType)
+			.values(['point', 'motion'].map((id) => ({ id, name: id, conferenceId, priority: 1 })));
+		const request = (id: string, committeeMemberId: string, requestTypeId = 'point') => ({
+			id,
+			committeeId: 'ga',
+			committeeMemberId,
+			requestTypeId
+		});
+		await db
+			.insert(schema.request)
+			.values([
+				request('theirs', 'peru_ga'),
+				request('double', 'local-seat'),
+				request('other-type', 'local-seat', 'motion'),
+				{ ...request('settled', 'local-seat'), status: 'WITHDRAWN' }
+			]);
+
+		await sync();
+
+		const requests = await db.query.request.findMany({ orderBy: { id: 'asc' } });
+		expect(requests.map((row) => [row.id, row.committeeMemberId])).toEqual([
+			['other-type', 'peru_ga'],
+			['settled', 'peru_ga'],
+			['theirs', 'peru_ga']
+		]);
+	});
+
 	it('stop the sync, named, when only the abbreviation is the same', async () => {
 		await sync({ committees: [council!] });
 		await addCommittee({ abbreviation: 'GA' });

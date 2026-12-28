@@ -156,11 +156,15 @@ describe('following DELEGATOR', () => {
 		await start();
 		await until(async () => expect(await names()).toEqual(['General Assembly']));
 		delegator.tables.committees[0]!.name = 'Plenary';
-		for (let i = 0; i < 30; i++) {
-			delegator.changed('committees');
-			await pass(200);
+		const changing = setInterval(() => delegator.changed('committees'), 200);
+		try {
+			await vi.waitFor(async () => expect(await names()).toEqual(['Plenary']), {
+				timeout: 15_000,
+				interval: 10
+			});
+		} finally {
+			clearInterval(changing);
 		}
-		await until(async () => expect(await names()).toEqual(['Plenary']));
 	});
 
 	it('hands a conference over when it ends, and takes it back when it opens again', async () => {
@@ -303,6 +307,20 @@ describe('the link itself', () => {
 		await settle();
 		expect(await names()).toEqual(['General Assembly']);
 		expect(delegator.listening('conferences')).toBe(0);
+	});
+
+	it('writes nothing when stopped while DELEGATOR is asked before a write', async () => {
+		addConference(delegator);
+		await start();
+		await until(async () => expect(await names()).toEqual(['General Assembly']));
+		const letGo = delegator.hold();
+		delegator.tables.committees[0]!.name = 'Plenary';
+		delegator.changed('committees');
+		await pass(1000);
+		worker?.stop();
+		letGo();
+		await settle();
+		expect(await names()).toEqual(['General Assembly']);
 	});
 });
 

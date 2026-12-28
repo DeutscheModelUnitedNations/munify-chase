@@ -68,7 +68,8 @@
 
 	const isGlobalAdmin = await getIsGlobalAdmin();
 
-	// While linked to a DELEGATOR, conferences come from there (`docs/plans/delegator-link.md`)
+	// While linked to a DELEGATOR, its conferences are told from the ones created here
+	// (`docs/plans/delegator-link.md`)
 	const activeLinks = await client.liveQuery.instanceLinks({
 		id: true,
 		remoteUrl: true
@@ -77,6 +78,7 @@
 
 	const allConferences = await client.liveQuery.conferences({
 		id: true,
+		managedByDelegator: true,
 		title: true,
 		location: true,
 		startDate: true,
@@ -92,7 +94,9 @@
 	let deleteTarget = $state<{ id: string; title: string } | null>(null);
 
 	let userConferences = $derived((conferenceUserData ?? []).map(toUserConference));
-	let adminConferences = $derived((allConferences ?? []).map(toAdminConference));
+	let adminConferences = $derived(
+		(allConferences ?? []).map((conference) => toAdminConference(conference, delegatorUrl))
+	);
 
 	const headings = {
 		all: m.launcherTitleAll,

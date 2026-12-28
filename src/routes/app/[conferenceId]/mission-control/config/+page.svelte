@@ -14,6 +14,7 @@
 	const conference = await client.liveQuery.conference({
 		__args: { id: page.params.conferenceId! },
 		id: true,
+		managedByDelegator: true,
 		title: true,
 		pressWebsite: true,
 		location: true,
@@ -23,10 +24,12 @@
 		logoSvg: true,
 		committees: {
 			id: true,
+			managedByDelegator: true,
 			name: true,
 			abbreviation: true,
 			members: {
 				id: true,
+				managedByDelegator: true,
 				representation: {
 					id: true,
 					name: true,
@@ -39,6 +42,7 @@
 		},
 		users: {
 			id: true,
+			managedByDelegator: true,
 			userEmail: true,
 			name: true,
 			conferenceUserType: true,
@@ -74,6 +78,7 @@
 		},
 		representations: {
 			id: true,
+			managedByDelegator: true,
 			name: true,
 			alpha2Code: true,
 			alpha3Code: true,

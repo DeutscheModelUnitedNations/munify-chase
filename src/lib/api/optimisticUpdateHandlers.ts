@@ -591,6 +591,7 @@ export const optimistic: OptimisticMutationConfig = {
 			title: args.title as string,
 			committeeId: args.committeeId as string,
 			committee: { __typename: 'Committee', id: args.committeeId as string },
+			managedByDelegator: false,
 			isActive: false,
 			speakersList: [
 				{
@@ -648,6 +649,7 @@ export const optimistic: OptimisticMutationConfig = {
 			members: [],
 			agendaItems: [],
 			presenceEvents: [],
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -700,6 +702,7 @@ export const optimistic: OptimisticMutationConfig = {
 			present: false,
 			users: [],
 			votingVotes: [],
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -753,6 +756,7 @@ export const optimistic: OptimisticMutationConfig = {
 			conference: { __typename: 'Conference', id: args.conferenceId as string },
 			representationId: args.representationId as string,
 			representation: { __typename: 'Representation', id: args.representationId as string },
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -785,6 +789,7 @@ export const optimistic: OptimisticMutationConfig = {
 			currentCheckedInSince: null,
 			user: null,
 			presenceEvents: [],
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -915,6 +920,7 @@ export const optimistic: OptimisticMutationConfig = {
 			regionalGroup: null,
 			committeeMembers: [],
 			conferenceMembers: [],
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};

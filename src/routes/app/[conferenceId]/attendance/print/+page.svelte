@@ -14,17 +14,15 @@
 		managedByDelegator: true
 	});
 
-	// Signed by this instance; a conference synced from DELEGATOR gets its cards there.
-	const cards = conference.managedByDelegator
-		? []
-		: await client.mutate.issueNsaCards({
-				__args: { conferenceId, conferenceUserIds: filterId ? [filterId] : undefined },
-				conferenceUserId: true,
-				code: true,
-				name: true,
-				nsaName: true,
-				cardNumber: true
-			});
+	// Signed by this instance; people synced from DELEGATOR get their cards there.
+	const cards = await client.mutate.issueNsaCards({
+		__args: { conferenceId, conferenceUserIds: filterId ? [filterId] : undefined },
+		conferenceUserId: true,
+		code: true,
+		name: true,
+		nsaName: true,
+		cardNumber: true
+	});
 
 	onMount(() => {
 		// Auto-print on demand via ?autoprint=1 — caller can decide.
@@ -51,8 +49,9 @@
 </div>
 
 {#if conference.managedByDelegator}
-	<p class="p-6">{m.nsaCardsFromDelegator()}</p>
-{:else}
+	<p class="no-print p-6">{m.nsaCardsFromDelegator()}</p>
+{/if}
+{#if cards.length > 0}
 	<div class="cards-grid p-6">
 		{#each cards as card (card.conferenceUserId)}
 			<NsaCard {card} conferenceTitle={conference?.title ?? ''} />

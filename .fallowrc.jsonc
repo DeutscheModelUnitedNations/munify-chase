@@ -21,8 +21,22 @@
 		// devDependencies on purpose. Only what `node server.js` still requires at runtime
 		// is a real dependency (see the --production install in the Dockerfile), which makes
 		// these two rules pure false positives for this repo.
-		"dev-dependencies-in-production": "off",
-		"test-only-dependencies": "off"
+		"dev-dependency-in-production": "off",
+		"test-only-dependency": "off",
+		// fallow 4 only warns about these by default. As errors they keep failing the pre-commit
+		// audit when a commit introduces one, as they did before.
+		"duplicate-export": "error",
+		"dynamic-segment-name-conflict": "error",
+		"high-cognitive-complexity": "error",
+		"high-crap-score": "error",
+		"high-cyclomatic-complexity": "error",
+		"misconfigured-dependency-override": "error",
+		"route-collision": "error",
+		"unresolved-catalog-reference": "error",
+		"unresolved-import": "error",
+		"unused-class-member": "error",
+		"unused-enum-member": "error",
+		"unused-file": "error"
 	},
 	"health": {
 		"thresholdOverrides": [

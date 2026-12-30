@@ -173,14 +173,15 @@ jobs:
       - run: bunx svelte-kit sync
       - run: bunx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
 
-      # Rendered twice on purpose: re-rendering a saved JSON report loses the score.
-      # Each pass is a couple of seconds.
+      # Rendered twice on purpose, a couple of seconds each. The combined report has no
+      # health score, so that comes from `fallow health` and is added to the end of both.
       - name: Analyse
         run: |
           set -o pipefail
+          score=$(bunx fallow health --score --no-findings-gate --format github-summary | sed -n '/Health:/p')
           render() {
             local status=0
-            bunx fallow --score --format "$1" > "$2" || status=$?
+            bunx fallow --format "$1" > "$2" || status=$?
             # 0 = clean, 1 = findings; both are successful runs. Anything higher is a
             # real error and should surface rather than post a broken comment.
             if [ "$status" -gt 1 ]; then
@@ -188,6 +189,7 @@ jobs:
               cat "$2"
               exit 1
             fi
+            printf '\n%s\n' "$score" >> "$2"
           }
           render pr-comment-github fallow-comment.md
           render github-summary fallow-summary.md

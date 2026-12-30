@@ -42,7 +42,7 @@
 
 	interface ConferenceUser {
 		id: string;
-		userEmail: string;
+		userEmail: string | null;
 		name: string | null;
 		conferenceUserType: string;
 		committeeMember: { id: string } | null;

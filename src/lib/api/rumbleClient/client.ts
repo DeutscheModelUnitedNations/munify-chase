@@ -868,7 +868,7 @@ export type Conferenceuser = {
   }) => Presenceevent[],
   updatedAt: DateTime | null,
   user: () => User | null,
-  userEmail: String    
+  userEmail: String | null    
 };
 		
 export type ConferenceuserOrderInputArgument = {

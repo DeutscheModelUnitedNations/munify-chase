@@ -780,7 +780,7 @@ type Conferenceuser {
   triggeredPresenceEvents(limit: Int, offset: Int, orderBy: PresenceeventOrderInputArgument, where: PresenceeventWhereInputArgument): [Presenceevent!]!
   updatedAt: DateTime
   user: User
-  userEmail: String!
+  userEmail: String
 }
 
 input ConferenceuserOrderInputArgument {
@@ -1208,7 +1208,7 @@ type Mutation {
   insertPresenceEvent(committeeId: ID!, conferenceUserId: ID!, id: ID, markerType: PresenceeventmarkerEnum, note: String, present: Boolean!, timestamp: DateTime): Presenceevent!
 
   """
-  The printable cards of a conference's NSAs, all or the given ones, signed by this instance (admins). Refused for a conference synced from DELEGATOR, which prints those. A mutation so no cache hands back old codes; it writes nothing.
+  The printable cards of a conference's NSAs, all or the given ones, signed by this instance (admins). Without the people synced from DELEGATOR, which prints theirs. A mutation so no cache hands back old codes; it writes nothing.
   """
   issueNsaCards(conferenceId: ID!, conferenceUserIds: [ID!]): [NsaCard!]!
   linkOperativeClauseVote(clauseId: String!, id: ID, paperId: ID!, votingSessionId: ID!): Operativeclausevote!

@@ -8,13 +8,13 @@ function folded(text: string) {
  * someone in by name when their code does not scan.
  */
 export function searchNsas<
-	T extends { name: string | null; userEmail: string; nsaName: string | null }
+	T extends { name: string | null; userEmail: string | null; nsaName: string | null }
 >({ nsas, query, limit = 8 }: { nsas: readonly T[]; query: string; limit?: number }): T[] {
 	const words = folded(query).split(/\s+/).filter(Boolean);
 	if (words.length === 0) return [];
 	return nsas
 		.filter((nsa) => {
-			const haystack = folded([nsa.name ?? '', nsa.userEmail, nsa.nsaName ?? ''].join(' '));
+			const haystack = folded([nsa.name ?? '', nsa.userEmail ?? '', nsa.nsaName ?? ''].join(' '));
 			return words.every((word) => haystack.includes(word));
 		})
 		.slice(0, limit);
@@ -24,7 +24,7 @@ export function searchNsas<
 export function nsaOfUser(user: {
 	id: string;
 	name?: string | null;
-	userEmail: string;
+	userEmail: string | null;
 	user?: { id: string } | null;
 	cardNumber: number;
 	conferenceMember?: { representation?: { name?: string | null } | null } | null;

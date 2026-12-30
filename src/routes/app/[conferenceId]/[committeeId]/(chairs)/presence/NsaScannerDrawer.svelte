@@ -69,7 +69,7 @@
 	}
 
 	type Nsa = (typeof nsas)[number];
-	const labelOf = (nsa: Nsa) => nsa.name ?? nsa.userEmail;
+	const labelOf = (nsa: Nsa) => nsa.name ?? nsa.userEmail ?? m.unknown();
 
 	/** Who a code names, checked offline against the loaded NSAs; a message when it names nobody. */
 	async function identify(code: string): Promise<{ nsa: Nsa } | { message: string }> {

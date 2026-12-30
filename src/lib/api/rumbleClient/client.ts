@@ -1018,7 +1018,6 @@ export type ConferenceUser = {
   createdAt: DateTime,
   updatedAt: DateTime | null,
   conferenceUserType: ConferenceUserTypeEnum,
-  userEmail: ID,
   name: String | null,
   managedByDelegator: Boolean,
   conferenceId: ID,
@@ -1107,6 +1106,7 @@ export type ConferenceUser = {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined
   }) => Request[],
+  userEmail: String | null,
   isCheckedIn: Boolean,
   currentCommitteeId: String | null,
   currentCheckedInSince: DateTime | null

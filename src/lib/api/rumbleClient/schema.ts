@@ -6801,18 +6801,6 @@ export const schema = {
             "args": []
           },
           {
-            "name": "userEmail",
-            "type": {
-              "kind": "NON_NULL",
-              "ofType": {
-                "name": "ID",
-                "kind": "SCALAR",
-                "ofType": null
-              }
-            },
-            "args": []
-          },
-          {
             "name": "name",
             "type": {
               "kind": "SCALAR",
@@ -7287,6 +7275,15 @@ export const schema = {
                 }
               }
             ]
+          },
+          {
+            "name": "userEmail",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
           },
           {
             "name": "isCheckedIn",

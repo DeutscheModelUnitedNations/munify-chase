@@ -846,7 +846,7 @@ type ConferenceUser {
 
   """Get the user related to this conferenceUser"""
   user(orderBy: UserOrderInputArgument, where: UserWhereInputArgument): User
-  userEmail: ID!
+  userEmail: String
 }
 
 input ConferenceUserOrderInputArgument {

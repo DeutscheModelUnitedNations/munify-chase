@@ -124,6 +124,13 @@ r.abilities.conferenceUser.allow(['update', 'delete']).when(({ context: ctx }) =
 const ConferenceUserRef = r.implementObject({
 	table: 'conferenceUser',
 	fields: (t) => ({
+		// Nullable although the column is not: participants may not read each other's address, and a
+		// masked value in a non-null field fails the whole query (a delegate reading comments).
+		userEmail: t.field({
+			type: 'String',
+			nullable: true,
+			resolve: ({ parent }) => parent.userEmail
+		}),
 		// Live attendance state derived from the latest presenceEvent.
 		// Per-row queries here can N+1 on large dashboards; a bulk top-level
 		// query in presenceEvent.ts is provided for live overview tabs.

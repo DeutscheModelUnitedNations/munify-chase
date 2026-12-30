@@ -17,6 +17,38 @@ export async function pgliteDb() {
 	return { client, db: drizzle({ client, relations }), schema };
 }
 
+/** How rumble asks node-postgres for rows. */
+type PgQuery = {
+	text: string;
+	values: unknown[];
+	types: { getTypeParser: (oid: number) => (text: string) => unknown };
+};
+
+/**
+ * The same for a test running the real `#api/rumble`, which brings its own SQL and knows
+ * node-postgres only: the client looks like a pool to it, whose connections are all the one PGlite.
+ */
+export async function pgliteDbForRumble() {
+	const { client, db, schema } = await pgliteDb();
+	const connection = {
+		on: () => connection,
+		off: () => connection,
+		release: () => undefined,
+		query: async ({ text, values, types }: PgQuery) => {
+			const parsers = new Proxy({}, { get: (_, oid) => types.getTypeParser(Number(oid)) });
+			const result = await client.query(text, values, { rowMode: 'array', parsers });
+			return { ...result, rowCount: result.affectedRows || result.rows.length };
+		}
+	};
+	const pool = {
+		...connection,
+		totalCount: 1,
+		options: { max: 1 },
+		connect: async () => connection
+	};
+	return { db: Object.assign(db, { $client: pool }), schema };
+}
+
 /** What a test mocks `#api/rumble` with: announcements, collected as `table.event`. */
 export function rumbleStub() {
 	const announced: string[] = [];

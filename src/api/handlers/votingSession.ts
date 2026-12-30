@@ -1,5 +1,5 @@
 import { db, schema } from '#api/db/db';
-import { r, enumOf, pubsub as rumblePubsub } from '#api/rumble';
+import { r, enumOf, pubsub as rumblePubsub, type Guarded } from '#api/rumble';
 import {
 	isTeamInConference,
 	isParticipantInConference,
@@ -77,6 +77,28 @@ async function findActiveSession(tx: Transaction, sessionId: string) {
 	const committee = await tx.query.committee.findFirst({ where: { id: session.committeeId } });
 	assertActiveSession({ activeVotingSessionId: committee?.activeVotingSessionId, sessionId });
 	return session;
+}
+
+/** Recording somebody else's vote takes the right to run the session, and a seat in its committee. */
+async function assertMayVoteFor({
+	guarded,
+	sessionId,
+	committeeMemberId
+}: {
+	guarded: Guarded;
+	sessionId: string;
+	committeeMemberId: string;
+}) {
+	const session = await guarded.votingSession.findFirstOrThrow({
+		where: { id: sessionId },
+		action: 'update'
+	});
+	await db.query.committeeMember
+		.findFirst({
+			where: { id: committeeMemberId, committeeId: session.committeeId },
+			columns: { id: true }
+		})
+		.then(assertFindFirstExists);
 }
 
 /** Records a seat's vote, replacing the one it cast before. Returns the vote's id. */
@@ -222,7 +244,8 @@ r.mutationField('setVoteForMember', {
 		committeeMemberId: 'ID',
 		vote: voteChoiceEnum
 	},
-	resolve: async ({ args }) => {
+	resolve: async ({ args, guarded }) => {
+		await assertMayVoteFor({ guarded, ...args });
 		const resultId = await db.transaction(async (tx) => {
 			// Defense in depth: only accept votes for the session the committee is currently
 			// running, so stale clients cannot write votes into a superseded session.

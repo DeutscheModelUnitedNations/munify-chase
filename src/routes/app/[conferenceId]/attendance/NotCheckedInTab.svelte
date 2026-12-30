@@ -80,7 +80,11 @@
 			<ul class="flex flex-col gap-1">
 				{#each visible as user (user.id)}
 					{@const rep = user.conferenceMember?.representation}
-					<NsaRow icon={rep?.icon} name={user.name ?? user.userEmail} orgName={rep?.name} />
+					<NsaRow
+						icon={rep?.icon}
+						name={user.name ?? user.userEmail ?? m.unknown()}
+						orgName={rep?.name}
+					/>
 				{/each}
 			</ul>
 		{/if}

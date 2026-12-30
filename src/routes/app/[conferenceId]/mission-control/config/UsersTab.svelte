@@ -121,7 +121,7 @@
 		return matchesSearch({
 			search: String(filterValue),
 			texts: [
-				user.userEmail,
+				user.userEmail ?? '',
 				userDisplayName(user),
 				roleLabel(user.conferenceUserType),
 				assignmentText(user),

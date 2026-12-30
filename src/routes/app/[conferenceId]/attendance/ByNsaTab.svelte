@@ -141,7 +141,7 @@
 				{#each org.users as user (user.id)}
 					<NsaUserRow
 						icon={org.icon}
-						name={user.name ?? user.userEmail}
+						name={user.name ?? user.userEmail ?? m.unknown()}
 						committee={checkedInCommittee(user.id)}
 						onQr={user.managedByDelegator ? undefined : () => openQrFor(user)}
 					/>

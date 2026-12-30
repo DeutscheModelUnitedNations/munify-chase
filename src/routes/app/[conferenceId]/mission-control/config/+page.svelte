@@ -11,7 +11,7 @@
 
 	const currentUser = await getCurrentUser();
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: page.params.conferenceId! },
 		id: true,
 		managedByDelegator: true,
@@ -106,7 +106,7 @@
 		}
 	});
 
-	const conferenceUsers = await client.liveQuery.conferenceUsers({
+	const conferenceUsers = await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				conference: { id: { eq: page.params.conferenceId } },

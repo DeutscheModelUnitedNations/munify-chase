@@ -1,5 +1,5 @@
 import { db, schema } from '#api/db/db';
-import { abilityBuilder, schemaBuilder, object, pubsub as rumblePubsub, query } from '#api/rumble';
+import { r, pubsub as rumblePubsub } from '#api/rumble';
 import {
 	isAdminInConference,
 	isParticipantInConference,
@@ -7,12 +7,12 @@ import {
 	linkedDelegator,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
-import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
-import { GraphQLError } from 'graphql';
-import { nanoidValidation } from '#lib/helpers/nanoid';
+import { assertFirstEntryExists } from '#api/services/rows';
+import { RumbleError } from '@m1212e/rumble/error';
+import { chosenId } from '#lib/helpers/nanoid';
 import {
-	assertNotManagedByDelegator,
-	NOT_MANAGED_BY_DELEGATOR
+	NOT_MANAGED_BY_DELEGATOR,
+	assertNotManagedByDelegator
 } from '#api/services/link/managedRows';
 import {
 	assertRepresentationOf,
@@ -20,16 +20,17 @@ import {
 	type Transaction
 } from './helpers/scopedLookups';
 import { presenceEventsFor } from './helpers/rollCallPresence';
+import { and, inArray } from 'drizzle-orm';
 
 // The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
-abilityBuilder.committeeMember.allow('read').when(
+r.abilities.committeeMember.allow('read').when(
 	linkedDelegator({
 		where: { committee: { conference: SYNCED_CONFERENCE } },
 		columns: { id: true, committeeId: true, representationId: true }
 	})
 );
 
-abilityBuilder.committeeMember.allow('read').when((ctx) => {
+r.abilities.committeeMember.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
 			committee: isParticipantInConference(ctx)
@@ -37,7 +38,7 @@ abilityBuilder.committeeMember.allow('read').when((ctx) => {
 	};
 });
 
-abilityBuilder.committeeMember.allow('update').when((ctx) => {
+r.abilities.committeeMember.allow('update').when(({ context: ctx }) => {
 	return {
 		where: {
 			committee: isTeamInConference(ctx)
@@ -45,14 +46,14 @@ abilityBuilder.committeeMember.allow('update').when((ctx) => {
 	};
 });
 
-abilityBuilder.committeeMember.allow('delete').when((ctx) => {
+r.abilities.committeeMember.allow('delete').when(({ context: ctx }) => {
 	// a seat synced from a linked DELEGATOR is removed there
 	return { where: { committee: isAdminInConference(ctx), ...NOT_MANAGED_BY_DELEGATOR } };
 });
 
-const ref = object({ table: 'committeeMember' });
+const ref = r.implementObject({ table: 'committeeMember' });
 const pubsub = rumblePubsub({ table: 'committeeMember' });
-query({ table: 'committeeMember' });
+r.implementQuery({ table: 'committeeMember' });
 
 /** Presence is only taken in a roll call that is still running. */
 async function assertOpenRollCall(tx: Transaction, rollCallSessionId: string | null | undefined) {
@@ -60,7 +61,7 @@ async function assertOpenRollCall(tx: Transaction, rollCallSessionId: string | n
 	const session = await tx.query.rollCallSession.findFirst({
 		where: { id: rollCallSessionId, completedAt: { isNull: true } }
 	});
-	if (!session) throw new GraphQLError('Roll call session not found or already completed');
+	if (!session) throw new RumbleError('Roll call session not found or already completed');
 }
 
 /** Records the presence change of the seats people hold. */
@@ -89,128 +90,105 @@ async function recordPresenceEvents({
 	if (events.length > 0) await tx.insert(schema.presenceEvent).values(events);
 }
 
-schemaBuilder.mutationFields((t) => {
-	return {
-		createCommitteeMember: t.drizzleField({
-			type: ref,
-			args: {
-				id: t.arg.id().validate(nanoidValidation),
-				committeeId: t.arg.id({ required: true }),
-				representationId: t.arg.id({ required: true })
-			},
-			resolve: async (query, _root, args, ctx) => {
-				const committee = await db.query.committee.findFirst({
-					where: { id: args.committeeId }
+r.mutationField('createCommitteeMember', {
+	type: ref,
+	args: {
+		id: { type: 'ID', nullable: true },
+		committeeId: 'ID',
+		representationId: 'ID'
+	},
+	resolve: async ({ args, guarded }) => {
+		const committee = await db.query.committee.findFirst({
+			where: { id: args.committeeId }
+		});
+		if (!committee) throw new RumbleError('Committee not found');
+
+		await findUpdatableConference(guarded, committee.conferenceId);
+		await assertRepresentationOf({
+			representationId: args.representationId,
+			conferenceId: committee.conferenceId
+		});
+		// two seats would count twice in roll calls and majorities
+		const seat = await db.query.committeeMember.findFirst({
+			where: { committeeId: args.committeeId, representationId: args.representationId },
+			columns: { id: true }
+		});
+		if (seat) throw new RumbleError('This representation already has a seat in the committee');
+
+		const result = await db
+			.insert(schema.committeeMember)
+			.values({
+				id: chosenId(args.id),
+				committeeId: args.committeeId,
+				representationId: args.representationId
+			})
+			.returning()
+			.then(assertFirstEntryExists);
+
+		pubsub.updated(result.id);
+
+		return result.id;
+	}
+});
+
+r.mutationField('deleteCommitteeMember', {
+	type: 'Boolean',
+	args: {
+		id: 'ID'
+	},
+	resolve: async ({ args, guarded }) => {
+		const deleted = await guarded.committeeMember.delete({ where: { id: args.id } });
+		if (deleted.length === 0) {
+			const row = await db.query.committeeMember.findFirst({
+				where: { id: args.id },
+				columns: { managedByDelegator: true }
+			});
+			assertNotManagedByDelegator({ managed: row?.managedByDelegator });
+		}
+
+		pubsub.removed();
+
+		return true;
+	}
+});
+
+r.mutationField('setPresenceForCommitteeMembers', {
+	type: [ref],
+	args: {
+		ids: ['ID'],
+		present: 'Boolean',
+		rollCallSessionId: { type: 'ID', nullable: true }
+	},
+	resolve: async ({ args, guarded }) => {
+		const mayUpdate = await guarded.committeeMember.sql('update');
+		await db.transaction(async (tx) => {
+			await assertOpenRollCall(tx, args.rollCallSessionId);
+
+			const updated = await tx
+				.update(schema.committeeMember)
+				.set({ present: args.present })
+				.where(and(inArray(schema.committeeMember.id, args.ids), mayUpdate()))
+				.returning({
+					id: schema.committeeMember.id,
+					committeeId: schema.committeeMember.committeeId
 				});
-				if (!committee) throw new GraphQLError('Committee not found');
 
-				await findUpdatableConference(ctx, committee.conferenceId);
-				await assertRepresentationOf({
-					representationId: args.representationId,
-					conferenceId: committee.conferenceId
-				});
-				// two seats would count twice in roll calls and majorities
-				const seat = await db.query.committeeMember.findFirst({
-					where: { committeeId: args.committeeId, representationId: args.representationId },
-					columns: { id: true }
-				});
-				if (seat) throw new GraphQLError('This representation already has a seat in the committee');
+			await recordPresenceEvents({
+				tx,
+				updated,
+				rollCallSessionId: args.rollCallSessionId,
+				present: args.present
+			});
+		});
 
-				const result = await db
-					.insert(schema.committeeMember)
-					.values({
-						id: args.id,
-						committeeId: args.committeeId,
-						representationId: args.representationId
-					})
-					.returning()
-					.then(assertFirstEntryExists);
+		pubsub.updated(args.ids);
 
-				pubsub.updated(result.id);
-
-				return db.query.committeeMember
-					.findFirst(
-						query(
-							(await ctx.abilities.committeeMember.filter('read')).merge({
-								where: { id: result.id }
-							}).query.single
-						)
-					)
-					.then(assertFindFirstExists);
-			}
-		}),
-		deleteCommitteeMember: t.field({
-			type: 'Boolean',
-			args: {
-				id: t.arg.id({ required: true })
-			},
-			resolve: async (_root, args, ctx) => {
-				const deleted = await db
-					.delete(schema.committeeMember)
-					.where(
-						(await ctx.abilities.committeeMember.filter('delete')).merge({ where: { id: args.id } })
-							.sql.where
-					)
-					.returning({ id: schema.committeeMember.id });
-				if (deleted.length === 0) {
-					const row = await db.query.committeeMember.findFirst({
-						where: { id: args.id },
-						columns: { managedByDelegator: true }
-					});
-					assertNotManagedByDelegator({ managed: row?.managedByDelegator });
+		return guarded.committeeMember.findMany({
+			where: {
+				id: {
+					in: args.ids
 				}
-
-				pubsub.removed();
-
-				return true;
 			}
-		}),
-		setPresenceForCommitteeMembers: t.drizzleField({
-			type: [ref],
-			args: {
-				ids: t.arg.idList({ required: true }),
-				present: t.arg.boolean({ required: true }),
-				rollCallSessionId: t.arg.id({ required: false })
-			},
-			resolve: async (query, _root, args, ctx) => {
-				await db.transaction(async (tx) => {
-					await assertOpenRollCall(tx, args.rollCallSessionId);
-
-					const updated = await tx
-						.update(schema.committeeMember)
-						.set({ present: args.present })
-						.where(
-							(await ctx.abilities.committeeMember.filter('update')).merge({
-								where: { id: { in: args.ids } }
-							}).sql.where
-						)
-						.returning({
-							id: schema.committeeMember.id,
-							committeeId: schema.committeeMember.committeeId
-						});
-
-					await recordPresenceEvents({
-						tx,
-						updated,
-						rollCallSessionId: args.rollCallSessionId,
-						present: args.present
-					});
-				});
-
-				pubsub.updated(args.ids);
-
-				return db.query.committeeMember.findMany(
-					query(
-						(await ctx.abilities.committeeMember.filter('read')).merge({
-							where: {
-								id: {
-									in: args.ids
-								}
-							}
-						}).query.single
-					)
-				);
-			}
-		})
-	};
+		});
+	}
 });

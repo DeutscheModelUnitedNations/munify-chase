@@ -1,10 +1,8 @@
 import { db, schema } from '#api/db/db';
 import { and, count, eq } from 'drizzle-orm';
-import type { schemaBuilder } from '#api/rumble';
-import { assertFindFirstExists } from '@m1212e/rumble';
-
-/** The context every resolver gets, abilities included. */
-export type HandlerContext = typeof schemaBuilder.$inferSchemaTypes.Context;
+import type { Context } from '#api/context';
+import type { Guarded } from '#api/rumble';
+import { assertFindFirstExists } from '#api/services/rows';
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -12,23 +10,13 @@ export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const SERIALIZABLE = { isolationLevel: 'serializable', deferrable: true } as const;
 
 /** The conference, if the caller may change it; NOT_FOUND otherwise. */
-export async function findUpdatableConference(ctx: HandlerContext, conferenceId: string) {
-	return db.query.conference
-		.findFirst(
-			(await ctx.abilities.conference.filter('update')).merge({ where: { id: conferenceId } }).query
-				.single
-		)
-		.then(assertFindFirstExists);
+export function findUpdatableConference(guarded: Guarded, conferenceId: string) {
+	return guarded.conference.findFirstOrThrow({ where: { id: conferenceId }, action: 'update' });
 }
 
 /** The committee, if the caller may change it; NOT_FOUND otherwise. */
-export async function findUpdatableCommittee(ctx: HandlerContext, committeeId: string) {
-	return db.query.committee
-		.findFirst(
-			(await ctx.abilities.committee.filter('update')).merge({ where: { id: committeeId } }).query
-				.single
-		)
-		.then(assertFindFirstExists);
+export function findUpdatableCommittee(guarded: Guarded, committeeId: string) {
+	return guarded.committee.findFirstOrThrow({ where: { id: committeeId }, action: 'update' });
 }
 
 /** The committee, regardless of the caller; NOT_FOUND when there is none. */
@@ -53,7 +41,7 @@ export async function assertRepresentationOf({
 }
 
 /** The caller's own seat in a conference, if they have one there. */
-export function findOwnConferenceUser(ctx: HandlerContext, conferenceId: string) {
+export function findOwnConferenceUser(ctx: Context, conferenceId: string) {
 	return db.query.conferenceUser.findFirst({
 		where: { userEmail: ctx.mustBeLoggedIn().email!, conferenceId }
 	});

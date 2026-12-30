@@ -37,7 +37,6 @@
 		"@inlang/paraglide-js": "^3.5.1",
 		"@lingual/i18n-check": "^0.9.5",
 		"@m1212e/oidc": "^0.4.1",
-		"@m1212e/rumble": "^0.36.2",
 		"@m1212e/sveltekit-oidc": "^0.3.3",
 		"@m1212e/urql-crosstab-sync": "^0.1.0",
 		"@mlc-ai/web-llm": "^0.2.89",
@@ -45,7 +44,6 @@
 		"@phosphor-icons/core": "^2.1.1",
 		"@phosphor-icons/web": "^2.1.2",
 		"@playwright/test": "1.66.0",
-		"@pothos/plugin-validation": "^4.3.6",
 		"@sveltejs/adapter-node": "^6.0.7",
 		"@sveltejs/kit": "^3.5.2",
 		"@sveltejs/load-config": "^0.2.4",
@@ -171,6 +169,7 @@
 		"wonka": "6.3.6"
 	},
 	"dependencies": {
+		"@m1212e/rumble": "1.0.0-rc.5",
 		"@opentelemetry/api": "^1.10.0",
 		"@opentelemetry/context-async-hooks": "^3.1.2",
 		"@opentelemetry/core": "^3.1.2",

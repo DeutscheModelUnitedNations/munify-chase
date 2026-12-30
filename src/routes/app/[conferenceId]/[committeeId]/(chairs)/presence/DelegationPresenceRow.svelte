@@ -4,7 +4,7 @@
 	import type { FlagRepresentation } from '#lib/components/flag';
 	import Tabs from '#lib/components/Tabs.svelte';
 	import { translateRegionalGroupEnum } from '#lib/utils/enumTranslationHelper';
-	import type { RegionalgroupEnum } from '#lib/api/rumbleClient/client';
+	import type { RegionalGroupEnum } from '#lib/api/rumbleClient/client';
 	import { delegationName, regionalGroupIcon } from './presence';
 
 	interface Props {
@@ -13,7 +13,7 @@
 			representation: FlagRepresentation & {
 				name?: string | null;
 				alpha3Code?: string | null;
-				regionalGroup?: RegionalgroupEnum | null;
+				regionalGroup?: RegionalGroupEnum | null;
 			};
 		};
 		/** The first row carries the tour anchor */

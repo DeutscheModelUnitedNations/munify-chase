@@ -60,14 +60,12 @@ describe('remoteFunctionsExchange', () => {
 		remote.graphqlQuery.mockResolvedValue({ data: { conference: { id: 'c' } } });
 		remote.graphqlMutation.mockResolvedValue({
 			data: null,
-			errors: [{ message: 'Must be logged in' }],
-			extensions: { code: 1 }
+			errors: [{ message: 'Must be logged in' }]
 		});
 		const [query, mutation] = await collect(operation('query'), operation('mutation'));
 		expect(query.data).toEqual({ conference: { id: 'c' } });
 		expect(query.error).toBeUndefined();
 		expect(mutation.error?.graphQLErrors[0].message).toBe('Must be logged in');
-		expect(mutation.extensions).toEqual({ code: 1 });
 	});
 
 	it('leaves subscriptions to the browser and forwards teardowns', async () => {

@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 import { parseClauseFragment } from '@deutschemodelunitednations/munify-resolution-editor/res-markup';
 import type {
 	OperativeClause,
@@ -15,7 +15,7 @@ type AmendmentChange = Pick<
 function parseFragmentOrThrow(text: string): OperativeClause {
 	const result = parseClauseFragment(text);
 	if (!result.valid) {
-		throw new GraphQLError(`Invalid RES-Markup: ${result.errors.map((e) => e.code).join(', ')}`);
+		throw new RumbleError(`Invalid RES-Markup: ${result.errors.map((e) => e.code).join(', ')}`);
 	}
 	return result.clause;
 }

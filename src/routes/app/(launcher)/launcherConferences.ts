@@ -1,4 +1,4 @@
-import type { ConferenceusertypeEnum } from '#lib/api/rumbleClient/client';
+import type { ConferenceUserTypeEnum } from '#lib/api/rumbleClient/client';
 import type {
 	ConferenceOrigin,
 	LauncherConference,
@@ -20,7 +20,7 @@ type Representation = LauncherRepresentation & { name?: string | null };
 
 /** One of the signed-in user's conference memberships, as the launcher queries it. */
 export type LauncherConferenceUser = {
-	conferenceUserType: ConferenceusertypeEnum;
+	conferenceUserType: ConferenceUserTypeEnum;
 	committeeMember?: {
 		committeeId: string;
 		committee?: { abbreviation: string } | null;
@@ -32,7 +32,7 @@ export type LauncherConferenceUser = {
 
 /** Where a conference opens for a role: mission control for the team, else the participant view. */
 export function conferenceHref(
-	type: ConferenceusertypeEnum,
+	type: ConferenceUserTypeEnum,
 	id: string,
 	committeeMember?: { committeeId: string } | null
 ): string {
@@ -45,7 +45,7 @@ export function conferenceHref(
 
 /** The line under the role badge: whom a delegate represents where, the committee a chair runs. */
 export function roleDetail(
-	type: ConferenceusertypeEnum,
+	type: ConferenceUserTypeEnum,
 	representationName: string | null | undefined,
 	committeeAbbreviation: string | null | undefined
 ): string | null {

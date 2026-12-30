@@ -64,7 +64,7 @@
 
 			<!-- Personal stats — shown when the user is a delegate/NSA participant.
 			     Keep mounted while role is still loading (undefined) to avoid
-			     unmount/remount flicker when the conferenceUsers liveQuery resolves. -->
+			     unmount/remount flicker when the conferenceUsers live query resolves. -->
 			{#if role === undefined || isParticipant}
 				<PersonalStatsSection {conferenceId} />
 				<div class="divider"></div>

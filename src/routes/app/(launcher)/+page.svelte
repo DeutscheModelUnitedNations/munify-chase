@@ -21,7 +21,7 @@
 
 	const user = await getCurrentUser();
 
-	const conferenceUserData = await client.liveQuery.conferenceUsers({
+	const conferenceUserData = await client.subscribe.conferenceUsers({
 		__args: { where: { user: { id: { eq: user.id } } } },
 		id: true,
 		conferenceUserType: true,
@@ -70,13 +70,13 @@
 
 	// While linked to a DELEGATOR, its conferences are told from the ones created here
 	// (`docs/plans/delegator-link.md`)
-	const activeLinks = await client.liveQuery.instanceLinks({
+	const activeLinks = await client.subscribe.instanceLinks({
 		id: true,
 		remoteUrl: true
 	});
 	const delegatorUrl = $derived((activeLinks ?? []).at(0)?.remoteUrl);
 
-	const allConferences = await client.liveQuery.conferences({
+	const allConferences = await client.subscribe.conferences({
 		id: true,
 		managedByDelegator: true,
 		title: true,

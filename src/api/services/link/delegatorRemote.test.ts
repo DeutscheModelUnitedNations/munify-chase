@@ -35,7 +35,7 @@ function follow(token: () => Promise<string> = () => Promise.resolve('token')) {
 	const { port } = server.address() as AddressInfo;
 	client = createDelegatorClient({ url: `http://127.0.0.1:${port}`, token, onConnected });
 	const titles: string[] = [];
-	const query = client.liveQuery.conferences({ title: true });
+	const query = client.subscribe.conferences({ title: true });
 	Promise.resolve(query).catch(() => undefined);
 	const stop = query.subscribe((rows) => {
 		for (const row of rows ?? []) titles.push(row.title);

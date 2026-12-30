@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { RegionalgroupEnum } from '#lib/api/rumbleClient/client';
+	import type { RegionalGroupEnum } from '#lib/api/rumbleClient/client';
 	import Flag from '#lib/components/Flag.svelte';
 	import { translateRegionalGroupEnum } from '#lib/utils/enumTranslationHelper';
 	import { cubicIn, cubicOut } from 'svelte/easing';
@@ -24,9 +24,9 @@
 
 	let { open, committeeMembers }: Props = $props();
 
-	let activeGroup: RegionalgroupEnum = $state('AFRICA');
+	let activeGroup: RegionalGroupEnum = $state('AFRICA');
 
-	const getGroupMembers = (group: RegionalgroupEnum) =>
+	const getGroupMembers = (group: RegionalGroupEnum) =>
 		committeeMembers.filter((member) => member.representation?.regionalGroup === group);
 
 	$effect(() => {
@@ -46,7 +46,7 @@
 	});
 </script>
 
-{#snippet Modal(group: RegionalgroupEnum)}
+{#snippet Modal(group: RegionalGroupEnum)}
 	<div
 		class="modal-box bg-base-200 max-h-9/12 w-full max-w-9/12"
 		in:fly={{ x: 100, duration: 1000, delay: 700, easing: cubicOut }}

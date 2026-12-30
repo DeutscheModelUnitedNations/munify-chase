@@ -17,11 +17,11 @@
 	let { conferenceId, committeeId, isDelegate }: Props = $props();
 
 	// Ability-scoped read: a participant only ever gets back requests they
-	// submitted themselves (see abilityBuilder.request.allow('read') in
+	// submitted themselves (see r.abilities.request in
 	// src/api/handlers/request.ts), so no explicit "mine" filter is needed here.
-	const myRequests = await client.liveQuery.requests({
+	const myRequests = await client.subscribe.requests({
 		__args: {
-			where: { committeeId: { eq: committeeId }, status: 'PENDING' }
+			where: { committeeId: { eq: committeeId }, status: { eq: 'PENDING' } }
 		},
 		id: true,
 		status: true,
@@ -32,7 +32,7 @@
 	// Same order as the chairs' pending-requests list: requestType.priority, then createdAt.
 	let sortedMyRequests = $derived([...(myRequests ?? [])].sort(compareRequests));
 
-	const requestTypes = await client.liveQuery.requestTypes({
+	const requestTypes = await client.subscribe.requestTypes({
 		__args: {
 			where: { conferenceId: { eq: conferenceId }, enabled: { eq: true } }
 		},

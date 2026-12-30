@@ -18,11 +18,11 @@
 	}
 	let { conferenceId }: Props = $props();
 
-	const nsaUsers = await client.liveQuery.conferenceUsers({
+	const nsaUsers = await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				conference: { id: { eq: conferenceId } },
-				conferenceUserType: 'NON_STATE_ACTOR'
+				conferenceUserType: { eq: 'NON_STATE_ACTOR' }
 			}
 		},
 		id: true,
@@ -35,7 +35,7 @@
 		}
 	});
 
-	const allEvents = await client.liveQuery.presenceEvents({
+	const allEvents = await client.subscribe.presenceEvents({
 		__args: {
 			where: { committee: { conference: { id: { eq: conferenceId } } } },
 			orderBy: { timestamp: 'desc' }
@@ -47,7 +47,7 @@
 		conferenceUser: { id: true }
 	});
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: conferenceId },
 		title: true,
 		managedByDelegator: true,

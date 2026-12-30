@@ -97,10 +97,7 @@ describe('buildInsightTiles', () => {
 		const live = committee({
 			id: 'live',
 			totalPresent: 1,
-			members: [
-				{ present: true, representation: { type: 'DELEGATION' } },
-				{ present: false, representation: { type: 'NSA' } }
-			],
+			totalDelegations: 1,
 			votingSessions: [{ id: 'v', mode: 'SHOW_OF_HANDS', createdAt: new Date(0) }],
 			activeAgendaItem: {
 				speakersList: [

@@ -4,6 +4,7 @@
 	import { registerCommands } from '#lib/commands/registry.svelte';
 	import BasicCard from '#lib/components/BasicCard.svelte';
 	import NsaScannerDrawer from './NsaScannerDrawer.svelte';
+	import { latestEventArgs, latestEvents } from '../../../attendance/attendance';
 	import { presentInCommittee } from './nsaAttendance';
 
 	interface Props {
@@ -15,29 +16,34 @@
 
 	let drawerOpen = $state(false);
 
-	// All presence events in the conference, newest first. We subscribe to the
-	// auto-generated query (which supports live updates) and derive the latest
-	// event per user client-side.
-	const allEvents = await client.subscribe.presenceEvents({
+	// Everyone ever scanned in here, with the newest scan, which tells where they are now
+	const visitors = await client.subscribe.conferenceUsers({
 		__args: {
-			where: { committee: { conference: { id: { eq: conferenceId } } }, type: { eq: 'NSA_SCAN' } },
-			orderBy: { timestamp: 'desc' }
+			where: {
+				conferenceId: { eq: conferenceId },
+				presenceEvents: {
+					committeeId: { eq: committeeId },
+					type: { eq: 'NSA_SCAN' },
+					present: { eq: true }
+				}
+			}
 		},
 		id: true,
-		present: true,
-		committeeId: true,
-		timestamp: true,
-		conferenceUser: {
+		userEmail: true,
+		name: true,
+		conferenceMember: {
+			representation: { name: true, icon: true }
+		},
+		presenceEvents: {
+			__args: { ...latestEventArgs, where: { type: { eq: 'NSA_SCAN' } } },
 			id: true,
-			userEmail: true,
-			name: true,
-			conferenceMember: {
-				representation: { name: true, icon: true }
-			}
+			present: true,
+			committeeId: true,
+			timestamp: true
 		}
 	});
 
-	let presentHere = $derived(presentInCommittee(allEvents ?? [], committeeId));
+	let presentHere = $derived(presentInCommittee(latestEvents(visitors), committeeId));
 
 	function openScanner() {
 		drawerOpen = true;

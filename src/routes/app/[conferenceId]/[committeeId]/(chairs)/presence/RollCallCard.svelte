@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages';
 	import dayjs from 'dayjs';
+	import type { Feed } from '#lib/api/feed.svelte';
+	import InfiniteList from '#lib/components/InfiniteList.svelte';
 	import BasicCard from '#lib/components/BasicCard.svelte';
 	import { rollCallTally } from './presence';
 
@@ -9,16 +11,13 @@
 		activeSession: { currentMemberIndex: number } | null;
 		/** How many delegations the roll call goes through */
 		total: number;
-		pastSessions:
-			| {
-					id: string;
-					createdAt: Date;
-					completedAt?: Date | null;
-					startedBy?: { name?: string | null; userEmail: string } | null;
-					presenceEvents: { present: boolean }[];
-			  }[]
-			| null
-			| undefined;
+		pastSessions: Feed<{
+			id: string;
+			createdAt: Date;
+			completedAt?: Date | null;
+			startedBy?: { name?: string | null; userEmail: string } | null;
+			presenceEvents: { present: boolean }[];
+		}>;
 		onOpen: () => void;
 	}
 
@@ -48,7 +47,7 @@
 			</button>
 		{/if}
 
-		{#if pastSessions && pastSessions.length > 0}
+		{#if pastSessions.rows.length > 0}
 			<details class="group">
 				<summary
 					class="text-base-content/60 hover:text-base-content flex cursor-pointer select-none list-none items-center gap-1 text-sm transition-colors"
@@ -57,12 +56,12 @@
 						aria-hidden="true"
 						class="ph-fill ph-caret-right text-xs transition-transform group-open:rotate-90"
 					></i>
-					{m.pastRollCalls({ count: pastSessions.length })}
+					{m.pastRollCalls({ count: pastSessions.total })}
 				</summary>
-				<div class="mt-2 flex flex-col gap-1">
-					{#each pastSessions as session (session.id)}
+				<InfiniteList feed={pastSessions} class="mt-2 flex flex-col gap-1">
+					{#snippet row(session)}
 						{@const tally = rollCallTally(session.presenceEvents)}
-						<div class="bg-base-200 rounded-lg p-2 text-sm">
+						<li class="bg-base-200 rounded-lg p-2 text-sm">
 							<div class="flex items-center justify-between gap-2">
 								<span class="font-medium">
 									{dayjs(session.createdAt).format('DD.MM. HH:mm')}
@@ -86,9 +85,9 @@
 									</span>
 								{/if}
 							</div>
-						</div>
-					{/each}
-				</div>
+						</li>
+					{/snippet}
+				</InfiniteList>
 			</details>
 		{/if}
 	</div>

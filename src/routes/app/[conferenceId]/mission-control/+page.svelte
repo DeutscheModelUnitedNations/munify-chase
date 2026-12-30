@@ -57,7 +57,9 @@
 				speakersList: {
 					isClosed: true,
 					startTimestamp: true,
+					// Only who speaks right now
 					speakers: {
+						__args: { orderBy: { position: 'asc' }, limit: 1 },
 						id: true,
 						position: true,
 						overwriteName: true,
@@ -90,7 +92,7 @@
 			stateOfDebate: true,
 			lastResolutionAdoptionDate: true,
 			totalPresent: true,
-			members: { id: true, present: true, representation: { type: true } },
+			totalDelegations: true,
 			votingSessions: {
 				__args: { where: { completedAt: { isNull: true } } },
 				id: true,

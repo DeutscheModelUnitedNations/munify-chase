@@ -28,7 +28,7 @@ export interface InsightCommittee {
 	statusHeadline?: string | null;
 	stateOfDebate?: string | null;
 	totalPresent?: number | null;
-	members?: Array<{ present: boolean; representation?: { type?: string | null } | null }> | null;
+	totalDelegations?: number | null;
 	activeAgendaItem?: {
 		title?: string | null;
 		speakersList?: Array<{
@@ -199,7 +199,7 @@ function committeeAttendance(committees: InsightCommittee[]) {
 	let total = 0;
 	for (const c of committees) {
 		present += c.totalPresent ?? 0;
-		total += (c.members ?? []).filter((m) => m.representation?.type === 'DELEGATION').length;
+		total += c.totalDelegations ?? 0;
 	}
 	return { present, total };
 }

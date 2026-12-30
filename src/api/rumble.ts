@@ -13,6 +13,7 @@ import {
 import { trace } from '@opentelemetry/api';
 import type { RequestEvent } from '@sveltejs/kit';
 import { dev } from '$app/env';
+import { LIST_PAGE_SIZE } from '#lib/api/listPageSize';
 import { graphqlLogger } from '#lib/logger';
 import { socketEvent, type ConnectionParams } from './services/socketEvents';
 import { TAURI_ORIGIN } from './services/tauriCors';
@@ -56,14 +57,12 @@ export const r = await rumble({
 	db,
 	context: async (request, { event, connectionParams }: SocketOrRequest) =>
 		context(event ?? (await socketEvent({ request, connectionParams }))),
-	defaultLimit: 1000,
+	// The client loads longer lists page by page, see `src/lib/api/wholeLists/exchange.ts`
+	defaultLimit: LIST_PAGE_SIZE,
 	limits: {
 		// The deepest query in this app reaches depth 7
 		// (committee → activeAgendaItem → speakersList → speakers → committeeMember → representation → name).
 		maxDepth: 10,
-		// Counts every list with its full `defaultLimit`, multiplied through the nesting, so lists of
-		// a thousand would refuse most of this app's queries. Only production enforces it.
-		maxRows: null,
 		// An imported conference is one message
 		maxBodyBytes: 8 * 1024 * 1024,
 		// `aiCall` is a query and waits for the model, which can take longer than the default 30 s

@@ -7,7 +7,9 @@
 	import NsaUserRow from './NsaUserRow.svelte';
 	import {
 		groupNsaUsersByOrg,
+		latestEventArgs,
 		latestEventByUser,
+		latestEvents,
 		nsaSheetFileName,
 		nsaSheetRows,
 		toCsv
@@ -32,19 +34,8 @@
 		conferenceMember: {
 			id: true,
 			representation: { id: true, name: true, icon: true }
-		}
-	});
-
-	const allEvents = await client.subscribe.presenceEvents({
-		__args: {
-			where: { committee: { conference: { id: { eq: conferenceId } } } },
-			orderBy: { timestamp: 'desc' }
 		},
-		id: true,
-		present: true,
-		committeeId: true,
-		timestamp: true,
-		conferenceUser: { id: true }
+		presenceEvents: { __args: latestEventArgs, id: true, present: true, committeeId: true }
 	});
 
 	const conference = await client.subscribe.conference({
@@ -57,7 +48,7 @@
 	type NsaUser = NonNullable<typeof nsaUsers>[number];
 
 	let committeesById = $derived(new Map((conference?.committees ?? []).map((c) => [c.id, c])));
-	let latestByUser = $derived(latestEventByUser(allEvents));
+	let latestByUser = $derived(latestEventByUser(latestEvents(nsaUsers)));
 	let groupedByOrg = $derived(groupNsaUsersByOrg({ users: nsaUsers, unknownName: m.unknown() }));
 
 	/** The committee the user is checked in to right now, if any. */

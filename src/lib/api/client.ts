@@ -28,6 +28,7 @@ import { createIsolatedClient } from './isolatedOperations';
 import { cleanupStaleCaches, hashSchema } from './offlineCacheStorage';
 import { remoteFunctionsExchange } from './remoteFunctionsExchange';
 import { keepSyntheticOptimisticExchange } from './syntheticOptimisticExchange';
+import { wholeListsExchange } from './wholeLists/exchange';
 import {
 	localDemoConferenceUpdates,
 	resolveLocalDemoQuery,
@@ -222,7 +223,8 @@ if (browser) {
 			// relies on them.
 			shouldSync: (op) => op.kind === 'mutation' || !isLocalConferenceActive()
 		}),
-		localDemoExchange
+		localDemoExchange,
+		wholeListsExchange
 	);
 
 	const pendingNonSubscriptions = new Map<
@@ -311,7 +313,7 @@ if (!browser) {
 	// TODO maybe remove when remote functions can handle subscriptions
 	// A live query is asked once here: remoteFunctionsExchange answers it before rumbleExchange,
 	// which only makes it a query at all, would subscribe.
-	exchanges.push(remoteFunctionsExchange, rumbleExchange);
+	exchanges.push(wholeListsExchange, remoteFunctionsExchange, rumbleExchange);
 }
 
 exchanges.push(fetchExchange);

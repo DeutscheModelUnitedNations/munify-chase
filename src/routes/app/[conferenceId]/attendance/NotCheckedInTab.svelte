@@ -4,7 +4,13 @@
 	import BasicCard from '#lib/components/BasicCard.svelte';
 	import NsaRow from './NsaRow.svelte';
 	import AbsentDelegatesCard from './AbsentDelegatesCard.svelte';
-	import { absentDelegatesByCommittee, latestEventByUser, nsasNotCheckedIn } from './attendance';
+	import {
+		absentDelegatesByCommittee,
+		latestEventArgs,
+		latestEventByUser,
+		latestEvents,
+		nsasNotCheckedIn
+	} from './attendance';
 
 	interface Props {
 		conferenceId: string;
@@ -25,17 +31,8 @@
 		name: true,
 		conferenceMember: {
 			representation: { name: true, icon: true }
-		}
-	});
-
-	const allEvents = await client.subscribe.presenceEvents({
-		__args: {
-			where: { committee: { conference: { id: { eq: conferenceId } } } },
-			orderBy: { timestamp: 'desc' }
 		},
-		id: true,
-		present: true,
-		conferenceUser: { id: true }
+		presenceEvents: { __args: latestEventArgs, id: true, present: true }
 	});
 
 	const conference = await client.subscribe.conference({
@@ -60,7 +57,7 @@
 	});
 
 	let absentByCommittee = $derived(absentDelegatesByCommittee(conference?.committees ?? []));
-	let latestByUser = $derived(latestEventByUser(allEvents));
+	let latestByUser = $derived(latestEventByUser(latestEvents(nsaUsers)));
 	let visible = $derived(nsasNotCheckedIn({ users: nsaUsers, latestByUser, onlyWithHistory }));
 </script>
 

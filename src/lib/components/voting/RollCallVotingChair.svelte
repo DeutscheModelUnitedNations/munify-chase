@@ -140,6 +140,14 @@
 		if (vote) setVote(vote);
 	};
 
+	const votesOf = async (id: string) =>
+		(
+			await client.query.votingSession({
+				__args: { id },
+				votes: { id: true, committeeMemberId: true, vote: true }
+			})
+		).votes;
+
 	const startSession = () => {
 		if (!committee) return;
 		reset();
@@ -165,7 +173,7 @@
 				currentMemberIndex: true,
 				votes: { id: true, committeeMemberId: true, vote: true }
 			})
-			.then((result) => {
+			.then(async (result) => {
 				if (!active) {
 					completeVotingSession({ id: result.id });
 					return;
@@ -173,7 +181,8 @@
 				// Server may resume an existing session under a different id; adopt it.
 				sessionId = result.id;
 				currentIndex = result.currentMemberIndex;
-				votes = idsByVote(result.votes);
+				// A mutation's lists end after a page, so the votes of a resumed session are asked for
+				if (currentIndex > 0) votes = idsByVote(await votesOf(result.id));
 			})
 			.catch(() => {
 				toast.error(m.rollCallError());

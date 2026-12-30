@@ -59,7 +59,7 @@ Both work the same for requests a delegation sent and requests the chairs added,
 
 ## History
 
-The **N recent request(s)** list below the queue shows the last 20 resolved or withdrawn requests, each with a **Resolved** or **Withdrawn** badge and the time.
+The **N recent request(s)** list below the queue shows the resolved and withdrawn requests, newest first, each with a **Resolved** or **Withdrawn** badge and the time. More load as you scroll.
 
 ## What delegates see
 

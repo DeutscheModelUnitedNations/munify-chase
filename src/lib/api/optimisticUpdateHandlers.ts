@@ -646,6 +646,7 @@ export const optimistic: OptimisticMutationConfig = {
 			simpleMajority: 0,
 			twoThirdsMajority: 0,
 			totalPresent: 0,
+			totalDelegations: 0,
 			members: [],
 			agendaItems: [],
 			presenceEvents: [],

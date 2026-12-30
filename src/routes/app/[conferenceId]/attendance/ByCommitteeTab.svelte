@@ -2,7 +2,12 @@
 	import { client } from '#lib/api/rumbleClient/client';
 	import { m } from '#lib/paraglide/messages';
 	import CommitteePresenceCard from './CommitteePresenceCard.svelte';
-	import { delegateTotals, presentEventsByCommittee } from './attendance';
+	import {
+		delegateTotals,
+		latestEventArgs,
+		latestEvents,
+		presentEventsByCommittee
+	} from './attendance';
 
 	interface Props {
 		conferenceId: string;
@@ -17,36 +22,36 @@
 			name: true,
 			abbreviation: true,
 			totalPresent: true,
-			members: {
-				id: true,
-				present: true,
-				representation: { type: true }
-			}
+			totalDelegations: true
 		}
 	});
 
 	let conferenceTotals = $derived(delegateTotals(conference?.committees ?? []));
 
-	const allEvents = await client.subscribe.presenceEvents({
+	// Everyone who was ever checked in anywhere, with the event that tells where they are now
+	const visitors = await client.subscribe.conferenceUsers({
 		__args: {
-			where: { committee: { conference: { id: { eq: conferenceId } } } },
-			orderBy: { timestamp: 'desc' }
+			where: {
+				conferenceId: { eq: conferenceId },
+				presenceEvents: { present: { eq: true } }
+			}
 		},
 		id: true,
-		present: true,
-		committeeId: true,
-		timestamp: true,
-		conferenceUser: {
+		userEmail: true,
+		name: true,
+		conferenceMember: {
+			representation: { name: true, icon: true }
+		},
+		presenceEvents: {
+			__args: latestEventArgs,
 			id: true,
-			userEmail: true,
-			name: true,
-			conferenceMember: {
-				representation: { name: true, icon: true }
-			}
+			present: true,
+			committeeId: true,
+			timestamp: true
 		}
 	});
 
-	let byCommittee = $derived(presentEventsByCommittee(allEvents));
+	let byCommittee = $derived(presentEventsByCommittee(latestEvents(visitors)));
 </script>
 
 <div class="flex flex-col gap-4">

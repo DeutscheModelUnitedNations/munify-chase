@@ -9,6 +9,7 @@ import {
 	isDraftComplete,
 	isStaleCheckIn,
 	latestEventByUser,
+	latestEvents,
 	nsaSheetFileName,
 	nsaSheetRows,
 	nsasNotCheckedIn,
@@ -205,16 +206,25 @@ describe('absentDelegatesByCommittee', () => {
 	});
 });
 
+describe('latestEvents', () => {
+	it('gives every event its user', () => {
+		const visitor = { id: 'u', presenceEvents: [{ id: 'e', present: true }] };
+		expect(latestEvents([visitor, { id: 'v', presenceEvents: [] }])).toEqual([
+			{ id: 'e', present: true, conferenceUser: visitor }
+		]);
+		expect(latestEvents(null)).toEqual([]);
+	});
+});
+
 describe('delegate presence', () => {
-	const delegation = { representation: { type: 'DELEGATION' } };
 	it('counts delegations against those present', () => {
-		expect(delegateStat({ totalPresent: 1, members: [delegation, delegation, {}] })).toEqual({
+		expect(delegateStat({ totalPresent: 1, totalDelegations: 2 })).toEqual({
 			present: 1,
 			total: 2
 		});
 		expect(delegateStat({})).toEqual({ present: 0, total: 0 });
 		expect(
-			delegateTotals([{ totalPresent: 1, members: [delegation] }, { members: [delegation] }])
+			delegateTotals([{ totalPresent: 1, totalDelegations: 1 }, { totalDelegations: 1 }])
 		).toEqual({
 			present: 1,
 			total: 2

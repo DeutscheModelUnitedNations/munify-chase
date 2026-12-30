@@ -59,7 +59,7 @@ Beides funktioniert gleich für Anträge, die eine Delegation gestellt hat, und 
 
 ## Verlauf
 
-Die Liste **N kürzliche Anträge** unter der Warteschlange zeigt die letzten 20 erledigten oder zurückgezogenen Anträge, jeweils mit einem Badge **Erledigt** oder **Zurückgezogen** und der Uhrzeit.
+Die Liste **N kürzliche Anträge** unter der Warteschlange zeigt die erledigten und zurückgezogenen Anträge, die neuesten zuerst, jeweils mit einem Badge **Erledigt** oder **Zurückgezogen** und der Uhrzeit. Weitere werden beim Scrollen nachgeladen.
 
 ## Was Delegierte sehen
 

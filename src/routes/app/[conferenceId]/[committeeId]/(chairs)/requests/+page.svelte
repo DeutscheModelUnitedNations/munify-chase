@@ -3,6 +3,7 @@
 	import { registerCommands } from '#lib/commands/registry.svelte';
 	import { page } from '$app/state';
 	import { client } from '#lib/api/rumbleClient/client';
+	import { loadFeed } from '#lib/api/feed.svelte';
 	import BasicCard from '#lib/components/BasicCard.svelte';
 	import UndrawError from '#lib/components/UndrawError.svelte';
 	import emptyStreet from '#assets/undraw/empty_street.svg';
@@ -64,33 +65,33 @@
 		conferenceMember: { id: true, representation: representationFields }
 	});
 
-	const history = await client.subscribe.requests({
-		__args: {
-			where: {
-				committeeId: { eq: committeeId },
-				status: { in: ['RESOLVED', 'WITHDRAWN'] }
-			},
-			orderBy: { updatedAt: 'desc' },
-			limit: 20
-		},
-		id: true,
-		status: true,
-		updatedAt: true,
-		requestType: { id: true, name: true, icon: true },
-		conferenceUser: {
-			id: true,
-			name: true,
-			userEmail: true,
-			committeeMember: { id: true, representation: representationFields },
-			conferenceMember: { id: true, representation: representationFields }
-		},
-		committeeMember: { id: true, representation: representationFields },
-		conferenceMember: { id: true, representation: representationFields },
-		resolvedBy: { id: true, name: true, userEmail: true }
+	const historyWhere = {
+		committeeId: { eq: committeeId },
+		status: { in: ['RESOLVED' as const, 'WITHDRAWN' as const] }
+	};
+	const history = await loadFeed({
+		page: (paging) =>
+			client.subscribe.requests({
+				__args: { where: historyWhere, orderBy: { updatedAt: 'desc' }, ...paging },
+				id: true,
+				status: true,
+				updatedAt: true,
+				requestType: { id: true, name: true, icon: true },
+				conferenceUser: {
+					id: true,
+					name: true,
+					userEmail: true,
+					committeeMember: { id: true, representation: representationFields },
+					conferenceMember: { id: true, representation: representationFields }
+				},
+				committeeMember: { id: true, representation: representationFields },
+				conferenceMember: { id: true, representation: representationFields },
+				resolvedBy: { id: true, name: true, userEmail: true }
+			}),
+		count: () => client.query.requestsCount({ __args: { where: historyWhere } })
 	});
 
 	const pendingSeats = $derived((pendingRequests ?? []).map(toPendingSeatRequest));
-	const recentHistory = $derived(history ?? []);
 	const committeeMembers = $derived(committee?.members ?? []);
 	const conferenceMembers = $derived(committee?.conference?.uniqueConferenceMembers ?? []);
 	const enabledRequestTypes = $derived(requestTypes ?? []);
@@ -153,7 +154,7 @@
 			/>
 		</BasicCard>
 
-		{#if sortedPending.length === 0 && recentHistory.length === 0}
+		{#if sortedPending.length === 0 && history.rows.length === 0}
 			<UndrawError
 				undrawImage={emptyStreet}
 				title={m.noPendingRequests()}
@@ -176,8 +177,8 @@
 				{/if}
 			</BasicCard>
 
-			{#if recentHistory.length > 0}
-				<RequestHistory history={recentHistory} />
+			{#if history.rows.length > 0}
+				<RequestHistory {history} />
 			{/if}
 		{/if}
 	</div>

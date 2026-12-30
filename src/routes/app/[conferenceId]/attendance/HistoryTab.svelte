@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { client } from '#lib/api/rumbleClient/client';
 	import { m } from '#lib/paraglide/messages';
+	import { loadFeed } from '#lib/api/feed.svelte';
+	import InfiniteList from '#lib/components/InfiniteList.svelte';
 	import BasicCard from '#lib/components/BasicCard.svelte';
 	import EditPresenceEventModal from './EditPresenceEventModal.svelte';
 	import HistoryEventRow from './HistoryEventRow.svelte';
@@ -10,36 +12,41 @@
 	}
 	let { conferenceId }: Props = $props();
 
-	const events = await client.subscribe.presenceEvents({
-		__args: {
-			where: { committee: { conference: { id: { eq: conferenceId } } } },
-			orderBy: { timestamp: 'desc' }
-		},
-		id: true,
-		present: true,
-		type: true,
-		timestamp: true,
-		committeeId: true,
-		conferenceUserId: true,
-		note: true,
-		conferenceUser: {
-			id: true,
-			userEmail: true,
-			name: true,
-			conferenceMember: { representation: { name: true } }
-		},
-		committee: { id: true, name: true, abbreviation: true }
-	});
-
 	let nsaScanOnly = $state(false);
 	let hideCheckOut = $state(true);
-	let visibleEvents = $derived(
-		(events ?? [])
-			.filter((e) => !nsaScanOnly || e.type === 'NSA_SCAN')
-			.filter((e) => !hideCheckOut || e.present)
-	);
 
-	type PresenceEvent = NonNullable<typeof events>[number];
+	function loadEvents(filters: { nsaScanOnly: boolean; hideCheckOut: boolean }) {
+		const where = {
+			committee: { conference: { id: { eq: conferenceId } } },
+			...(filters.nsaScanOnly && { type: { eq: 'NSA_SCAN' as const } }),
+			...(filters.hideCheckOut && { present: { eq: true } })
+		};
+		return loadFeed({
+			page: (paging) =>
+				client.subscribe.presenceEvents({
+					__args: { where, orderBy: { timestamp: 'desc' }, ...paging },
+					id: true,
+					present: true,
+					type: true,
+					timestamp: true,
+					committeeId: true,
+					conferenceUserId: true,
+					note: true,
+					conferenceUser: {
+						id: true,
+						userEmail: true,
+						name: true,
+						conferenceMember: { representation: { name: true } }
+					},
+					committee: { id: true, name: true, abbreviation: true }
+				}),
+			count: () => client.query.presenceEventsCount({ __args: { where } })
+		});
+	}
+
+	const events = $derived(await loadEvents({ nsaScanOnly, hideCheckOut }));
+
+	type PresenceEvent = (typeof events)['rows'][number];
 	type EditTarget = {
 		id: string;
 		present: boolean;
@@ -93,15 +100,14 @@
 		</div>
 	</div>
 
-	{#if visibleEvents.length === 0}
-		<p class="text-base-content/60 py-4 text-center text-sm">{m.noEventsYet()}</p>
-	{:else}
-		<ul class="flex flex-col gap-1">
-			{#each visibleEvents as ev (ev.id)}
-				<HistoryEventRow event={ev} onEdit={() => openEdit(ev)} />
-			{/each}
-		</ul>
-	{/if}
+	<InfiniteList feed={events}>
+		{#snippet row(event)}
+			<HistoryEventRow {event} onEdit={() => openEdit(event)} />
+		{/snippet}
+		{#snippet empty()}
+			<p class="text-base-content/60 py-4 text-center text-sm">{m.noEventsYet()}</p>
+		{/snippet}
+	</InfiniteList>
 </BasicCard>
 
 {#if editorOpen}

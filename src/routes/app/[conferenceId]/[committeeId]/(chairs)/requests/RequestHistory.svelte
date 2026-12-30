@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages';
+	import type { Feed } from '#lib/api/feed.svelte';
+	import InfiniteList from '#lib/components/InfiniteList.svelte';
 	import Flag from '#lib/components/Flag.svelte';
 	import { requestRepresentation } from '#lib/helpers/requests';
 	import RequesterName from './RequesterName.svelte';
@@ -15,7 +17,7 @@
 
 	interface Props {
 		/** Recently resolved or withdrawn requests, newest first */
-		history: HistoryRequest[];
+		history: Feed<HistoryRequest>;
 	}
 
 	let { history }: Props = $props();
@@ -29,10 +31,10 @@
 			aria-hidden="true"
 			class="ph-fill ph-caret-right text-xs transition-transform group-open:rotate-90"
 		></i>
-		{m.recentRequestHistory({ count: history.length })}
+		{m.recentRequestHistory({ count: history.total })}
 	</summary>
-	<ul class="mt-2 flex flex-col gap-1">
-		{#each history as req (req.id)}
+	<InfiniteList feed={history} class="mt-2 flex flex-col gap-1">
+		{#snippet row(req)}
 			{@const badge = historyStatusBadge(req.status)}
 			<li class="bg-base-200 flex items-center gap-3 rounded-lg px-4 py-2 text-sm">
 				<i aria-hidden="true" class="ph-fill ph-{req.requestType?.icon ?? 'flag'}"></i>
@@ -46,6 +48,6 @@
 					<span class="text-base-content/50 text-xs">{formatRequestTime(req.updatedAt)}</span>
 				{/if}
 			</li>
-		{/each}
-	</ul>
+		{/snippet}
+	</InfiniteList>
 </details>

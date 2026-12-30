@@ -4,6 +4,21 @@ type Timestamp = string | Date;
 
 type UserEvent = { present: boolean; conferenceUser?: { id: string } | null };
 
+/** What to ask `conferenceUsers` for to get each user's latest event */
+export const latestEventArgs = { orderBy: { timestamp: 'desc' }, limit: 1 } as const;
+
+/** The latest events of users asked for with `latestEventArgs`, each with its user. */
+export function latestEvents<U extends { presenceEvents: readonly object[] }>(
+	users: readonly U[] | null | undefined
+) {
+	return (users ?? []).flatMap((user) =>
+		user.presenceEvents.map((event) => ({
+			...(event as U['presenceEvents'][number]),
+			conferenceUser: user
+		}))
+	);
+}
+
 /** The latest event of each user, from events ordered newest first. */
 export function latestEventByUser<E extends UserEvent>(events: readonly E[] | null | undefined) {
 	const map = new Map<string, E>();
@@ -34,7 +49,7 @@ type NsaUser = {
 	conferenceMember?: { representation?: Representation | null } | null;
 };
 
-export type NsaOrg<U> = { orgId: string; name: string; icon: string | null; users: U[] };
+type NsaOrg<U> = { orgId: string; name: string; icon: string | null; users: U[] };
 
 /** NSA users grouped by their organisation, sorted by its name. */
 export function groupNsaUsersByOrg<U extends NsaUser>({
@@ -170,15 +185,12 @@ export function absentDelegatesByCommittee(committees: readonly CommitteeWithMem
 
 type CommitteeForStat = {
 	totalPresent?: number | null;
-	members?: { representation?: { type?: string | null } | null }[] | null;
+	totalDelegations?: number | null;
 };
 
 /** Present delegations against all delegations of a committee. */
 export function delegateStat(committee: CommitteeForStat) {
-	const total = (committee.members ?? []).filter(
-		(mem) => mem.representation?.type === 'DELEGATION'
-	).length;
-	return { present: committee.totalPresent ?? 0, total };
+	return { present: committee.totalPresent ?? 0, total: committee.totalDelegations ?? 0 };
 }
 
 export function delegateTotals(committees: readonly CommitteeForStat[]) {

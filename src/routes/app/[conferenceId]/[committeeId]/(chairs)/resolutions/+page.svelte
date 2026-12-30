@@ -85,7 +85,7 @@
 	/** A new working paper on the active agenda item, credited to the committee's first seat. */
 	async function createWorkingPaper(agendaItemId: string) {
 		const members = await client.query.committeeMembers({
-			__args: { where: { committee: { id: { eq: committeeId } } } },
+			__args: { where: { committee: { id: { eq: committeeId } } }, limit: 1 },
 			id: true
 		});
 		const creatorCommitteeMemberId = members?.[0]?.id;

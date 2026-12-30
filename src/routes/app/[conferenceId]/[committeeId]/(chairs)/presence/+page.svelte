@@ -3,6 +3,7 @@
 	import { registerCommands } from '#lib/commands/registry.svelte';
 	import { page } from '$app/state';
 	import { client } from '#lib/api/rumbleClient/client';
+	import { loadFeed } from '#lib/api/feed.svelte';
 	import BasicCard from '#lib/components/BasicCard.svelte';
 	import PresenceActions from './PresenceActions.svelte';
 	import Flag from '#lib/components/Flag.svelte';
@@ -82,23 +83,24 @@
 
 	let activeSession = $derived(committee?.activeRollCallSession ?? null);
 
-	const pastSessions = await client.subscribe.rollCallSessions({
-		__args: {
-			where: { committeeId: { eq: page.params.committeeId! }, completedAt: { isNull: false } },
-			orderBy: { createdAt: 'desc' }
-		},
-		id: true,
-		currentMemberIndex: true,
-		createdAt: true,
-		completedAt: true,
-		startedBy: {
-			name: true,
-			userEmail: true
-		},
-		presenceEvents: {
-			id: true,
-			present: true
-		}
+	const pastSessionsWhere = {
+		committeeId: { eq: page.params.committeeId! },
+		completedAt: { isNull: false }
+	};
+	const pastSessions = await loadFeed({
+		page: (paging) =>
+			client.subscribe.rollCallSessions({
+				__args: { where: pastSessionsWhere, orderBy: { createdAt: 'desc' }, ...paging },
+				id: true,
+				currentMemberIndex: true,
+				createdAt: true,
+				completedAt: true,
+				startedBy: { name: true, userEmail: true },
+				presenceEvents: { id: true, present: true }
+			}),
+		count: () => client.query.rollCallSessionsCount({ __args: { where: pastSessionsWhere } }),
+		// Each comes with an event for every seat
+		pageSize: 10
 	});
 
 	let rollCallActive = $state(false);

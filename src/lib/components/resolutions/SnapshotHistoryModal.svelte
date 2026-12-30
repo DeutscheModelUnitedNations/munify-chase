@@ -2,6 +2,8 @@
 	import DialogBackdrop from '../DialogBackdrop.svelte';
 	import { modalFocus } from '#lib/helpers/modalFocus';
 	import { m } from '#lib/paraglide/messages';
+	import { loadFeed } from '#lib/api/feed.svelte';
+	import InfiniteList from '../InfiniteList.svelte';
 	import { client } from '#lib/api/rumbleClient/client';
 	import { nanoid } from '#lib/helpers/nanoid';
 	import toast from 'svelte-french-toast';
@@ -14,14 +16,16 @@
 
 	let { open = $bindable(), paperId, close }: Props = $props();
 
-	const snapshots = await client.subscribe.paperContentSnapshots({
-		__args: {
-			where: { paper: { id: { eq: paperId } } },
-			orderBy: { createdAt: 'desc' }
-		},
-		id: true,
-		createdAt: true,
-		trigger: true
+	const where = { paper: { id: { eq: paperId } } };
+	const snapshots = await loadFeed({
+		page: (paging) =>
+			client.subscribe.paperContentSnapshots({
+				__args: { where, orderBy: { createdAt: 'desc' }, ...paging },
+				id: true,
+				createdAt: true,
+				trigger: true
+			}),
+		count: () => client.query.paperContentSnapshotsCount({ __args: { where } })
 	});
 
 	let saving = $state(false);
@@ -140,42 +144,41 @@
 		</div>
 
 		<div class="bg-base-100 max-h-[55vh] overflow-y-auto rounded-lg p-2">
-			{#if !snapshots || snapshots.length === 0}
-				<div class="flex flex-col items-center gap-2 py-12 text-center opacity-60">
-					<i aria-hidden="true" class="ph-fill ph-folder-open text-4xl"></i>
-					<p class="max-w-sm">{m.noSnapshotsYet()}</p>
-				</div>
-			{:else}
-				<ul class="space-y-1">
-					{#each snapshots as snap (snap.id)}
-						{@const t = snap.trigger as Trigger}
-						<li class="hover:bg-base-200 flex items-center gap-3 rounded p-2 transition">
-							<div class="badge badge-md gap-1 {triggerBadgeClass(t)}" title={triggerLabel(t)}>
-								<i aria-hidden="true" class="ph-fill ph-{triggerIcon(t)}"></i>
-								{triggerLabel(t)}
+			<InfiniteList feed={snapshots} class="space-y-1">
+				{#snippet row(snap)}
+					{@const t = snap.trigger as Trigger}
+					<li class="hover:bg-base-200 flex items-center gap-3 rounded p-2 transition">
+						<div class="badge badge-md gap-1 {triggerBadgeClass(t)}" title={triggerLabel(t)}>
+							<i aria-hidden="true" class="ph-fill ph-{triggerIcon(t)}"></i>
+							{triggerLabel(t)}
+						</div>
+						<div class="flex-1">
+							<div class="text-sm font-medium">{relativeTime(snap.createdAt)}</div>
+							<div class="text-base-content/60 text-xs">
+								{formatTimestamp(snap.createdAt)}
 							</div>
-							<div class="flex-1">
-								<div class="text-sm font-medium">{relativeTime(snap.createdAt)}</div>
-								<div class="text-base-content/60 text-xs">
-									{formatTimestamp(snap.createdAt)}
-								</div>
-							</div>
-							<button
-								class="btn btn-sm btn-ghost"
-								onclick={() => restore(snap.id)}
-								disabled={restoringId !== null}
-							>
-								{#if restoringId === snap.id}
-									<i aria-hidden="true" class="ph-fill ph-spinner-gap animate-spin"></i>
-								{:else}
-									<i aria-hidden="true" class="ph-fill ph-arrow-counter-clockwise"></i>
-								{/if}
-								{m.restoreSnapshot()}
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
+						</div>
+						<button
+							class="btn btn-sm btn-ghost"
+							onclick={() => restore(snap.id)}
+							disabled={restoringId !== null}
+						>
+							{#if restoringId === snap.id}
+								<i aria-hidden="true" class="ph-fill ph-spinner-gap animate-spin"></i>
+							{:else}
+								<i aria-hidden="true" class="ph-fill ph-arrow-counter-clockwise"></i>
+							{/if}
+							{m.restoreSnapshot()}
+						</button>
+					</li>
+				{/snippet}
+				{#snippet empty()}
+					<div class="flex flex-col items-center gap-2 py-12 text-center opacity-60">
+						<i aria-hidden="true" class="ph-fill ph-folder-open text-4xl"></i>
+						<p class="max-w-sm">{m.noSnapshotsYet()}</p>
+					</div>
+				{/snippet}
+			</InfiniteList>
 		</div>
 
 		<div class="modal-action">

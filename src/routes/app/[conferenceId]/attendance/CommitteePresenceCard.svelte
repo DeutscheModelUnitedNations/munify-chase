@@ -19,7 +19,7 @@
 			name: string;
 			abbreviation?: string | null;
 			totalPresent?: number | null;
-			members?: { representation?: { type?: string | null } | null }[] | null;
+			totalDelegations?: number | null;
 		};
 		/** The check-ins currently open in this committee */
 		events: {

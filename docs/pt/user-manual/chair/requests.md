@@ -59,7 +59,7 @@ As duas ações funcionam da mesma forma para os pedidos enviados por uma delega
 
 ## Histórico
 
-A lista **N pedido(s) recente(s)** por baixo da fila mostra os últimos 20 pedidos resolvidos ou retirados, cada um com o selo **Resolvido** ou **Retirado** e a hora.
+A lista **N pedido(s) recente(s)** por baixo da fila mostra os pedidos resolvidos e retirados, os mais recentes primeiro, cada um com o selo **Resolvido** ou **Retirado** e a hora. Os restantes são carregados ao percorrer a lista.
 
 ## O que os delegados veem
 

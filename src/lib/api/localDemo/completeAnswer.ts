@@ -32,10 +32,7 @@ type IntrospectionField = { name: string; type: IntrospectionTypeRef };
  * field a nested (partial) copy of that entity lacks from the entity's own data rather than
  * a synthetic zero value. Otherwise e.g. `Committee.conference` (a stub without `title`)
  * would write `title: ''` over the real conference's title in the normalized cache. */
-export type LocalDemoEntityLookup = (
-	typename: string,
-	id: string
-) => Record<string, unknown> | undefined;
+type LocalDemoEntityLookup = (typename: string, id: string) => Record<string, unknown> | undefined;
 
 const fieldsByType = new Map<string, Map<string, IntrospectionField>>();
 const enumValuesByType = new Map<string, string[]>();
@@ -119,10 +116,16 @@ function collectFields(
 	return into;
 }
 
-/** The field's own `id` argument (e.g. `agendaItem(id: ...)`), if it has one */
-function idArgumentOf(field: FieldNode, ctx: WalkContext): unknown {
-	const idArgument = field.arguments?.find((arg) => arg.name.value === 'id');
-	return idArgument ? resolveArgumentValue(idArgument.value, ctx) : undefined;
+function argumentOf(field: FieldNode, name: string, ctx: WalkContext): unknown {
+	const argument = field.arguments?.find((arg) => arg.name.value === name);
+	return argument ? resolveArgumentValue(argument.value, ctx) : undefined;
+}
+
+/** The rows of a canned list the field's `offset` and `limit` ask for */
+function pageOf(rows: unknown[], field: FieldNode, ctx: WalkContext) {
+	const offset = Number(argumentOf(field, 'offset', ctx) ?? 0);
+	const limit = Number(argumentOf(field, 'limit', ctx) ?? rows.length);
+	return rows.slice(offset, offset + limit);
 }
 
 /** A value for a non-null field nobody gave us data for */
@@ -130,8 +133,8 @@ function completeMissing(type: IntrospectionTypeRef, field: FieldNode, ctx: Walk
 	if (type.kind === 'LIST') return [];
 	if (type.kind !== 'OBJECT') return zeroScalar(type.name);
 	// The smallest object that still satisfies the selection. Its id comes from the field's
-	// own `id` argument when there is one, so it at least normalizes to the entity asked for.
-	const id = idArgumentOf(field, ctx);
+	// own `id` argument (e.g. `agendaItem(id: ...)`) when there is one, so it at least normalizes to the entity asked for.
+	const id = argumentOf(field, 'id', ctx);
 	return completeObject(type.name!, field.selectionSet, id !== undefined ? { id } : {}, ctx);
 }
 
@@ -148,7 +151,7 @@ function completeValue(
 		return nonNull ? completeMissing(type, field, ctx) : null;
 	if (type.kind === 'LIST') {
 		return Array.isArray(value)
-			? value.map((item) => completeValue(type.ofType!, field, item, ctx))
+			? pageOf(value, field, ctx).map((item) => completeValue(type.ofType!, field, item, ctx))
 			: [];
 	}
 	if (type.kind === 'OBJECT' && field.selectionSet && typeof value === 'object') {

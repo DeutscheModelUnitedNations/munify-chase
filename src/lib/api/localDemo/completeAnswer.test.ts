@@ -44,6 +44,22 @@ describe('completeLocalDemoQueryAnswer', () => {
 		});
 	});
 
+	it('answers the page a list asks for', () => {
+		const requests = Array.from({ length: 5 }, (_, index) => ({ id: `r${index}` }));
+		expect(complete('query { requests(limit: 2, offset: 3) { id } }', { requests })).toEqual({
+			requests: [{ id: 'r3' }, { id: 'r4' }]
+		});
+		const variables = { limit: 2 };
+		expect(
+			complete(
+				'query ($limit: Int) { requests(limit: $limit) { id } }',
+				{ requests },
+				{ variables }
+			)
+		).toEqual({ requests: [{ id: 'r0' }, { id: 'r1' }] });
+		expect(complete('query { requests { id } }', { requests })).toEqual({ requests });
+	});
+
 	it('follows fragments for the matching type only', () => {
 		const answer = complete(
 			`query {

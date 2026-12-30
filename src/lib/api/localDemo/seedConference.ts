@@ -214,6 +214,7 @@ type LocalDemoCommittee = {
 	presentationResolutionFontSize: number;
 	displayRegionalGroups: boolean;
 	totalPresent: number;
+	totalDelegations: number;
 	simpleMajority: number;
 	twoThirdsMajority: number;
 	conferenceId: string;
@@ -256,6 +257,7 @@ function makeLocalDemoCommittee(
 		presentationResolutionFontSize: 16,
 		displayRegionalGroups: false,
 		totalPresent: 0,
+		totalDelegations: 0,
 		simpleMajority: 0,
 		twoThirdsMajority: 0,
 		conferenceId: LOCAL_CONFERENCE_ID,
@@ -932,6 +934,14 @@ const answeredOperationKeys = new Set<number>();
  */
 type LocalDemoFieldAnswer = Record<string, unknown> | undefined | null;
 
+/** Answers a count query (e.g. `requestsCount`) from the canned answer of its list */
+function countLocalDemoRows(fieldName: string | undefined, variables: unknown) {
+	if (!fieldName?.endsWith('Count')) return;
+	const listName = fieldName.slice(0, -'Count'.length);
+	const rows = computeLocalDemoCannedAnswer(listName, variables)?.[listName];
+	return { [fieldName]: Array.isArray(rows) ? rows.length : 0 };
+}
+
 /**
  * Canned answers for the handful of queries pages under the local conference route need
  * in order to render at all without a backend. Used by both the browser exchange
@@ -953,7 +963,8 @@ function resolveLocalDemoRootField(
 		return null;
 	}
 
-	const data = computeLocalDemoCannedAnswer(fieldName, variables);
+	const data =
+		countLocalDemoRows(fieldName, variables) ?? computeLocalDemoCannedAnswer(fieldName, variables);
 	if (data && fieldName && operationKey !== undefined && DEFERRABLE_QUERY_FIELDS.has(fieldName)) {
 		answeredOperationKeys.add(operationKey);
 	}
@@ -994,9 +1005,11 @@ export function resolveLocalDemoQuery(
  * every answer, as the server computes them on every read */
 function refreshLocalDemoMajorities() {
 	for (const committee of localDemoCommittees) {
-		const present = (
+		const delegations = (
 			committee.members as { present?: boolean; representation?: { type?: string } }[]
-		).filter((m) => m.present && m.representation?.type === 'DELEGATION').length;
+		).filter((m) => m.representation?.type === 'DELEGATION');
+		const present = delegations.filter((m) => m.present).length;
+		committee.totalDelegations = delegations.length;
 		committee.totalPresent = present;
 		committee.simpleMajority = calculateMajority(present, 'simple');
 		committee.twoThirdsMajority = calculateMajority(present, 'twoThirds');

@@ -2,7 +2,7 @@ import { client } from '#lib/api/rumbleClient/client';
 
 /** Where the linked MUNify DELEGATOR is, while one is linked; everybody may read that much. */
 export async function fetchActiveDelegatorLink() {
-	const links = await client.liveQuery.instanceLinks({
+	const links = await client.subscribe.instanceLinks({
 		id: true,
 		remoteUrl: true
 	});
@@ -13,7 +13,7 @@ export async function fetchActiveDelegatorLink() {
 export async function fetchConferenceLink(conferenceId: string) {
 	const [link, conference] = await Promise.all([
 		fetchActiveDelegatorLink(),
-		client.liveQuery.conference({ __args: { id: conferenceId }, managedByDelegator: true })
+		client.subscribe.conference({ __args: { id: conferenceId }, managedByDelegator: true })
 	]);
 	return { link, conference };
 }

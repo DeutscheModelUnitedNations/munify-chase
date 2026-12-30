@@ -15,13 +15,15 @@ vi.mock('$app/server', () => ({
 	query: (_schema: unknown, fn: object) => Object.assign(fn, { __: { type: 'query' } }),
 	command: () => Object.assign(() => undefined, { __: { type: 'command' } })
 }));
-vi.mock('../routes/api/graphql/+server', () => ({
-	GET: {
-		getEnveloped: () => {
+vi.mock('./rumble', () => ({
+	r: {
+		execute: () => {
 			throw new Error('reached the resolvers');
 		}
 	}
 }));
+vi.mock('./context', () => ({ context: () => ({}) }));
+vi.mock('./handlers/register', () => ({}));
 vi.mock('#lib/api/localDemo/seedConference', () => ({
 	resolveLocalDemoQuery: () => ({ conference: { id: 'localconference' } })
 }));

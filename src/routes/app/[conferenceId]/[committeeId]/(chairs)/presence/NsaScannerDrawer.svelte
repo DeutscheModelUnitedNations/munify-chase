@@ -26,9 +26,9 @@
 	// The conference's NSAs: a scanned code is checked and matched here, offline if need be, and
 	// the name search looks through them.
 	const nsaUsers = $derived(
-		await client.liveQuery.conferenceUsers({
+		await client.subscribe.conferenceUsers({
 			__args: {
-				where: { conferenceId: { eq: conferenceId }, conferenceUserType: 'NON_STATE_ACTOR' }
+				where: { conferenceId: { eq: conferenceId }, conferenceUserType: { eq: 'NON_STATE_ACTOR' } }
 			},
 			id: true,
 			name: true,

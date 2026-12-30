@@ -28,9 +28,8 @@ function wsPlugin() {
 
 function devAutoRestart() {
 	const RACE_CONDITION_PATTERNS = [
-		'has not been implemented' /* Pothos ObjectRef race condition */,
-		'Class extends value undefined is not a constructor or null' /* urql/svelte race condition */,
-		'Received multiple implementations for plugin' /* Pothos plugin re-registration after Vite reload */
+		'the api has already been built' /* rumble, when Vite reloads a handler but not the api */,
+		'Class extends value undefined is not a constructor or null' /* urql/svelte race condition */
 	];
 
 	return {

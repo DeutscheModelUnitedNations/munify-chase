@@ -51,9 +51,12 @@ async function remoteResult({ operation, caller }: RemoteCall) {
 		operation,
 		data: structuredClone(result.data),
 		error: Array.isArray(result.errors)
-			? new CombinedError({ graphQLErrors: result.errors })
+			? new CombinedError({
+					graphQLErrors: result.errors as ConstructorParameters<
+						typeof CombinedError
+					>[0]['graphQLErrors']
+				})
 			: undefined,
-		extensions: result.extensions ? { ...result.extensions } : undefined,
 		stale: false
 	};
 }

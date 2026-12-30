@@ -295,7 +295,7 @@ function runWorker(onLost: (error: unknown) => void): Running {
 
 		const conferenceList = liveTable<ConferenceRow>({
 			watchPage: (page) =>
-				remote.liveQuery.conferences({ __args: { ...page, where: {} }, ...CONFERENCE }),
+				remote.subscribe.conferences({ __args: { ...page, where: {} }, ...CONFERENCE }),
 			readIds: (ids) =>
 				remote.query.conferences({ __args: { where: { id: { in: ids } } }, ...CONFERENCE }),
 			onChange: () => {

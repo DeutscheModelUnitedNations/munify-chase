@@ -8,7 +8,7 @@
 	const conferenceId = page.params.conferenceId!;
 	const filterId = page.url.searchParams.get('id');
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: conferenceId },
 		title: true,
 		managedByDelegator: true

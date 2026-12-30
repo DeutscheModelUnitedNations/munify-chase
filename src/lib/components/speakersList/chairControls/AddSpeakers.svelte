@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { client, type SpeakerslistcategoryEnum } from '#lib/api/rumbleClient/client';
+	import { client, type SpeakersListCategoryEnum } from '#lib/api/rumbleClient/client';
 	import { registerCommands } from '#lib/commands/registry.svelte';
 	import { nanoid } from '#lib/helpers/nanoid';
 	import Combobox from '#lib/components/Combobox.svelte';
@@ -34,7 +34,7 @@
 	};
 
 	interface Props {
-		type: SpeakerslistcategoryEnum;
+		type: SpeakersListCategoryEnum;
 		speakersList?: SpeakersListLike | null;
 		committeeMembers: MemberLike[];
 		conferenceMembers: MemberLike[];

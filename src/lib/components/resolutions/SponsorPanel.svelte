@@ -18,7 +18,7 @@
 
 	let { paperId, committeeId, paperStatus, viewer }: Props = $props();
 
-	const sponsors = await client.liveQuery.paperSponsors({
+	const sponsors = await client.subscribe.paperSponsors({
 		__args: { where: { paper: { id: { eq: paperId } } } },
 		id: true,
 		committeeMember: { id: true, representation: representationSelection }

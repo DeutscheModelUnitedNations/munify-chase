@@ -10,7 +10,7 @@
 	 * rest), so there is nothing to change here but asking for a sync now. The card reads the link
 	 * live, so the last sync moves once the worker wrote.
 	 */
-	const links = await client.liveQuery.instanceLinks({
+	const links = await client.subscribe.instanceLinks({
 		id: true,
 		remoteUrl: true,
 		lastEventAt: true,

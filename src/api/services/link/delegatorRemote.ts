@@ -1,24 +1,11 @@
 import { Client, fetchExchange, subscriptionExchange, type CombinedError } from '@urql/core';
 import { createClient as createSSEClient, NetworkError } from 'graphql-sse';
-import {
-	makeLiveQuery,
-	makeMutation,
-	makeQuery,
-	makeSubscription,
-	nativeDateExchange
-} from '@m1212e/rumble/client';
+import { makeMutation, makeQuery, makeSubscription, rumbleExchange } from '@m1212e/rumble/client';
 import { schema } from './delegatorClient/schema';
 import type { Mutation, Query, Subscription } from './delegatorClient/client';
 import { LINK_TOKEN_HEADER } from './linkAuth';
 import { coalesceConnections } from './coalesceConnections';
 import { lostStreams } from './lostStreams';
-
-/** The subscriptions DELEGATOR's schema offers, which a live query subscribes to by name. */
-const availableSubscriptions = new Set(
-	schema.__schema.types
-		.filter((type) => type.name === schema.__schema.subscriptionType?.name)
-		.flatMap((type) => ('fields' in type ? (type.fields ?? []).map((field) => field.name) : []))
-);
 
 /**
  * A typed client of a DELEGATOR instance (`docs/plans/delegator-link.md`), generated from its
@@ -71,7 +58,8 @@ export function createDelegatorClient({
 		requestPolicy: 'network-only',
 		fetch: linkFetch,
 		exchanges: [
-			nativeDateExchange,
+			// keeps what `subscribe` follows live
+			rumbleExchange,
 			fetchExchange,
 			subscriptionExchange({
 				forwardSubscription: (request) => ({
@@ -96,10 +84,9 @@ export function createDelegatorClient({
 	// every selection carries the id, in the result types too
 	const options = { urqlClient, schema, autoIncludeIdField: 'id' };
 	return {
-		liveQuery: makeLiveQuery<Query, false, 'id'>({ ...options, availableSubscriptions, onError }),
 		query: makeQuery<Query, false, 'id'>(options),
 		mutate: makeMutation<Mutation, 'id'>(options),
-		subscribe: makeSubscription<Subscription, 'id'>(options),
+		subscribe: makeSubscription<Subscription, false, 'id'>({ ...options, onError }),
 		dispose: () => {
 			streams.dispose();
 			connections.dispose();

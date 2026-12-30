@@ -1,3 +1,4 @@
+import { ResettableClient } from '@m1212e/rumble/client';
 import { Client, type ClientOptions } from '@urql/core';
 
 /**
@@ -12,4 +13,13 @@ export function createIsolatedClient(options: ClientOptions): Client {
 	client.executeRequestOperation = (operation) =>
 		new Client(options).executeRequestOperation(operation);
 	return client;
+}
+
+/**
+ * The same for the generated client. rumble lets equal live queries on one urql client share
+ * their result before they reach `executeRequestOperation`, so it takes a source instead that
+ * makes a new client for each of its requests wherever there is no page.
+ */
+export function createIsolatedSource(options: ClientOptions): ResettableClient {
+	return new ResettableClient(options, { isForBrowser: true });
 }

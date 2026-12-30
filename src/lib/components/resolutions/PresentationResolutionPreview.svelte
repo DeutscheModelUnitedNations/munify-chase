@@ -74,7 +74,7 @@
 	const resolution = $derived(yClient?.store.snapshot ?? null);
 
 	// ---- Committee + conference data (for header) ---------------------------
-	const committees = await client.liveQuery.committees({
+	const committees = await client.subscribe.committees({
 		__args: { where: { resolutionPapers: { id: { eq: paperId } } } },
 		id: true,
 		name: true,
@@ -84,7 +84,7 @@
 	const committee = $derived(committees?.[0]);
 
 	// ---- Paper metadata (for header) ----------------------------------------
-	const papers = await client.liveQuery.resolutionPapers({
+	const papers = await client.subscribe.resolutionPapers({
 		__args: { where: { id: { eq: paperId } } },
 		id: true,
 		documentNumber: true,

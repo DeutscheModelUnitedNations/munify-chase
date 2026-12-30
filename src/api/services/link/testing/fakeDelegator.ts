@@ -94,7 +94,7 @@ export function fakeDelegator() {
 		client: (options: { onConnected?: (again: boolean) => void }) => {
 			onConnected = options.onConnected;
 			return {
-				liveQuery: each(liveQuery),
+				subscribe: each(liveQuery),
 				query: {
 					...each(query),
 					signedCodeKeys: () => Promise.resolve([{ kid: 1, publicKey: 'key' }])

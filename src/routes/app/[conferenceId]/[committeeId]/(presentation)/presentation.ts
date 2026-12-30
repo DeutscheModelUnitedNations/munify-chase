@@ -1,7 +1,7 @@
-import type { RegionalgroupEnum } from '#lib/api/rumbleClient/client';
+import type { RegionalGroupEnum } from '#lib/api/rumbleClient/client';
 
 /** The order the regional groups take turns in on the projector. */
-const REGION_ORDER: RegionalgroupEnum[] = [
+const REGION_ORDER: RegionalGroupEnum[] = [
 	'AFRICA',
 	'ASIA_PACIFIC',
 	'EASTERN_EUROPE',
@@ -9,7 +9,7 @@ const REGION_ORDER: RegionalgroupEnum[] = [
 	'WESTERN_EUROPE_OTHERS'
 ];
 
-export function nextGroup(group: RegionalgroupEnum): RegionalgroupEnum {
+export function nextGroup(group: RegionalGroupEnum): RegionalGroupEnum {
 	return REGION_ORDER[(REGION_ORDER.indexOf(group) + 1) % REGION_ORDER.length];
 }
 

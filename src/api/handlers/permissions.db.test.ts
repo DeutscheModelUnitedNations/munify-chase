@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** What the GraphQL API grants a delegate and a chair, against the real schema and handlers. */
-vi.mock('#api/db/db', async () => (await import('#api/services/link/testing/pgliteDb')).pgliteDb());
+vi.mock('#api/db/db', async () =>
+	(await import('#api/services/link/testing/pgliteDb')).pgliteDbForRumble()
+);
 // neither `dev` nor `building`: registering the handlers would write the generated client
 vi.mock('$app/env', () => ({ browser: false, building: false, dev: false }));
 vi.mock('$app/env/private', () => ({
@@ -27,18 +29,12 @@ vi.mock('#api/services/OIDC', () => ({ OIDC: {} }));
 
 const { db, schema } = await import('#api/db/db');
 await import('./register');
-const { createYoga } = await import('#api/rumble');
-const yoga = createYoga({
-	graphqlEndpoint: '/api/graphql',
-	maskedErrors: false,
-	// leaves out graphql-armor, whose own graphql 16 refuses the schema's types outside production
-	enableApiDocs: true
-});
+const { r } = await import('#api/rumble');
 
 /** Runs a document as one of the people below, signed in by their user id. */
 async function run(person: string, query: string) {
 	const event = { locals: { oidc: { user: { sub: person, email: `${person}@example.org` } } } };
-	const response = await yoga.fetch(
+	const response = await r.handle(
 		new Request('http://localhost/api/graphql', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
@@ -127,7 +123,7 @@ describe('setVoteForMember', () => {
 		['the chair for a seat of another committee', 'chair', 'sc-fra']
 	])('refuses %s', async (_case, person, seat) => {
 		expect((await vote(person, seat)).errors).toMatchObject([
-			{ message: 'Value not found but required (findFirst)' }
+			{ extensions: { code: 'NOT_FOUND' } }
 		]);
 		expect(await db.query.votingVote.findMany()).toEqual([]);
 	});

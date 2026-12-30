@@ -10,7 +10,7 @@ type Address {
 }
 
 """
-Input counterpart of Address. countryCode and streetAddress are required — countryCode because there is nothing to validate the other fields against without it, and streetAddress because it's the one field required in every country. The remaining fields are optional since their requiredness genuinely varies by country; validated as a whole using Google's libaddressinput metadata (offline).
+Input counterpart of Address, validated and normalized with Google's libaddressinput metadata (offline). countryCode and streetAddress are required, the other fields depend on the country.
 """
 input AddressInput {
   countryCode: String!
@@ -20,8 +20,8 @@ input AddressInput {
   streetAddress: String!
 }
 
-type Agendaitem {
-  """Get the committees related to this agendaItem"""
+type AgendaItem {
+  """Get the committee related to this agendaItem"""
   committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee
   committeeId: ID!
   createdAt: DateTime!
@@ -30,15 +30,19 @@ type Agendaitem {
   managedByDelegator: Boolean!
 
   """Get the resolutionPapers related to this agendaItem"""
-  resolutionPapers(limit: Int, offset: Int, orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): [Resolutionpaper!]!
+  resolutionPapers(limit: Int, offset: Int, orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): [ResolutionPaper!]!
 
-  """Get the speakersLists related to this agendaItem"""
-  speakersList(limit: Int, offset: Int, orderBy: SpeakerslistOrderInputArgument, where: SpeakerslistWhereInputArgument): [Speakerslist!]!
+  """Get the speakersList related to this agendaItem"""
+  speakersList(limit: Int, offset: Int, orderBy: SpeakersListOrderInputArgument, where: SpeakersListWhereInputArgument): [SpeakersList!]!
   title: String!
   updatedAt: DateTime
 }
 
-input AgendaitemOrderInputArgument {
+input AgendaItemOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: AgendaItemOrderInputArgument
   committeeId: SortingParameter
   createdAt: SortingParameter
   id: SortingParameter
@@ -47,17 +51,17 @@ input AgendaitemOrderInputArgument {
   updatedAt: SortingParameter
 }
 
-input AgendaitemWhereInputArgument {
-  AND: [AgendaitemWhereInputArgument!]
-  NOT: AgendaitemWhereInputArgument
-  OR: [AgendaitemWhereInputArgument!]
+input AgendaItemWhereInputArgument {
+  AND: [AgendaItemWhereInputArgument!]
+  NOT: AgendaItemWhereInputArgument
+  OR: [AgendaItemWhereInputArgument!]
   committee: CommitteeWhereInputArgument
   committeeId: IDWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   id: IDWhereInputArgument
   managedByDelegator: BooleanWhereInputArgument
-  resolutionPapers: ResolutionpaperWhereInputArgument
-  speakersList: SpeakerslistWhereInputArgument
+  resolutionPapers: ResolutionPaperWhereInputArgument
+  speakersList: SpeakersListWhereInputArgument
   title: StringWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
 }
@@ -83,28 +87,28 @@ type Amendment {
   documentNumber: String
   id: ID!
   newContent: String
-  obsoletedByAmendmentId: ID
+  obsoletedByAmendmentId: String
   oldContent: String
 
-  """Get the resolutionPapers related to this amendment"""
-  paper(orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): Resolutionpaper!
+  """Get the paper related to this amendment"""
+  paper(orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): ResolutionPaper!
   paperId: ID!
   presentedAt: DateTime
 
-  """Get the committeeMembers related to this amendment"""
-  proposer(orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): Committeemember!
+  """Get the proposer related to this amendment"""
+  proposer(orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): CommitteeMember!
   proposerCommitteeMemberId: ID!
 
-  """Get the amendmentReviewItems related to this amendment"""
-  reviewItemsAsSubject(limit: Int, offset: Int, orderBy: AmendmentreviewitemOrderInputArgument, where: AmendmentreviewitemWhereInputArgument): [Amendmentreviewitem!]!
+  """Get the reviewItemsAsSubject related to this amendment"""
+  reviewItemsAsSubject(limit: Int, offset: Int, orderBy: AmendmentReviewItemOrderInputArgument, where: AmendmentReviewItemWhereInputArgument): [AmendmentReviewItem!]!
 
-  """Get the amendmentSponsors related to this amendment"""
-  sponsors(limit: Int, offset: Int, orderBy: AmendmentsponsorOrderInputArgument, where: AmendmentsponsorWhereInputArgument): [Amendmentsponsor!]!
-  status: AmendmentstatusEnum!
-  targetClauseId: ID
+  """Get the sponsors related to this amendment"""
+  sponsors(limit: Int, offset: Int, orderBy: AmendmentSponsorOrderInputArgument, where: AmendmentSponsorWhereInputArgument): [AmendmentSponsor!]!
+  status: AmendmentStatusEnum!
+  targetClauseId: String
   targetOperativeIndex: Int
   targetPosition: Int
-  type: AmendmenttypeEnum!
+  type: AmendmentTypeEnum!
   updatedAt: DateTime
 }
 
@@ -122,6 +126,10 @@ type AmendmentCountStats {
 }
 
 input AmendmentOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: AmendmentOrderInputArgument
   createdAt: SortingParameter
   documentNumber: SortingParameter
   id: SortingParameter
@@ -139,32 +147,7 @@ input AmendmentOrderInputArgument {
   updatedAt: SortingParameter
 }
 
-input AmendmentWhereInputArgument {
-  AND: [AmendmentWhereInputArgument!]
-  NOT: AmendmentWhereInputArgument
-  OR: [AmendmentWhereInputArgument!]
-  createdAt: DateTimeWhereInputArgument
-  documentNumber: StringWhereInputArgument
-  id: IDWhereInputArgument
-  newContent: StringWhereInputArgument
-  obsoletedByAmendmentId: IDWhereInputArgument
-  oldContent: StringWhereInputArgument
-  paper: ResolutionpaperWhereInputArgument
-  paperId: IDWhereInputArgument
-  presentedAt: DateTimeWhereInputArgument
-  proposer: CommitteememberWhereInputArgument
-  proposerCommitteeMemberId: IDWhereInputArgument
-  reviewItemsAsSubject: AmendmentreviewitemWhereInputArgument
-  sponsors: AmendmentsponsorWhereInputArgument
-  status: AmendmentstatusEnum
-  targetClauseId: IDWhereInputArgument
-  targetOperativeIndex: IntWhereInputArgument
-  targetPosition: IntWhereInputArgument
-  type: AmendmenttypeEnum
-  updatedAt: DateTimeWhereInputArgument
-}
-
-type Amendmentreviewitem {
+type AmendmentReviewItem {
   aiObsolete: Boolean
   aiObsoleteReason: String
   aiRewriteReason: String
@@ -172,16 +155,16 @@ type Amendmentreviewitem {
   createdAt: DateTime!
   id: ID!
 
-  """Get the resolutionPapers related to this amendmentReviewItem"""
-  paper(orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): Resolutionpaper!
+  """Get the paper related to this amendmentReviewItem"""
+  paper(orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): ResolutionPaper!
   paperId: ID!
-  phase: AmendmentreviewphaseEnum!
+  phase: AmendmentReviewPhaseEnum!
 
-  """Get the amendments related to this amendmentReviewItem"""
+  """Get the subjectAmendment related to this amendmentReviewItem"""
   subjectAmendment(orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): Amendment!
   subjectAmendmentId: ID!
 
-  """Get the amendments related to this amendmentReviewItem"""
+  """Get the triggerAmendment related to this amendmentReviewItem"""
   triggerAmendment(orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): Amendment!
   triggerAmendmentId: ID!
   updatedAt: DateTime
@@ -189,7 +172,11 @@ type Amendmentreviewitem {
   verdictRewrite: String
 }
 
-input AmendmentreviewitemOrderInputArgument {
+input AmendmentReviewItemOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: AmendmentReviewItemOrderInputArgument
   aiObsolete: SortingParameter
   aiObsoleteReason: SortingParameter
   aiRewriteReason: SortingParameter
@@ -205,19 +192,19 @@ input AmendmentreviewitemOrderInputArgument {
   verdictRewrite: SortingParameter
 }
 
-input AmendmentreviewitemWhereInputArgument {
-  AND: [AmendmentreviewitemWhereInputArgument!]
-  NOT: AmendmentreviewitemWhereInputArgument
-  OR: [AmendmentreviewitemWhereInputArgument!]
+input AmendmentReviewItemWhereInputArgument {
+  AND: [AmendmentReviewItemWhereInputArgument!]
+  NOT: AmendmentReviewItemWhereInputArgument
+  OR: [AmendmentReviewItemWhereInputArgument!]
   aiObsolete: BooleanWhereInputArgument
   aiObsoleteReason: StringWhereInputArgument
   aiRewriteReason: StringWhereInputArgument
   aiRewriteSuggestion: StringWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   id: IDWhereInputArgument
-  paper: ResolutionpaperWhereInputArgument
+  paper: ResolutionPaperWhereInputArgument
   paperId: IDWhereInputArgument
-  phase: AmendmentreviewphaseEnum
+  phase: AmendmentReviewPhaseEnumWhereInputArgument
   subjectAmendment: AmendmentWhereInputArgument
   subjectAmendmentId: IDWhereInputArgument
   triggerAmendment: AmendmentWhereInputArgument
@@ -227,26 +214,42 @@ input AmendmentreviewitemWhereInputArgument {
   verdictRewrite: StringWhereInputArgument
 }
 
-enum AmendmentreviewphaseEnum {
+enum AmendmentReviewPhaseEnum {
   OBSOLESCENCE
   RESOLVED
   REWRITE
 }
 
-type Amendmentsponsor {
-  """Get the amendments related to this amendmentSponsor"""
+input AmendmentReviewPhaseEnumWhereInputArgument {
+  AND: [AmendmentReviewPhaseEnumWhereInputArgument!]
+  NOT: AmendmentReviewPhaseEnumWhereInputArgument
+  OR: [AmendmentReviewPhaseEnumWhereInputArgument!]
+  eq: AmendmentReviewPhaseEnum
+  in: [AmendmentReviewPhaseEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: AmendmentReviewPhaseEnum
+  notIn: [AmendmentReviewPhaseEnum!]
+}
+
+type AmendmentSponsor {
+  """Get the amendment related to this amendmentSponsor"""
   amendment(orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): Amendment!
   amendmentId: ID!
 
-  """Get the committeeMembers related to this amendmentSponsor"""
-  committeeMember(orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): Committeemember!
+  """Get the committeeMember related to this amendmentSponsor"""
+  committeeMember(orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): CommitteeMember!
   committeeMemberId: ID!
   createdAt: DateTime!
   id: ID!
   updatedAt: DateTime
 }
 
-input AmendmentsponsorOrderInputArgument {
+input AmendmentSponsorOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: AmendmentSponsorOrderInputArgument
   amendmentId: SortingParameter
   committeeMemberId: SortingParameter
   createdAt: SortingParameter
@@ -254,20 +257,20 @@ input AmendmentsponsorOrderInputArgument {
   updatedAt: SortingParameter
 }
 
-input AmendmentsponsorWhereInputArgument {
-  AND: [AmendmentsponsorWhereInputArgument!]
-  NOT: AmendmentsponsorWhereInputArgument
-  OR: [AmendmentsponsorWhereInputArgument!]
+input AmendmentSponsorWhereInputArgument {
+  AND: [AmendmentSponsorWhereInputArgument!]
+  NOT: AmendmentSponsorWhereInputArgument
+  OR: [AmendmentSponsorWhereInputArgument!]
   amendment: AmendmentWhereInputArgument
   amendmentId: IDWhereInputArgument
-  committeeMember: CommitteememberWhereInputArgument
+  committeeMember: CommitteeMemberWhereInputArgument
   committeeMemberId: IDWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   id: IDWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
 }
 
-enum AmendmentstatusEnum {
+enum AmendmentStatusEnum {
   ACCEPTED
   CONSENSUS_ADOPTED
   PENDING
@@ -276,11 +279,60 @@ enum AmendmentstatusEnum {
   WITHDRAWN
 }
 
-enum AmendmenttypeEnum {
+input AmendmentStatusEnumWhereInputArgument {
+  AND: [AmendmentStatusEnumWhereInputArgument!]
+  NOT: AmendmentStatusEnumWhereInputArgument
+  OR: [AmendmentStatusEnumWhereInputArgument!]
+  eq: AmendmentStatusEnum
+  in: [AmendmentStatusEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: AmendmentStatusEnum
+  notIn: [AmendmentStatusEnum!]
+}
+
+enum AmendmentTypeEnum {
   ADD
   ALTER_POSITION
   ALTER_TEXT
   DELETE
+}
+
+input AmendmentTypeEnumWhereInputArgument {
+  AND: [AmendmentTypeEnumWhereInputArgument!]
+  NOT: AmendmentTypeEnumWhereInputArgument
+  OR: [AmendmentTypeEnumWhereInputArgument!]
+  eq: AmendmentTypeEnum
+  in: [AmendmentTypeEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: AmendmentTypeEnum
+  notIn: [AmendmentTypeEnum!]
+}
+
+input AmendmentWhereInputArgument {
+  AND: [AmendmentWhereInputArgument!]
+  NOT: AmendmentWhereInputArgument
+  OR: [AmendmentWhereInputArgument!]
+  createdAt: DateTimeWhereInputArgument
+  documentNumber: StringWhereInputArgument
+  id: IDWhereInputArgument
+  newContent: StringWhereInputArgument
+  obsoletedByAmendmentId: StringWhereInputArgument
+  oldContent: StringWhereInputArgument
+  paper: ResolutionPaperWhereInputArgument
+  paperId: IDWhereInputArgument
+  presentedAt: DateTimeWhereInputArgument
+  proposer: CommitteeMemberWhereInputArgument
+  proposerCommitteeMemberId: IDWhereInputArgument
+  reviewItemsAsSubject: AmendmentReviewItemWhereInputArgument
+  sponsors: AmendmentSponsorWhereInputArgument
+  status: AmendmentStatusEnumWhereInputArgument
+  targetClauseId: StringWhereInputArgument
+  targetOperativeIndex: IntWhereInputArgument
+  targetPosition: IntWhereInputArgument
+  type: AmendmentTypeEnumWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
 }
 
 type AttendanceTrendPoint {
@@ -289,9 +341,9 @@ type AttendanceTrendPoint {
 }
 
 """
-The `BigInt` scalar type represents non-fractional signed whole numeric values.
+A 64 bit integer: a number, or text beyond 2^53 where JavaScript would round it. Arguments take both.
 """
-scalar BigInt
+scalar BigInt @specifiedBy(url: "data:application/schema+json,%7B%22type%22:%5B%22integer%22,%22string%22%5D,%22format%22:%22int64%22%7D")
 
 input BigIntWhereInputArgument {
   AND: [BigIntWhereInputArgument!]
@@ -313,9 +365,6 @@ input BooleanWhereInputArgument {
   AND: [BooleanWhereInputArgument!]
   NOT: BooleanWhereInputArgument
   OR: [BooleanWhereInputArgument!]
-  arrayContained: [Boolean!]
-  arrayContains: [Boolean!]
-  arrayOverlaps: [Boolean!]
   eq: Boolean
   in: [Boolean!]
   isNotNull: Boolean
@@ -331,9 +380,6 @@ type BusiestCommittee {
   interventionCount: Int!
 }
 
-"""The `Byte` scalar type represents byte value as a Buffer"""
-scalar Bytes
-
 type ClosestVote {
   committeeAbbreviation: String!
   committeeId: ID!
@@ -344,42 +390,54 @@ type ClosestVote {
   votesPro: Int!
 }
 
-enum CommentvisibilityEnum {
+enum CommentVisibilityEnum {
   PUBLIC
   TEAM_ONLY
+}
+
+input CommentVisibilityEnumWhereInputArgument {
+  AND: [CommentVisibilityEnumWhereInputArgument!]
+  NOT: CommentVisibilityEnumWhereInputArgument
+  OR: [CommentVisibilityEnumWhereInputArgument!]
+  eq: CommentVisibilityEnum
+  in: [CommentVisibilityEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: CommentVisibilityEnum
+  notIn: [CommentVisibilityEnum!]
 }
 
 type Committee {
   abbreviation: String!
 
-  """Get the agendaItems related to this committee"""
-  activeAgendaItem(orderBy: AgendaitemOrderInputArgument, where: AgendaitemWhereInputArgument): Agendaitem
+  """Get the activeAgendaItem related to this committee"""
+  activeAgendaItem(orderBy: AgendaItemOrderInputArgument, where: AgendaItemWhereInputArgument): AgendaItem
   activeAgendaItemId: ID
 
-  """Get the amendments related to this committee"""
+  """Get the activeAmendment related to this committee"""
   activeAmendment(orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): Amendment
   activeAmendmentId: ID
 
-  """Get the resolutionPapers related to this committee"""
-  activeDraftResolution(orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): Resolutionpaper
+  """Get the activeDraftResolution related to this committee"""
+  activeDraftResolution(orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): ResolutionPaper
   activeDraftResolutionId: ID
 
-  """Get the rollCallSessions related to this committee"""
-  activeRollCallSession(orderBy: RollcallsessionOrderInputArgument, where: RollcallsessionWhereInputArgument): Rollcallsession
+  """Get the activeRollCallSession related to this committee"""
+  activeRollCallSession(orderBy: RollCallSessionOrderInputArgument, where: RollCallSessionWhereInputArgument): RollCallSession
   activeRollCallSessionId: ID
 
-  """Get the votingSessions related to this committee"""
-  activeVotingSession(orderBy: VotingsessionOrderInputArgument, where: VotingsessionWhereInputArgument): Votingsession
+  """Get the activeVotingSession related to this committee"""
+  activeVotingSession(orderBy: VotingSessionOrderInputArgument, where: VotingSessionWhereInputArgument): VotingSession
   activeVotingSessionId: ID
 
   """Get the agendaItems related to this committee"""
-  agendaItems(limit: Int, offset: Int, orderBy: AgendaitemOrderInputArgument, where: AgendaitemWhereInputArgument): [Agendaitem!]!
+  agendaItems(limit: Int, offset: Int, orderBy: AgendaItemOrderInputArgument, where: AgendaItemWhereInputArgument): [AgendaItem!]!
   allowDelegationsToAddThemselvesToSpeakersList: Boolean!
   allowRequests: Boolean!
   amendmentSponsoringOpen: Boolean!
   amendmentSubmissionOpen: Boolean!
 
-  """Get the conferences related to this committee"""
+  """Get the conference related to this committee"""
   conference(orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): Conference
   conferenceId: ID!
   createdAt: DateTime!
@@ -391,13 +449,13 @@ type Committee {
   lastResolutionAdoptionDate: DateTime
   managedByDelegator: Boolean!
 
-  """Get the committeeMembers related to this committee"""
-  members(limit: Int, offset: Int, orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): [Committeemember!]!
+  """Get the members related to this committee"""
+  members(limit: Int, offset: Int, orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): [CommitteeMember!]!
   name: String!
   paperSupportThreshold: Int!
 
   """Get the presenceEvents related to this committee"""
-  presenceEvents(limit: Int, offset: Int, orderBy: PresenceeventOrderInputArgument, where: PresenceeventWhereInputArgument): [Presenceevent!]!
+  presenceEvents(limit: Int, offset: Int, orderBy: PresenceEventOrderInputArgument, where: PresenceEventWhereInputArgument): [PresenceEvent!]!
   presentationLayout: String!
   presentationResolutionFontSize: Int!
   presentationRootFontSize: Int!
@@ -407,14 +465,14 @@ type Committee {
   requests(limit: Int, offset: Int, orderBy: RequestOrderInputArgument, where: RequestWhereInputArgument): [Request!]!
 
   """Get the resolutionPapers related to this committee"""
-  resolutionPapers(limit: Int, offset: Int, orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): [Resolutionpaper!]!
+  resolutionPapers(limit: Int, offset: Int, orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): [ResolutionPaper!]!
 
   """Get the rollCallSessions related to this committee"""
-  rollCallSessions(limit: Int, offset: Int, orderBy: RollcallsessionOrderInputArgument, where: RollcallsessionWhereInputArgument): [Rollcallsession!]!
+  rollCallSessions(limit: Int, offset: Int, orderBy: RollCallSessionOrderInputArgument, where: RollCallSessionWhereInputArgument): [RollCallSession!]!
   showWhiteboard: Boolean!
   simpleMajority: Int!
   stateOfDebate: String
-  status: CommitteestatusEnum!
+  status: CommitteeStatusEnum!
   statusHeadline: String!
   statusUntil: DateTime!
   supportReevaluationOpen: Boolean!
@@ -423,7 +481,7 @@ type Committee {
   updatedAt: DateTime
 
   """Get the votingSessions related to this committee"""
-  votingSessions(limit: Int, offset: Int, orderBy: VotingsessionOrderInputArgument, where: VotingsessionWhereInputArgument): [Votingsession!]!
+  votingSessions(limit: Int, offset: Int, orderBy: VotingSessionOrderInputArgument, where: VotingSessionWhereInputArgument): [VotingSession!]!
   whiteboardContent: String
 }
 
@@ -436,7 +494,79 @@ type CommitteeActivityStats {
   voteCount: Int!
 }
 
+type CommitteeMember {
+  """Get the amendmentSponsorships related to this committeeMember"""
+  amendmentSponsorships(limit: Int, offset: Int, orderBy: AmendmentSponsorOrderInputArgument, where: AmendmentSponsorWhereInputArgument): [AmendmentSponsor!]!
+
+  """Get the committee related to this committeeMember"""
+  committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee!
+  committeeId: ID!
+  createdAt: DateTime!
+
+  """Get the createdPapers related to this committeeMember"""
+  createdPapers(limit: Int, offset: Int, orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): [ResolutionPaper!]!
+  id: ID!
+  managedByDelegator: Boolean!
+
+  """Get the paperSponsorships related to this committeeMember"""
+  paperSponsorships(limit: Int, offset: Int, orderBy: PaperSponsorOrderInputArgument, where: PaperSponsorWhereInputArgument): [PaperSponsor!]!
+  present: Boolean!
+
+  """Get the proposedAmendments related to this committeeMember"""
+  proposedAmendments(limit: Int, offset: Int, orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): [Amendment!]!
+
+  """Get the representation related to this committeeMember"""
+  representation(orderBy: RepresentationOrderInputArgument, where: RepresentationWhereInputArgument): Representation!
+  representationId: ID!
+  updatedAt: DateTime
+
+  """Get the users related to this committeeMember"""
+  users(limit: Int, offset: Int, orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): [ConferenceUser!]!
+
+  """Get the votingVotes related to this committeeMember"""
+  votingVotes(limit: Int, offset: Int, orderBy: VotingVoteOrderInputArgument, where: VotingVoteWhereInputArgument): [VotingVote!]!
+}
+
+input CommitteeMemberOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: CommitteeMemberOrderInputArgument
+  committeeId: SortingParameter
+  createdAt: SortingParameter
+  id: SortingParameter
+  managedByDelegator: SortingParameter
+  present: SortingParameter
+  representationId: SortingParameter
+  updatedAt: SortingParameter
+}
+
+input CommitteeMemberWhereInputArgument {
+  AND: [CommitteeMemberWhereInputArgument!]
+  NOT: CommitteeMemberWhereInputArgument
+  OR: [CommitteeMemberWhereInputArgument!]
+  amendmentSponsorships: AmendmentSponsorWhereInputArgument
+  committee: CommitteeWhereInputArgument
+  committeeId: IDWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  createdPapers: ResolutionPaperWhereInputArgument
+  id: IDWhereInputArgument
+  managedByDelegator: BooleanWhereInputArgument
+  paperSponsorships: PaperSponsorWhereInputArgument
+  present: BooleanWhereInputArgument
+  proposedAmendments: AmendmentWhereInputArgument
+  representation: RepresentationWhereInputArgument
+  representationId: IDWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
+  users: ConferenceUserWhereInputArgument
+  votingVotes: VotingVoteWhereInputArgument
+}
+
 input CommitteeOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: CommitteeOrderInputArgument
   abbreviation: SortingParameter
   activeAgendaItemId: SortingParameter
   activeAmendmentId: SortingParameter
@@ -479,22 +609,42 @@ type CommitteePaperCountEntry {
   paperCount: Int!
 }
 
+enum CommitteeStatusEnum {
+  FORMAL
+  INFORMAL
+  MODERATED_INFORMAL
+  PAUSE
+  SUSPENSION
+}
+
+input CommitteeStatusEnumWhereInputArgument {
+  AND: [CommitteeStatusEnumWhereInputArgument!]
+  NOT: CommitteeStatusEnumWhereInputArgument
+  OR: [CommitteeStatusEnumWhereInputArgument!]
+  eq: CommitteeStatusEnum
+  in: [CommitteeStatusEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: CommitteeStatusEnum
+  notIn: [CommitteeStatusEnum!]
+}
+
 input CommitteeWhereInputArgument {
   AND: [CommitteeWhereInputArgument!]
   NOT: CommitteeWhereInputArgument
   OR: [CommitteeWhereInputArgument!]
   abbreviation: StringWhereInputArgument
-  activeAgendaItem: AgendaitemWhereInputArgument
+  activeAgendaItem: AgendaItemWhereInputArgument
   activeAgendaItemId: IDWhereInputArgument
   activeAmendment: AmendmentWhereInputArgument
   activeAmendmentId: IDWhereInputArgument
-  activeDraftResolution: ResolutionpaperWhereInputArgument
+  activeDraftResolution: ResolutionPaperWhereInputArgument
   activeDraftResolutionId: IDWhereInputArgument
-  activeRollCallSession: RollcallsessionWhereInputArgument
+  activeRollCallSession: RollCallSessionWhereInputArgument
   activeRollCallSessionId: IDWhereInputArgument
-  activeVotingSession: VotingsessionWhereInputArgument
+  activeVotingSession: VotingSessionWhereInputArgument
   activeVotingSessionId: IDWhereInputArgument
-  agendaItems: AgendaitemWhereInputArgument
+  agendaItems: AgendaItemWhereInputArgument
   allowDelegationsToAddThemselvesToSpeakersList: BooleanWhereInputArgument
   allowRequests: BooleanWhereInputArgument
   amendmentSponsoringOpen: BooleanWhereInputArgument
@@ -509,98 +659,26 @@ input CommitteeWhereInputArgument {
   id: IDWhereInputArgument
   lastResolutionAdoptionDate: DateTimeWhereInputArgument
   managedByDelegator: BooleanWhereInputArgument
-  members: CommitteememberWhereInputArgument
+  members: CommitteeMemberWhereInputArgument
   name: StringWhereInputArgument
   paperSupportThreshold: IntWhereInputArgument
-  presenceEvents: PresenceeventWhereInputArgument
+  presenceEvents: PresenceEventWhereInputArgument
   presentationLayout: StringWhereInputArgument
   presentationResolutionFontSize: IntWhereInputArgument
   presentationRootFontSize: IntWhereInputArgument
   presentationShowRequests: BooleanWhereInputArgument
   requests: RequestWhereInputArgument
-  resolutionPapers: ResolutionpaperWhereInputArgument
-  rollCallSessions: RollcallsessionWhereInputArgument
+  resolutionPapers: ResolutionPaperWhereInputArgument
+  rollCallSessions: RollCallSessionWhereInputArgument
   showWhiteboard: BooleanWhereInputArgument
   stateOfDebate: StringWhereInputArgument
-  status: CommitteestatusEnum
+  status: CommitteeStatusEnumWhereInputArgument
   statusHeadline: StringWhereInputArgument
   statusUntil: DateTimeWhereInputArgument
   supportReevaluationOpen: BooleanWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
-  votingSessions: VotingsessionWhereInputArgument
+  votingSessions: VotingSessionWhereInputArgument
   whiteboardContent: StringWhereInputArgument
-}
-
-type Committeemember {
-  """Get the amendmentSponsors related to this committeeMember"""
-  amendmentSponsorships(limit: Int, offset: Int, orderBy: AmendmentsponsorOrderInputArgument, where: AmendmentsponsorWhereInputArgument): [Amendmentsponsor!]!
-
-  """Get the committees related to this committeeMember"""
-  committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee!
-  committeeId: ID!
-  createdAt: DateTime!
-
-  """Get the resolutionPapers related to this committeeMember"""
-  createdPapers(limit: Int, offset: Int, orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): [Resolutionpaper!]!
-  id: ID!
-  managedByDelegator: Boolean!
-
-  """Get the paperSponsors related to this committeeMember"""
-  paperSponsorships(limit: Int, offset: Int, orderBy: PapersponsorOrderInputArgument, where: PapersponsorWhereInputArgument): [Papersponsor!]!
-  present: Boolean!
-
-  """Get the amendments related to this committeeMember"""
-  proposedAmendments(limit: Int, offset: Int, orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): [Amendment!]!
-
-  """Get the representations related to this committeeMember"""
-  representation(orderBy: RepresentationOrderInputArgument, where: RepresentationWhereInputArgument): Representation!
-  representationId: ID!
-  updatedAt: DateTime
-
-  """Get the conferenceUsers related to this committeeMember"""
-  users(limit: Int, offset: Int, orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): [Conferenceuser!]!
-
-  """Get the votingVotes related to this committeeMember"""
-  votingVotes(limit: Int, offset: Int, orderBy: VotingvoteOrderInputArgument, where: VotingvoteWhereInputArgument): [Votingvote!]!
-}
-
-input CommitteememberOrderInputArgument {
-  committeeId: SortingParameter
-  createdAt: SortingParameter
-  id: SortingParameter
-  managedByDelegator: SortingParameter
-  present: SortingParameter
-  representationId: SortingParameter
-  updatedAt: SortingParameter
-}
-
-input CommitteememberWhereInputArgument {
-  AND: [CommitteememberWhereInputArgument!]
-  NOT: CommitteememberWhereInputArgument
-  OR: [CommitteememberWhereInputArgument!]
-  amendmentSponsorships: AmendmentsponsorWhereInputArgument
-  committee: CommitteeWhereInputArgument
-  committeeId: IDWhereInputArgument
-  createdAt: DateTimeWhereInputArgument
-  createdPapers: ResolutionpaperWhereInputArgument
-  id: IDWhereInputArgument
-  managedByDelegator: BooleanWhereInputArgument
-  paperSponsorships: PapersponsorWhereInputArgument
-  present: BooleanWhereInputArgument
-  proposedAmendments: AmendmentWhereInputArgument
-  representation: RepresentationWhereInputArgument
-  representationId: IDWhereInputArgument
-  updatedAt: DateTimeWhereInputArgument
-  users: ConferenceuserWhereInputArgument
-  votingVotes: VotingvoteWhereInputArgument
-}
-
-enum CommitteestatusEnum {
-  FORMAL
-  INFORMAL
-  MODERATED_INFORMAL
-  PAUSE
-  SUSPENSION
 }
 
 type Conference {
@@ -614,29 +692,82 @@ type Conference {
   logoSvg: String
   managedByDelegator: Boolean!
 
-  """Get the conferenceMembers related to this conference"""
-  members(limit: Int, offset: Int, orderBy: ConferencememberOrderInputArgument, where: ConferencememberWhereInputArgument): [Conferencemember!]!
+  """Get the members related to this conference"""
+  members(limit: Int, offset: Int, orderBy: ConferenceMemberOrderInputArgument, where: ConferenceMemberWhereInputArgument): [ConferenceMember!]!
   pressWebsite: String
 
   """Get the representations related to this conference"""
   representations(limit: Int, offset: Int, orderBy: RepresentationOrderInputArgument, where: RepresentationWhereInputArgument): [Representation!]!
 
   """Get the requestTypes related to this conference"""
-  requestTypes(limit: Int, offset: Int, orderBy: RequesttypeOrderInputArgument, where: RequesttypeWhereInputArgument): [Requesttype!]!
+  requestTypes(limit: Int, offset: Int, orderBy: RequestTypeOrderInputArgument, where: RequestTypeWhereInputArgument): [RequestType!]!
   startDate: Date
   title: String!
 
   """
   Returns a conference member for each existent representation. Useful to display a non duplicated list of non state actors.
   """
-  uniqueConferenceMembers(where: ConferencememberWhereInputArgument): [Conferencemember!]!
+  uniqueConferenceMembers(where: ConferenceMemberWhereInputArgument): [ConferenceMember!]!
   updatedAt: DateTime
 
-  """Get the conferenceUsers related to this conference"""
-  users(limit: Int, offset: Int, orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): [Conferenceuser!]!
+  """Get the users related to this conference"""
+  users(limit: Int, offset: Int, orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): [ConferenceUser!]!
+}
+
+type ConferenceMember {
+  """Get the conference related to this conferenceMember"""
+  conference(orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): Conference
+  conferenceId: ID!
+  createdAt: DateTime!
+  id: ID!
+  managedByDelegator: Boolean!
+
+  """Get the representation related to this conferenceMember"""
+  representation(orderBy: RepresentationOrderInputArgument, where: RepresentationWhereInputArgument): Representation!
+  representationId: ID!
+
+  """Get the speakerOnList related to this conferenceMember"""
+  speakerOnList(limit: Int, offset: Int, orderBy: SpeakerOnListOrderInputArgument, where: SpeakerOnListWhereInputArgument): [SpeakerOnList!]!
+  updatedAt: DateTime
+
+  """Get the users related to this conferenceMember"""
+  users(limit: Int, offset: Int, orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): [ConferenceUser!]!
+}
+
+input ConferenceMemberOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: ConferenceMemberOrderInputArgument
+  conferenceId: SortingParameter
+  createdAt: SortingParameter
+  id: SortingParameter
+  managedByDelegator: SortingParameter
+  representationId: SortingParameter
+  updatedAt: SortingParameter
+}
+
+input ConferenceMemberWhereInputArgument {
+  AND: [ConferenceMemberWhereInputArgument!]
+  NOT: ConferenceMemberWhereInputArgument
+  OR: [ConferenceMemberWhereInputArgument!]
+  conference: ConferenceWhereInputArgument
+  conferenceId: IDWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  managedByDelegator: BooleanWhereInputArgument
+  representation: RepresentationWhereInputArgument
+  representationId: IDWhereInputArgument
+  speakerOnList: SpeakerOnListWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
+  users: ConferenceUserWhereInputArgument
 }
 
 input ConferenceOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: ConferenceOrderInputArgument
   createdAt: SortingParameter
   endDate: SortingParameter
   hasModeratedCaucus: SortingParameter
@@ -672,90 +803,23 @@ type ConferenceStats {
   votingAlignment: [VotingAlignmentStats!]!
 }
 
-input ConferenceWhereInputArgument {
-  AND: [ConferenceWhereInputArgument!]
-  NOT: ConferenceWhereInputArgument
-  OR: [ConferenceWhereInputArgument!]
-  committees: CommitteeWhereInputArgument
-  createdAt: DateTimeWhereInputArgument
-  endDate: DateWhereInputArgument
-  hasModeratedCaucus: BooleanWhereInputArgument
-  id: IDWhereInputArgument
-  location: StringWhereInputArgument
-  logoSvg: StringWhereInputArgument
-  managedByDelegator: BooleanWhereInputArgument
-  members: ConferencememberWhereInputArgument
-  pressWebsite: StringWhereInputArgument
-  representations: RepresentationWhereInputArgument
-  requestTypes: RequesttypeWhereInputArgument
-  startDate: DateWhereInputArgument
-  title: StringWhereInputArgument
-  updatedAt: DateTimeWhereInputArgument
-  users: ConferenceuserWhereInputArgument
-}
-
-type Conferencemember {
-  """Get the conferences related to this conferenceMember"""
-  conference(orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): Conference
-  conferenceId: ID!
-  createdAt: DateTime!
-  id: ID!
-  managedByDelegator: Boolean!
-
-  """Get the representations related to this conferenceMember"""
-  representation(orderBy: RepresentationOrderInputArgument, where: RepresentationWhereInputArgument): Representation!
-  representationId: ID!
-
-  """Get the speakerOnLists related to this conferenceMember"""
-  speakerOnList(limit: Int, offset: Int, orderBy: SpeakeronlistOrderInputArgument, where: SpeakeronlistWhereInputArgument): [Speakeronlist!]!
-  updatedAt: DateTime
-
-  """Get the conferenceUsers related to this conferenceMember"""
-  users(limit: Int, offset: Int, orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): [Conferenceuser!]!
-}
-
-input ConferencememberOrderInputArgument {
-  conferenceId: SortingParameter
-  createdAt: SortingParameter
-  id: SortingParameter
-  managedByDelegator: SortingParameter
-  representationId: SortingParameter
-  updatedAt: SortingParameter
-}
-
-input ConferencememberWhereInputArgument {
-  AND: [ConferencememberWhereInputArgument!]
-  NOT: ConferencememberWhereInputArgument
-  OR: [ConferencememberWhereInputArgument!]
-  conference: ConferenceWhereInputArgument
-  conferenceId: IDWhereInputArgument
-  createdAt: DateTimeWhereInputArgument
-  id: IDWhereInputArgument
-  managedByDelegator: BooleanWhereInputArgument
-  representation: RepresentationWhereInputArgument
-  representationId: IDWhereInputArgument
-  speakerOnList: SpeakeronlistWhereInputArgument
-  updatedAt: DateTimeWhereInputArgument
-  users: ConferenceuserWhereInputArgument
-}
-
-type Conferenceuser {
-  """Get the resolutionComments related to this conferenceUser"""
-  authoredComments(limit: Int, offset: Int, orderBy: ResolutioncommentOrderInputArgument, where: ResolutioncommentWhereInputArgument): [Resolutioncomment!]!
+type ConferenceUser {
+  """Get the authoredComments related to this conferenceUser"""
+  authoredComments(limit: Int, offset: Int, orderBy: ResolutionCommentOrderInputArgument, where: ResolutionCommentWhereInputArgument): [ResolutionComment!]!
   cardNumber: Int!
 
-  """Get the committeeMembers related to this conferenceUser"""
-  committeeMember(orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): Committeemember
+  """Get the committeeMember related to this conferenceUser"""
+  committeeMember(orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): CommitteeMember
   committeeMemberId: ID
 
-  """Get the conferences related to this conferenceUser"""
+  """Get the conference related to this conferenceUser"""
   conference(orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): Conference!
   conferenceId: ID!
 
-  """Get the conferenceMembers related to this conferenceUser"""
-  conferenceMember(orderBy: ConferencememberOrderInputArgument, where: ConferencememberWhereInputArgument): Conferencemember
+  """Get the conferenceMember related to this conferenceUser"""
+  conferenceMember(orderBy: ConferenceMemberOrderInputArgument, where: ConferenceMemberWhereInputArgument): ConferenceMember
   conferenceMemberId: ID
-  conferenceUserType: ConferenceusertypeEnum!
+  conferenceUserType: ConferenceUserTypeEnum!
   createdAt: DateTime!
   currentCheckedInSince: DateTime
   currentCommitteeId: String
@@ -764,26 +828,32 @@ type Conferenceuser {
   managedByDelegator: Boolean!
   name: String
 
-  """Get the paperEditors related to this conferenceUser"""
-  paperEditorships(limit: Int, offset: Int, orderBy: PapereditorOrderInputArgument, where: PapereditorWhereInputArgument): [Papereditor!]!
+  """Get the paperEditorships related to this conferenceUser"""
+  paperEditorships(limit: Int, offset: Int, orderBy: PaperEditorOrderInputArgument, where: PaperEditorWhereInputArgument): [PaperEditor!]!
 
   """Get the presenceEvents related to this conferenceUser"""
-  presenceEvents(limit: Int, offset: Int, orderBy: PresenceeventOrderInputArgument, where: PresenceeventWhereInputArgument): [Presenceevent!]!
+  presenceEvents(limit: Int, offset: Int, orderBy: PresenceEventOrderInputArgument, where: PresenceEventWhereInputArgument): [PresenceEvent!]!
 
   """Get the requests related to this conferenceUser"""
   requests(limit: Int, offset: Int, orderBy: RequestOrderInputArgument, where: RequestWhereInputArgument): [Request!]!
 
-  """Get the requests related to this conferenceUser"""
+  """Get the resolvedRequests related to this conferenceUser"""
   resolvedRequests(limit: Int, offset: Int, orderBy: RequestOrderInputArgument, where: RequestWhereInputArgument): [Request!]!
 
-  """Get the presenceEvents related to this conferenceUser"""
-  triggeredPresenceEvents(limit: Int, offset: Int, orderBy: PresenceeventOrderInputArgument, where: PresenceeventWhereInputArgument): [Presenceevent!]!
+  """Get the triggeredPresenceEvents related to this conferenceUser"""
+  triggeredPresenceEvents(limit: Int, offset: Int, orderBy: PresenceEventOrderInputArgument, where: PresenceEventWhereInputArgument): [PresenceEvent!]!
   updatedAt: DateTime
-  user: User
+
+  """Get the user related to this conferenceUser"""
+  user(orderBy: UserOrderInputArgument, where: UserWhereInputArgument): User
   userEmail: String
 }
 
-input ConferenceuserOrderInputArgument {
+input ConferenceUserOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: ConferenceUserOrderInputArgument
   cardNumber: SortingParameter
   committeeMemberId: SortingParameter
   conferenceId: SortingParameter
@@ -797,39 +867,73 @@ input ConferenceuserOrderInputArgument {
   userEmail: SortingParameter
 }
 
-input ConferenceuserWhereInputArgument {
-  AND: [ConferenceuserWhereInputArgument!]
-  NOT: ConferenceuserWhereInputArgument
-  OR: [ConferenceuserWhereInputArgument!]
-  authoredComments: ResolutioncommentWhereInputArgument
-  cardNumber: IntWhereInputArgument
-  committeeMember: CommitteememberWhereInputArgument
-  committeeMemberId: IDWhereInputArgument
-  conference: ConferenceWhereInputArgument
-  conferenceId: IDWhereInputArgument
-  conferenceMember: ConferencememberWhereInputArgument
-  conferenceMemberId: IDWhereInputArgument
-  conferenceUserType: ConferenceusertypeEnum
-  createdAt: DateTimeWhereInputArgument
-  id: IDWhereInputArgument
-  managedByDelegator: BooleanWhereInputArgument
-  name: StringWhereInputArgument
-  paperEditorships: PapereditorWhereInputArgument
-  presenceEvents: PresenceeventWhereInputArgument
-  requests: RequestWhereInputArgument
-  resolvedRequests: RequestWhereInputArgument
-  triggeredPresenceEvents: PresenceeventWhereInputArgument
-  updatedAt: DateTimeWhereInputArgument
-  user: UserWhereInputArgument
-  userEmail: StringWhereInputArgument
-}
-
-enum ConferenceusertypeEnum {
+enum ConferenceUserTypeEnum {
   ADMIN
   DELEGATE
   NON_STATE_ACTOR
   SPECTATOR
   TEAM
+}
+
+input ConferenceUserTypeEnumWhereInputArgument {
+  AND: [ConferenceUserTypeEnumWhereInputArgument!]
+  NOT: ConferenceUserTypeEnumWhereInputArgument
+  OR: [ConferenceUserTypeEnumWhereInputArgument!]
+  eq: ConferenceUserTypeEnum
+  in: [ConferenceUserTypeEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: ConferenceUserTypeEnum
+  notIn: [ConferenceUserTypeEnum!]
+}
+
+input ConferenceUserWhereInputArgument {
+  AND: [ConferenceUserWhereInputArgument!]
+  NOT: ConferenceUserWhereInputArgument
+  OR: [ConferenceUserWhereInputArgument!]
+  authoredComments: ResolutionCommentWhereInputArgument
+  cardNumber: IntWhereInputArgument
+  committeeMember: CommitteeMemberWhereInputArgument
+  committeeMemberId: IDWhereInputArgument
+  conference: ConferenceWhereInputArgument
+  conferenceId: IDWhereInputArgument
+  conferenceMember: ConferenceMemberWhereInputArgument
+  conferenceMemberId: IDWhereInputArgument
+  conferenceUserType: ConferenceUserTypeEnumWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  managedByDelegator: BooleanWhereInputArgument
+  name: StringWhereInputArgument
+  paperEditorships: PaperEditorWhereInputArgument
+  presenceEvents: PresenceEventWhereInputArgument
+  requests: RequestWhereInputArgument
+  resolvedRequests: RequestWhereInputArgument
+  triggeredPresenceEvents: PresenceEventWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
+  user: UserWhereInputArgument
+  userEmail: IDWhereInputArgument
+}
+
+input ConferenceWhereInputArgument {
+  AND: [ConferenceWhereInputArgument!]
+  NOT: ConferenceWhereInputArgument
+  OR: [ConferenceWhereInputArgument!]
+  committees: CommitteeWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  endDate: DateWhereInputArgument
+  hasModeratedCaucus: BooleanWhereInputArgument
+  id: IDWhereInputArgument
+  location: StringWhereInputArgument
+  logoSvg: StringWhereInputArgument
+  managedByDelegator: BooleanWhereInputArgument
+  members: ConferenceMemberWhereInputArgument
+  pressWebsite: StringWhereInputArgument
+  representations: RepresentationWhereInputArgument
+  requestTypes: RequestTypeWhereInputArgument
+  startDate: DateWhereInputArgument
+  title: StringWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
+  users: ConferenceUserWhereInputArgument
 }
 
 type ContraryStats {
@@ -840,23 +944,16 @@ type ContraryStats {
   totalVotes: Int!
 }
 
-"""
-A date string, such as 2007-12-03, compliant with the `full-date` format outlined in section 5.6 of the RFC 3339 profile of the ISO 8601 standard for representation of dates and times using the Gregorian calendar.
-"""
+"""A calendar date, YYYY-MM-DD"""
 scalar Date
 
-"""
-A date-time string at UTC, such as 2007-12-03T10:15:30Z, compliant with the `date-time` format outlined in section 5.6 of the RFC 3339 profile of the ISO 8601 standard for representation of dates and times using the Gregorian calendar.This scalar is serialized to a string in ISO 8601 format and parsed from a string in ISO 8601 format.
-"""
+"""A point in time, ISO 8601 text"""
 scalar DateTime
 
 input DateTimeWhereInputArgument {
   AND: [DateTimeWhereInputArgument!]
   NOT: DateTimeWhereInputArgument
   OR: [DateTimeWhereInputArgument!]
-  arrayContained: [DateTime!]
-  arrayContains: [DateTime!]
-  arrayOverlaps: [DateTime!]
   eq: DateTime
   gt: DateTime
   gte: DateTime
@@ -873,23 +970,37 @@ input DateWhereInputArgument {
   AND: [DateWhereInputArgument!]
   NOT: DateWhereInputArgument
   OR: [DateWhereInputArgument!]
-  arrayContained: [Date!]
-  arrayContains: [Date!]
-  arrayOverlaps: [Date!]
   eq: Date
   gt: Date
   gte: Date
-  ilike: String
   in: [Date!]
   isNotNull: Boolean
   isNull: Boolean
-  like: String
   lt: Date
   lte: Date
   ne: Date
-  notIlike: String
   notIn: [Date!]
-  notLike: String
+}
+
+"""
+A decimal number as text, e.g. "19.99", with every digit it has. Arguments also take numbers, which clients may have rounded.
+"""
+scalar Decimal @specifiedBy(url: "data:application/schema+json,%7B%22type%22:%22string%22,%22format%22:%22decimal%22%7D")
+
+input DecimalWhereInputArgument {
+  AND: [DecimalWhereInputArgument!]
+  NOT: DecimalWhereInputArgument
+  OR: [DecimalWhereInputArgument!]
+  eq: Decimal
+  gt: Decimal
+  gte: Decimal
+  in: [Decimal!]
+  isNotNull: Boolean
+  isNull: Boolean
+  lt: Decimal
+  lte: Decimal
+  ne: Decimal
+  notIn: [Decimal!]
 }
 
 type DelegationSpeakingStats {
@@ -904,31 +1015,24 @@ type DelegationSpeakingStats {
 }
 
 """
-A field whose value conforms to the standard internet email address format as specified in HTML Spec: https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address. Lowercased.
+An email address as the HTML standard defines it (https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address). Lowercased.
 """
-scalar EmailAddress @specifiedBy(url: "https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address")
+scalar EmailAddress @specifiedBy(url: "data:application/schema+json,%7B%22type%22:%22string%22%7D")
 
 input FloatWhereInputArgument {
   AND: [FloatWhereInputArgument!]
   NOT: FloatWhereInputArgument
   OR: [FloatWhereInputArgument!]
-  arrayContained: [Float!]
-  arrayContains: [Float!]
-  arrayOverlaps: [Float!]
   eq: Float
   gt: Float
   gte: Float
-  ilike: String
   in: [Float!]
   isNotNull: Boolean
   isNull: Boolean
-  like: String
   lt: Float
   lte: Float
   ne: Float
-  notIlike: String
   notIn: [Float!]
-  notLike: String
 }
 
 type HeartbeatStats {
@@ -942,23 +1046,12 @@ input IDWhereInputArgument {
   AND: [IDWhereInputArgument!]
   NOT: IDWhereInputArgument
   OR: [IDWhereInputArgument!]
-  arrayContained: [ID!]
-  arrayContains: [ID!]
-  arrayOverlaps: [ID!]
   eq: ID
-  gt: ID
-  gte: ID
-  ilike: String
   in: [ID!]
   isNotNull: Boolean
   isNull: Boolean
-  like: String
-  lt: ID
-  lte: ID
   ne: ID
-  notIlike: String
   notIn: [ID!]
-  notLike: String
 }
 
 """
@@ -1014,7 +1107,7 @@ input ImportDataConferenceMember {
 input ImportDataConferenceUser {
   committeeMemberId: ID
   conferenceMemberId: ID
-  conferenceUserType: ConferenceusertypeEnum!
+  conferenceUserType: ConferenceUserTypeEnum!
   id: ID
   name: String
   userEmail: String!
@@ -1026,8 +1119,8 @@ input ImportDataRepresentation {
   icon: String
   id: ID!
   name: String
-  regionalGroup: RegionalgroupEnum
-  representationType: RepresentationtypeEnum!
+  regionalGroup: RegionalGroupEnum
+  representationType: RepresentationTypeEnum!
 }
 
 input ImportDataRequestType {
@@ -1038,7 +1131,7 @@ input ImportDataRequestType {
   name: String!
 }
 
-type Instancelink {
+type InstanceLink {
   createdAt: DateTime!
   id: ID!
   lastError: String
@@ -1049,7 +1142,11 @@ type Instancelink {
   updatedAt: DateTime
 }
 
-input InstancelinkOrderInputArgument {
+input InstanceLinkOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: InstanceLinkOrderInputArgument
   createdAt: SortingParameter
   id: SortingParameter
   lastError: SortingParameter
@@ -1060,10 +1157,10 @@ input InstancelinkOrderInputArgument {
   updatedAt: SortingParameter
 }
 
-input InstancelinkWhereInputArgument {
-  AND: [InstancelinkWhereInputArgument!]
-  NOT: InstancelinkWhereInputArgument
-  OR: [InstancelinkWhereInputArgument!]
+input InstanceLinkWhereInputArgument {
+  AND: [InstanceLinkWhereInputArgument!]
+  NOT: InstanceLinkWhereInputArgument
+  OR: [InstanceLinkWhereInputArgument!]
   createdAt: DateTimeWhereInputArgument
   id: IDWhereInputArgument
   lastError: StringWhereInputArgument
@@ -1078,37 +1175,25 @@ input IntWhereInputArgument {
   AND: [IntWhereInputArgument!]
   NOT: IntWhereInputArgument
   OR: [IntWhereInputArgument!]
-  arrayContained: [Int!]
-  arrayContains: [Int!]
-  arrayOverlaps: [Int!]
   eq: Int
   gt: Int
   gte: Int
-  ilike: String
   in: [Int!]
   isNotNull: Boolean
   isNull: Boolean
-  like: String
   lt: Int
   lte: Int
   ne: Int
-  notIlike: String
   notIn: [Int!]
-  notLike: String
 }
 
-"""
-The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
-"""
-scalar JSON @specifiedBy(url: "http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf")
+"""Any JSON value"""
+scalar JSON
 
 input JSONWhereInputArgument {
   AND: [JSONWhereInputArgument!]
   NOT: JSONWhereInputArgument
   OR: [JSONWhereInputArgument!]
-  arrayContained: [JSON!]
-  arrayContains: [JSON!]
-  arrayOverlaps: [JSON!]
   eq: JSON
   in: [JSON!]
   isNotNull: Boolean
@@ -1122,9 +1207,6 @@ type ListTypeSpeakingEntry {
   speechCount: Int!
   totalSeconds: Int!
 }
-
-"""The locale in the format of a BCP 47 (RFC 5646) standard string"""
-scalar Locale
 
 type LongestSpeechToday {
   committeeAbbreviation: String!
@@ -1169,29 +1251,29 @@ type MissionControlRegionSpeakingEntry {
 
 type Mutation {
   acceptAmendment(consensus: Boolean, id: ID!): Amendment!
-  addAmendmentSponsor(amendmentId: ID!, committeeMemberId: ID, id: ID): Amendmentsponsor!
-  addPaperEditor(conferenceUserId: ID!, id: ID, paperId: ID!): Papereditor!
-  addPaperSponsor(committeeMemberId: ID, id: ID, paperId: ID!): Papersponsor!
-  addSpeakerOnList(committeeMemberId: ID, conferenceMemberId: ID, id: ID, position: Int, speakersListId: ID!): Speakeronlist!
-  castDeviceVote(committeeMemberId: ID, id: ID, sessionId: ID!, vote: VotechoiceEnum!): Votingvote!
-  clearSpeakersList(id: ID!): Speakerslist!
+  addAmendmentSponsor(amendmentId: ID!, committeeMemberId: ID, id: ID): AmendmentSponsor!
+  addPaperEditor(conferenceUserId: ID!, id: ID, paperId: ID!): PaperEditor!
+  addPaperSponsor(committeeMemberId: ID, id: ID, paperId: ID!): PaperSponsor!
+  addSpeakerOnList(committeeMemberId: ID, conferenceMemberId: ID, id: ID, position: Int, speakersListId: ID!): SpeakerOnList!
+  castDeviceVote(committeeMemberId: ID, id: ID, sessionId: ID!, vote: VoteChoiceEnum!): VotingVote!
+  clearSpeakersList(id: ID!): SpeakersList!
   completeRollCallSession(id: ID!): Boolean!
-  completeVotingSession(id: ID!, outcome: VotingoutcomeEnum): Boolean!
-  concludeResolutionPaperVote(paperId: ID!, votingSessionId: ID!): Resolutionpaper!
-  createAgendaItem(commentListId: ID, committeeId: ID!, id: ID, speakersListId: ID, title: String!): Agendaitem!
-  createAmendment(id: ID, newContent: String, paperId: ID!, proposerCommitteeMemberId: ID, status: AmendmentstatusEnum, targetClauseId: String, targetOperativeIndex: Int, targetPosition: Int, type: AmendmenttypeEnum!): Amendment!
+  completeVotingSession(id: ID!, outcome: VotingOutcomeEnum): Boolean!
+  concludeResolutionPaperVote(paperId: ID!, votingSessionId: ID!): ResolutionPaper!
+  createAgendaItem(commentListId: ID, committeeId: ID!, id: ID, speakersListId: ID, title: String!): AgendaItem!
+  createAmendment(id: ID, newContent: String, paperId: ID!, proposerCommitteeMemberId: ID, status: AmendmentStatusEnum, targetClauseId: String, targetOperativeIndex: Int, targetPosition: Int, type: AmendmentTypeEnum!): Amendment!
   createCommittee(abbreviation: String!, conferenceId: ID!, id: ID, name: String!): Committee!
-  createCommitteeMember(committeeId: ID!, id: ID, representationId: ID!): Committeemember!
-  createConferenceMember(conferenceId: ID!, id: ID, representationId: ID!): Conferencemember!
-  createConferenceUser(conferenceId: ID!, conferenceUserType: ConferenceusertypeEnum!, id: ID, name: String, userEmail: String!): Conferenceuser!
+  createCommitteeMember(committeeId: ID!, id: ID, representationId: ID!): CommitteeMember!
+  createConferenceMember(conferenceId: ID!, id: ID, representationId: ID!): ConferenceMember!
+  createConferenceUser(conferenceId: ID!, conferenceUserType: ConferenceUserTypeEnum!, id: ID, name: String, userEmail: String!): ConferenceUser!
   createManualRequest(committeeId: ID!, committeeMemberId: ID, conferenceMemberId: ID, id: ID, requestTypeId: ID!): Request!
-  createManualSnapshot(id: ID, paperId: ID!): Papercontentsnapshot!
-  createPaperShareCode(id: ID, paperId: ID!, permission: SharecodepermissionEnum!): Papersharecode!
-  createRepresentation(alpha2Code: String, alpha3Code: String, conferenceId: ID!, icon: String, id: ID, name: String, type: RepresentationtypeEnum!): Representation!
+  createManualSnapshot(id: ID, paperId: ID!): PaperContentSnapshot!
+  createPaperShareCode(id: ID, paperId: ID!, permission: ShareCodePermissionEnum!): PaperShareCode!
+  createRepresentation(alpha2Code: String, alpha3Code: String, conferenceId: ID!, icon: String, id: ID, name: String, type: RepresentationTypeEnum!): Representation!
   createRequest(committeeId: ID!, id: ID, requestTypeId: ID!): Request!
-  createRequestType(conferenceId: ID!, delegatesOnly: Boolean, icon: String, id: ID, name: String!, showOnPresentation: Boolean): Requesttype!
-  createResolutionComment(clauseId: String, content: String!, id: ID, paperId: ID!, parentCommentId: ID, visibility: CommentvisibilityEnum): Resolutioncomment!
-  createResolutionPaper(agendaItemId: ID!, committeeId: ID!, creatorCommitteeMemberId: ID, id: ID, status: PaperstatusEnum, title: String): Resolutionpaper!
+  createRequestType(conferenceId: ID!, delegatesOnly: Boolean, icon: String, id: ID, name: String!, showOnPresentation: Boolean): RequestType!
+  createResolutionComment(clauseId: String, content: String!, id: ID, paperId: ID!, parentCommentId: ID, visibility: CommentVisibilityEnum): ResolutionComment!
+  createResolutionPaper(agendaItemId: ID!, committeeId: ID!, creatorCommitteeMemberId: ID, id: ID, status: PaperStatusEnum, title: String): ResolutionPaper!
   deleteAmendment(id: ID!): Boolean!
   deleteCommittee(id: ID!): Boolean!
   deleteCommitteeMember(id: ID!): Boolean!
@@ -1199,20 +1281,20 @@ type Mutation {
   deleteConferenceMember(id: ID!): Boolean!
   deleteConferenceUser(id: ID!): Boolean!
   deletePaperShareCode(id: ID!): Boolean!
-  deletePresenceEvent(id: ID!): Presenceevent!
+  deletePresenceEvent(id: ID!): PresenceEvent!
   deleteRepresentation(id: ID!): Boolean!
   deleteRequestType(id: ID!): Boolean!
   deleteResolutionComment(id: ID!): Boolean!
   deleteResolutionPaper(id: ID!): Boolean!
   importDelegatorConference(data: ImportData!): Conference!
-  insertPresenceEvent(committeeId: ID!, conferenceUserId: ID!, id: ID, markerType: PresenceeventmarkerEnum, note: String, present: Boolean!, timestamp: DateTime): Presenceevent!
+  insertPresenceEvent(committeeId: ID!, conferenceUserId: ID!, id: ID, markerType: PresenceEventMarkerEnum, note: String, present: Boolean!, timestamp: DateTime): PresenceEvent!
 
   """
   The printable cards of a conference's NSAs, all or the given ones, signed by this instance (admins). Without the people synced from DELEGATOR, which prints theirs. A mutation so no cache hands back old codes; it writes nothing.
   """
   issueNsaCards(conferenceId: ID!, conferenceUserIds: [ID!]): [NsaCard!]!
-  linkOperativeClauseVote(clauseId: String!, id: ID, paperId: ID!, votingSessionId: ID!): Operativeclausevote!
-  moveSpeakerToPosition(id: ID!, position: Int!): Speakeronlist!
+  linkOperativeClauseVote(clauseId: String!, id: ID, paperId: ID!, votingSessionId: ID!): OperativeClauseVote!
+  moveSpeakerToPosition(id: ID!, position: Int!): SpeakerOnList!
   recordNsaCheckIn(
     """A scanned nametag or NSA card; verified here again."""
     code: String
@@ -1221,7 +1303,7 @@ type Mutation {
     """The NSA picked by name, when the code does not scan."""
     conferenceUserId: ID
     id: ID
-  ): Presenceevent!
+  ): PresenceEvent!
   recordNsaCheckOut(
     """A scanned nametag or NSA card; verified here again."""
     code: String
@@ -1230,13 +1312,13 @@ type Mutation {
     """The NSA picked by name, when the code does not scan."""
     conferenceUserId: ID
     id: ID
-  ): Presenceevent!
+  ): PresenceEvent!
   redeemPaperShareCode(code: String!): Boolean!
   rejectAmendment(id: ID!): Amendment!
   removeAmendmentSponsor(id: ID!): Boolean!
   removePaperEditor(id: ID!): Boolean!
   removePaperSponsor(id: ID!): Boolean!
-  removeSpeakerOnList(speakerOnListId: ID!): Speakerslist!
+  removeSpeakerOnList(speakerOnListId: ID!): SpeakersList!
 
   """
   A new card for a lost one: raises the NSA's card number, so the earlier cards stop scanning (admins).
@@ -1253,30 +1335,30 @@ type Mutation {
   """
   requestRemoteLinkSync: Boolean!
   resolveRequest(id: ID!): Request!
-  restorePaperFromSnapshot(snapshotId: ID!): Papercontentsnapshot!
-  selfAddToSpeakersList(id: ID, speakersListId: ID!): Speakeronlist!
-  selfRemoveFromSpeakersList(speakersListId: ID!): Speakerslist!
+  restorePaperFromSnapshot(snapshotId: ID!): PaperContentSnapshot!
+  selfAddToSpeakersList(id: ID, speakersListId: ID!): SpeakerOnList!
+  selfRemoveFromSpeakersList(speakersListId: ID!): SpeakersList!
   setActiveAmendment(amendmentId: ID, committeeId: ID!): Committee!
   setActiveDraftResolution(committeeId: ID!, paperId: ID): Committee!
   setCommitteeResolutionToggles(amendmentSponsoringOpen: Boolean, amendmentSubmissionOpen: Boolean, committeeId: ID!, currentOperativeIndex: Int, supportReevaluationOpen: Boolean): Committee!
-  setPresenceForCommitteeMembers(ids: [ID!]!, present: Boolean!, rollCallSessionId: ID): [Committeemember!]!
-  setRollCallSessionIndex(currentMemberIndex: Int!, id: ID!): Rollcallsession!
-  setVoteForMember(committeeMemberId: ID!, id: ID, sessionId: ID!, vote: VotechoiceEnum!): Votingvote!
-  startRollCallSession(committeeId: ID!, id: ID): Rollcallsession!
-  startVotingSession(committeeId: ID!, currentStage: VotingstageEnum, deviceVotingWindowSeconds: Int, id: ID, majority: VotingmajoritytypeEnum!, majorityAmount: Int!, mode: VotingmodeEnum!, voteName: String, withAbstentions: Boolean!): Votingsession!
+  setPresenceForCommitteeMembers(ids: [ID!]!, present: Boolean!, rollCallSessionId: ID): [CommitteeMember!]!
+  setRollCallSessionIndex(currentMemberIndex: Int!, id: ID!): RollCallSession!
+  setVoteForMember(committeeMemberId: ID!, id: ID, sessionId: ID!, vote: VoteChoiceEnum!): VotingVote!
+  startRollCallSession(committeeId: ID!, id: ID): RollCallSession!
+  startVotingSession(committeeId: ID!, currentStage: VotingStageEnum, deviceVotingWindowSeconds: Int, id: ID, majority: VotingMajorityTypeEnum!, majorityAmount: Int!, mode: VotingModeEnum!, voteName: String, withAbstentions: Boolean!): VotingSession!
   submitAmendment(id: ID!): Amendment!
   unlinkOperativeClauseVote(clauseId: String!, paperId: ID!): Boolean!
-  updateAmendmentReviewItem(aiObsolete: Boolean, aiObsoleteReason: String, aiRewriteReason: String, aiRewriteSuggestion: String, phase: AmendmentreviewphaseEnum, reviewItemId: ID!, verdictObsolete: Boolean, verdictRewrite: String): Boolean!
-  updateCommittee(abbreviation: String, activeAgendaItemId: ID, allowDelegationsToAddThemselvesToSpeakersList: Boolean, allowRequests: Boolean, displayRegionalGroups: Boolean, id: ID!, name: String, presentationLayout: String, presentationResolutionFontSize: Int, presentationRootFontSize: Int, presentationShowRequests: Boolean, showWhiteboard: Boolean, stateOfDebate: String, status: CommitteestatusEnum, statusHeadline: String, statusUntil: DateTime, whiteboardContent: String): Committee!
+  updateAmendmentReviewItem(aiObsolete: Boolean, aiObsoleteReason: String, aiRewriteReason: String, aiRewriteSuggestion: String, phase: AmendmentReviewPhaseEnum, reviewItemId: ID!, verdictObsolete: Boolean, verdictRewrite: String): Boolean!
+  updateCommittee(abbreviation: String, activeAgendaItemId: ID, allowDelegationsToAddThemselvesToSpeakersList: Boolean, allowRequests: Boolean, displayRegionalGroups: Boolean, id: ID!, name: String, presentationLayout: String, presentationResolutionFontSize: Int, presentationRootFontSize: Int, presentationShowRequests: Boolean, showWhiteboard: Boolean, stateOfDebate: String, status: CommitteeStatusEnum, statusHeadline: String, statusUntil: DateTime, whiteboardContent: String): Committee!
   updateConference(endDate: Date, hasModeratedCaucus: Boolean, id: ID!, location: String, logoSvg: String, pressWebsite: String, startDate: Date, title: String): Conference!
-  updateConferenceUser(committeeMemberId: ID, conferenceMemberId: ID, conferenceUserType: ConferenceusertypeEnum!, id: ID!, name: String): Conferenceuser!
-  updatePresenceEvent(committeeId: ID, id: ID!, note: String, present: Boolean, timestamp: DateTime): Presenceevent!
-  updateRequestType(delegatesOnly: Boolean, enabled: Boolean, icon: String, id: ID!, name: String, priority: Int, showOnPresentation: Boolean): Requesttype!
-  updateResolutionComment(content: String!, id: ID!): Resolutioncomment!
-  updateResolutionPaper(deployConfetti: Boolean, documentNumber: String, id: ID!, status: PaperstatusEnum, title: String): Resolutionpaper!
-  updateSpeakerOnList(id: ID!, overwriteName: String): Speakeronlist!
-  updateSpeakersList(id: ID!, isClosed: Boolean, phase: SpeakerslistphaseEnum, speakingTime: Int, startTimestamp: DateTime, stopTimer: Boolean = false, timeLeft: Int): Speakerslist!
-  updateVotingSession(currentMemberIndex: Int, currentStage: VotingstageEnum, id: ID!, votesAbstain: Int, votesCon: Int, votesPro: Int): Votingsession!
+  updateConferenceUser(committeeMemberId: ID, conferenceMemberId: ID, conferenceUserType: ConferenceUserTypeEnum!, id: ID!, name: String): ConferenceUser!
+  updatePresenceEvent(committeeId: ID, id: ID!, note: String, present: Boolean, timestamp: DateTime): PresenceEvent!
+  updateRequestType(delegatesOnly: Boolean, enabled: Boolean, icon: String, id: ID!, name: String, priority: Int, showOnPresentation: Boolean): RequestType!
+  updateResolutionComment(content: String!, id: ID!): ResolutionComment!
+  updateResolutionPaper(deployConfetti: Boolean, documentNumber: String, id: ID!, status: PaperStatusEnum, title: String): ResolutionPaper!
+  updateSpeakerOnList(id: ID!, overwriteName: String): SpeakerOnList!
+  updateSpeakersList(id: ID!, isClosed: Boolean, phase: SpeakersListPhaseEnum, speakingTime: Int, startTimestamp: DateTime, stopTimer: Boolean, timeLeft: Int): SpeakersList!
+  updateVotingSession(currentMemberIndex: Int, currentStage: VotingStageEnum, id: ID!, votesAbstain: Int, votesCon: Int, votesPro: Int): VotingSession!
   withdrawRequest(id: ID!): Request!
 }
 
@@ -1291,22 +1373,26 @@ type NsaCard {
   nsaName: String
 }
 
-type Operativeclausevote {
-  clauseId: ID!
+type OperativeClauseVote {
+  clauseId: String!
   createdAt: DateTime!
   id: ID!
 
-  """Get the resolutionPapers related to this operativeClauseVote"""
-  paper(orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): Resolutionpaper!
+  """Get the paper related to this operativeClauseVote"""
+  paper(orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): ResolutionPaper!
   paperId: ID!
   updatedAt: DateTime
 
-  """Get the votingSessions related to this operativeClauseVote"""
-  vote(orderBy: VotingsessionOrderInputArgument, where: VotingsessionWhereInputArgument): Votingsession!
+  """Get the vote related to this operativeClauseVote"""
+  vote(orderBy: VotingSessionOrderInputArgument, where: VotingSessionWhereInputArgument): VotingSession!
   votingSessionId: ID!
 }
 
-input OperativeclausevoteOrderInputArgument {
+input OperativeClauseVoteOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: OperativeClauseVoteOrderInputArgument
   clauseId: SortingParameter
   createdAt: SortingParameter
   id: SortingParameter
@@ -1315,18 +1401,157 @@ input OperativeclausevoteOrderInputArgument {
   votingSessionId: SortingParameter
 }
 
-input OperativeclausevoteWhereInputArgument {
-  AND: [OperativeclausevoteWhereInputArgument!]
-  NOT: OperativeclausevoteWhereInputArgument
-  OR: [OperativeclausevoteWhereInputArgument!]
-  clauseId: IDWhereInputArgument
+input OperativeClauseVoteWhereInputArgument {
+  AND: [OperativeClauseVoteWhereInputArgument!]
+  NOT: OperativeClauseVoteWhereInputArgument
+  OR: [OperativeClauseVoteWhereInputArgument!]
+  clauseId: StringWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   id: IDWhereInputArgument
-  paper: ResolutionpaperWhereInputArgument
+  paper: ResolutionPaperWhereInputArgument
   paperId: IDWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
-  vote: VotingsessionWhereInputArgument
+  vote: VotingSessionWhereInputArgument
   votingSessionId: IDWhereInputArgument
+}
+
+type PaperContentSnapshot {
+  content: String!
+  createdAt: DateTime!
+  id: ID!
+
+  """Get the paper related to this paperContentSnapshot"""
+  paper(orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): ResolutionPaper!
+  paperId: ID!
+  trigger: SnapshotTriggerEnum!
+  updatedAt: DateTime
+}
+
+input PaperContentSnapshotOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: PaperContentSnapshotOrderInputArgument
+  content: SortingParameter
+  createdAt: SortingParameter
+  id: SortingParameter
+  paperId: SortingParameter
+  trigger: SortingParameter
+  updatedAt: SortingParameter
+}
+
+input PaperContentSnapshotWhereInputArgument {
+  AND: [PaperContentSnapshotWhereInputArgument!]
+  NOT: PaperContentSnapshotWhereInputArgument
+  OR: [PaperContentSnapshotWhereInputArgument!]
+  content: StringWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  paper: ResolutionPaperWhereInputArgument
+  paperId: IDWhereInputArgument
+  trigger: SnapshotTriggerEnumWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
+}
+
+type PaperEditor {
+  """Get the conferenceUser related to this paperEditor"""
+  conferenceUser(orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): ConferenceUser!
+  conferenceUserId: ID!
+  createdAt: DateTime!
+  id: ID!
+
+  """Get the paper related to this paperEditor"""
+  paper(orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): ResolutionPaper!
+  paperId: ID!
+  updatedAt: DateTime
+}
+
+input PaperEditorOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: PaperEditorOrderInputArgument
+  conferenceUserId: SortingParameter
+  createdAt: SortingParameter
+  id: SortingParameter
+  paperId: SortingParameter
+  updatedAt: SortingParameter
+}
+
+input PaperEditorWhereInputArgument {
+  AND: [PaperEditorWhereInputArgument!]
+  NOT: PaperEditorWhereInputArgument
+  OR: [PaperEditorWhereInputArgument!]
+  conferenceUser: ConferenceUserWhereInputArgument
+  conferenceUserId: IDWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  paper: ResolutionPaperWhereInputArgument
+  paperId: IDWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
+}
+
+type PaperShareCode {
+  code: String!
+  createdAt: DateTime!
+  id: ID!
+
+  """Get the paper related to this paperShareCode"""
+  paper(orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): ResolutionPaper!
+  paperId: ID!
+  permission: ShareCodePermissionEnum!
+  updatedAt: DateTime
+}
+
+input PaperShareCodeOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: PaperShareCodeOrderInputArgument
+  code: SortingParameter
+  createdAt: SortingParameter
+  id: SortingParameter
+  paperId: SortingParameter
+  permission: SortingParameter
+  updatedAt: SortingParameter
+}
+
+input PaperShareCodeWhereInputArgument {
+  AND: [PaperShareCodeWhereInputArgument!]
+  NOT: PaperShareCodeWhereInputArgument
+  OR: [PaperShareCodeWhereInputArgument!]
+  code: StringWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  paper: ResolutionPaperWhereInputArgument
+  paperId: IDWhereInputArgument
+  permission: ShareCodePermissionEnumWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
+}
+
+type PaperSponsor {
+  """Get the committeeMember related to this paperSponsor"""
+  committeeMember(orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): CommitteeMember!
+  committeeMemberId: ID!
+  createdAt: DateTime!
+  id: ID!
+
+  """Get the paper related to this paperSponsor"""
+  paper(orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): ResolutionPaper!
+  paperId: ID!
+  updatedAt: DateTime
+}
+
+input PaperSponsorOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: PaperSponsorOrderInputArgument
+  committeeMemberId: SortingParameter
+  createdAt: SortingParameter
+  id: SortingParameter
+  paperId: SortingParameter
+  updatedAt: SortingParameter
 }
 
 type PaperSponsorStats {
@@ -1336,143 +1561,20 @@ type PaperSponsorStats {
   sponsorships: Int!
 }
 
-type Papercontentsnapshot {
-  content: String!
-  createdAt: DateTime!
-  id: ID!
-
-  """Get the resolutionPapers related to this paperContentSnapshot"""
-  paper(orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): Resolutionpaper!
-  paperId: ID!
-  trigger: SnapshottriggerEnum!
-  updatedAt: DateTime
-}
-
-input PapercontentsnapshotOrderInputArgument {
-  content: SortingParameter
-  createdAt: SortingParameter
-  id: SortingParameter
-  paperId: SortingParameter
-  trigger: SortingParameter
-  updatedAt: SortingParameter
-}
-
-input PapercontentsnapshotWhereInputArgument {
-  AND: [PapercontentsnapshotWhereInputArgument!]
-  NOT: PapercontentsnapshotWhereInputArgument
-  OR: [PapercontentsnapshotWhereInputArgument!]
-  content: StringWhereInputArgument
-  createdAt: DateTimeWhereInputArgument
-  id: IDWhereInputArgument
-  paper: ResolutionpaperWhereInputArgument
-  paperId: IDWhereInputArgument
-  trigger: SnapshottriggerEnum
-  updatedAt: DateTimeWhereInputArgument
-}
-
-type Papereditor {
-  """Get the conferenceUsers related to this paperEditor"""
-  conferenceUser(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser!
-  conferenceUserId: ID!
-  createdAt: DateTime!
-  id: ID!
-
-  """Get the resolutionPapers related to this paperEditor"""
-  paper(orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): Resolutionpaper!
-  paperId: ID!
-  updatedAt: DateTime
-}
-
-input PapereditorOrderInputArgument {
-  conferenceUserId: SortingParameter
-  createdAt: SortingParameter
-  id: SortingParameter
-  paperId: SortingParameter
-  updatedAt: SortingParameter
-}
-
-input PapereditorWhereInputArgument {
-  AND: [PapereditorWhereInputArgument!]
-  NOT: PapereditorWhereInputArgument
-  OR: [PapereditorWhereInputArgument!]
-  conferenceUser: ConferenceuserWhereInputArgument
-  conferenceUserId: IDWhereInputArgument
-  createdAt: DateTimeWhereInputArgument
-  id: IDWhereInputArgument
-  paper: ResolutionpaperWhereInputArgument
-  paperId: IDWhereInputArgument
-  updatedAt: DateTimeWhereInputArgument
-}
-
-type Papersharecode {
-  code: String!
-  createdAt: DateTime!
-  id: ID!
-
-  """Get the resolutionPapers related to this paperShareCode"""
-  paper(orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): Resolutionpaper!
-  paperId: ID!
-  permission: SharecodepermissionEnum!
-  updatedAt: DateTime
-}
-
-input PapersharecodeOrderInputArgument {
-  code: SortingParameter
-  createdAt: SortingParameter
-  id: SortingParameter
-  paperId: SortingParameter
-  permission: SortingParameter
-  updatedAt: SortingParameter
-}
-
-input PapersharecodeWhereInputArgument {
-  AND: [PapersharecodeWhereInputArgument!]
-  NOT: PapersharecodeWhereInputArgument
-  OR: [PapersharecodeWhereInputArgument!]
-  code: StringWhereInputArgument
-  createdAt: DateTimeWhereInputArgument
-  id: IDWhereInputArgument
-  paper: ResolutionpaperWhereInputArgument
-  paperId: IDWhereInputArgument
-  permission: SharecodepermissionEnum
-  updatedAt: DateTimeWhereInputArgument
-}
-
-type Papersponsor {
-  """Get the committeeMembers related to this paperSponsor"""
-  committeeMember(orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): Committeemember!
-  committeeMemberId: ID!
-  createdAt: DateTime!
-  id: ID!
-
-  """Get the resolutionPapers related to this paperSponsor"""
-  paper(orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): Resolutionpaper!
-  paperId: ID!
-  updatedAt: DateTime
-}
-
-input PapersponsorOrderInputArgument {
-  committeeMemberId: SortingParameter
-  createdAt: SortingParameter
-  id: SortingParameter
-  paperId: SortingParameter
-  updatedAt: SortingParameter
-}
-
-input PapersponsorWhereInputArgument {
-  AND: [PapersponsorWhereInputArgument!]
-  NOT: PapersponsorWhereInputArgument
-  OR: [PapersponsorWhereInputArgument!]
-  committeeMember: CommitteememberWhereInputArgument
+input PaperSponsorWhereInputArgument {
+  AND: [PaperSponsorWhereInputArgument!]
+  NOT: PaperSponsorWhereInputArgument
+  OR: [PaperSponsorWhereInputArgument!]
+  committeeMember: CommitteeMemberWhereInputArgument
   committeeMemberId: IDWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   id: IDWhereInputArgument
-  paper: ResolutionpaperWhereInputArgument
+  paper: ResolutionPaperWhereInputArgument
   paperId: IDWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
 }
 
-enum PaperstatusEnum {
+enum PaperStatusEnum {
   AMENDMENT_PHASE
   DRAFT_RESOLUTION
   FINAL
@@ -1481,10 +1583,22 @@ enum PaperstatusEnum {
   WORKING_PAPER
 }
 
+input PaperStatusEnumWhereInputArgument {
+  AND: [PaperStatusEnumWhereInputArgument!]
+  NOT: PaperStatusEnumWhereInputArgument
+  OR: [PaperStatusEnumWhereInputArgument!]
+  eq: PaperStatusEnum
+  in: [PaperStatusEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: PaperStatusEnum
+  notIn: [PaperStatusEnum!]
+}
+
 """
-A person's name. Unicode letters from any script are allowed, along with space, apostrophe, hyphen and period as separators between name parts. The value is Unicode NFC normalized, has invisible/control characters stripped, has its whitespace collapsed, and has unambiguous typos (typographic apostrophe or dash variants, spaces around a hyphen, a doubled or stray leading/trailing hyphen/apostrophe) silently corrected rather than rejected.
+A person's name. Unicode letters from any script, with space, apostrophe, hyphen and period between name parts. NFC normalized, invisible characters stripped, whitespace collapsed, typographic apostrophes and dashes corrected.
 """
-scalar PersonName
+scalar PersonName @specifiedBy(url: "data:application/schema+json,%7B%22type%22:%22string%22%7D")
 
 type PersonalActivityStats {
   amendmentsAccepted: Int!
@@ -1523,34 +1637,57 @@ type PersonalVotingStats {
 }
 
 """
-A phone number, validated using real per-country validity rules and represented as a parsed libphonenumber-js PhoneNumber. On the wire it is transported as the E.164 format (https://en.wikipedia.org/wiki/E.164), e.g. +4915123456789. The country calling code is required.
+A phone number, validated with real per-country rules and sent as E.164 (https://en.wikipedia.org/wiki/E.164), e.g. +4915123456789. The country calling code is required.
 """
-scalar PhoneNumber
+scalar PhoneNumber @specifiedBy(url: "data:application/schema+json,%7B%22type%22:%22string%22%7D")
 
-type Presenceevent {
-  """Get the committees related to this presenceEvent"""
+type PresenceEvent {
+  """Get the committee related to this presenceEvent"""
   committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee!
   committeeId: ID!
 
-  """Get the conferenceUsers related to this presenceEvent"""
-  conferenceUser(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser!
+  """Get the conferenceUser related to this presenceEvent"""
+  conferenceUser(orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): ConferenceUser!
   conferenceUserId: ID!
   id: ID!
   note: String
   present: Boolean!
 
-  """Get the rollCallSessions related to this presenceEvent"""
-  rollCallSession(orderBy: RollcallsessionOrderInputArgument, where: RollcallsessionWhereInputArgument): Rollcallsession
+  """Get the rollCallSession related to this presenceEvent"""
+  rollCallSession(orderBy: RollCallSessionOrderInputArgument, where: RollCallSessionWhereInputArgument): RollCallSession
   rollCallSessionId: ID
   timestamp: DateTime!
 
-  """Get the conferenceUsers related to this presenceEvent"""
-  triggeredBy(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser
+  """Get the triggeredBy related to this presenceEvent"""
+  triggeredBy(orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): ConferenceUser
   triggeredByConferenceUserId: ID
-  type: PresenceeventmarkerEnum!
+  type: PresenceEventMarkerEnum!
 }
 
-input PresenceeventOrderInputArgument {
+enum PresenceEventMarkerEnum {
+  AUTO_SWITCH
+  MANUAL
+  NSA_SCAN
+  ROLL_CALL
+}
+
+input PresenceEventMarkerEnumWhereInputArgument {
+  AND: [PresenceEventMarkerEnumWhereInputArgument!]
+  NOT: PresenceEventMarkerEnumWhereInputArgument
+  OR: [PresenceEventMarkerEnumWhereInputArgument!]
+  eq: PresenceEventMarkerEnum
+  in: [PresenceEventMarkerEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: PresenceEventMarkerEnum
+  notIn: [PresenceEventMarkerEnum!]
+}
+
+input PresenceEventOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: PresenceEventOrderInputArgument
   committeeId: SortingParameter
   conferenceUserId: SortingParameter
   id: SortingParameter
@@ -1562,85 +1699,78 @@ input PresenceeventOrderInputArgument {
   type: SortingParameter
 }
 
-input PresenceeventWhereInputArgument {
-  AND: [PresenceeventWhereInputArgument!]
-  NOT: PresenceeventWhereInputArgument
-  OR: [PresenceeventWhereInputArgument!]
+input PresenceEventWhereInputArgument {
+  AND: [PresenceEventWhereInputArgument!]
+  NOT: PresenceEventWhereInputArgument
+  OR: [PresenceEventWhereInputArgument!]
   committee: CommitteeWhereInputArgument
   committeeId: IDWhereInputArgument
-  conferenceUser: ConferenceuserWhereInputArgument
+  conferenceUser: ConferenceUserWhereInputArgument
   conferenceUserId: IDWhereInputArgument
   id: IDWhereInputArgument
   note: StringWhereInputArgument
   present: BooleanWhereInputArgument
-  rollCallSession: RollcallsessionWhereInputArgument
+  rollCallSession: RollCallSessionWhereInputArgument
   rollCallSessionId: IDWhereInputArgument
   timestamp: DateTimeWhereInputArgument
-  triggeredBy: ConferenceuserWhereInputArgument
+  triggeredBy: ConferenceUserWhereInputArgument
   triggeredByConferenceUserId: IDWhereInputArgument
-  type: PresenceeventmarkerEnum
-}
-
-enum PresenceeventmarkerEnum {
-  AUTO_SWITCH
-  MANUAL
-  NSA_SCAN
-  ROLL_CALL
+  type: PresenceEventMarkerEnumWhereInputArgument
 }
 
 type Query {
-  """Get a single agendaItem by ID"""
-  agendaItem(id: ID!): Agendaitem!
+  """Get a single agendaItem by its id"""
+  agendaItem(id: ID!): AgendaItem!
 
   """List all agendaItems"""
-  agendaItems(limit: Int, offset: Int, orderBy: AgendaitemOrderInputArgument, where: AgendaitemWhereInputArgument): [Agendaitem!]!
+  agendaItems(limit: Int, offset: Int, orderBy: AgendaItemOrderInputArgument, where: AgendaItemWhereInputArgument): [AgendaItem!]!
   aiCall(maxTokens: Int, messages: [AiMessageInput!]!, responseJSONSchema: String, responseType: AiResponseType, temperature: Float): String
 
-  """Get a single amendment by ID"""
+  """Get a single amendment by its id"""
   amendment(id: ID!): Amendment!
 
-  """Get a single amendmentReviewItem by ID"""
-  amendmentReviewItem(id: ID!): Amendmentreviewitem!
+  """Get a single amendmentReviewItem by its id"""
+  amendmentReviewItem(id: ID!): AmendmentReviewItem!
 
   """List all amendmentReviewItems"""
-  amendmentReviewItems(limit: Int, offset: Int, orderBy: AmendmentreviewitemOrderInputArgument, where: AmendmentreviewitemWhereInputArgument): [Amendmentreviewitem!]!
+  amendmentReviewItems(limit: Int, offset: Int, orderBy: AmendmentReviewItemOrderInputArgument, where: AmendmentReviewItemWhereInputArgument): [AmendmentReviewItem!]!
 
-  """Get a single amendmentSponsor by ID"""
-  amendmentSponsor(id: ID!): Amendmentsponsor!
+  """Get a single amendmentSponsor by its id"""
+  amendmentSponsor(id: ID!): AmendmentSponsor!
 
   """List all amendmentSponsors"""
-  amendmentSponsors(limit: Int, offset: Int, orderBy: AmendmentsponsorOrderInputArgument, where: AmendmentsponsorWhereInputArgument): [Amendmentsponsor!]!
+  amendmentSponsors(limit: Int, offset: Int, orderBy: AmendmentSponsorOrderInputArgument, where: AmendmentSponsorWhereInputArgument): [AmendmentSponsor!]!
 
   """List all amendments"""
   amendments(limit: Int, offset: Int, orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): [Amendment!]!
 
-  """Get a single committee by ID"""
+  """Get a single committee by its id"""
   committee(id: ID!): Committee!
 
-  """Get a single committeeMember by ID"""
-  committeeMember(id: ID!): Committeemember!
+  """Get a single committeeMember by its id"""
+  committeeMember(id: ID!): CommitteeMember!
 
   """List all committeeMembers"""
-  committeeMembers(limit: Int, offset: Int, orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): [Committeemember!]!
+  committeeMembers(limit: Int, offset: Int, orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): [CommitteeMember!]!
 
   """List all committees"""
   committees(limit: Int, offset: Int, orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): [Committee!]!
 
-  """Get a single conference by ID"""
+  """Get a single conference by its id"""
   conference(id: ID!): Conference!
 
-  """Get a single conferenceMember by ID"""
-  conferenceMember(id: ID!): Conferencemember!
+  """Get a single conferenceMember by its id"""
+  conferenceMember(id: ID!): ConferenceMember!
 
   """List all conferenceMembers"""
-  conferenceMembers(limit: Int, offset: Int, orderBy: ConferencememberOrderInputArgument, where: ConferencememberWhereInputArgument): [Conferencemember!]!
+  conferenceMembers(limit: Int, offset: Int, orderBy: ConferenceMemberOrderInputArgument, where: ConferenceMemberWhereInputArgument): [ConferenceMember!]!
   conferenceStats(conferenceId: ID!): ConferenceStats
 
-  """Get a single conferenceUser by ID"""
-  conferenceUser(id: ID!): Conferenceuser!
+  """Get a single conferenceUser by its id"""
+  conferenceUser(id: ID!): ConferenceUser!
 
   """List all conferenceUsers"""
-  conferenceUsers(limit: Int, offset: Int, orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): [Conferenceuser!]!
+  conferenceUsers(limit: Int, offset: Int, orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): [ConferenceUser!]!
 
   """List all conferences"""
   conferences(limit: Int, offset: Int, orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): [Conference!]!
@@ -1648,117 +1778,117 @@ type Query {
   hasAiProviders: Boolean!
   identityKeys: IdentityKeys!
 
-  """Get a single instanceLink by ID"""
-  instanceLink(id: ID!): Instancelink!
+  """Get a single instanceLink by its id"""
+  instanceLink(id: ID!): InstanceLink!
 
   """List all instanceLinks"""
-  instanceLinks(limit: Int, offset: Int, orderBy: InstancelinkOrderInputArgument, where: InstancelinkWhereInputArgument): [Instancelink!]!
+  instanceLinks(limit: Int, offset: Int, orderBy: InstanceLinkOrderInputArgument, where: InstanceLinkWhereInputArgument): [InstanceLink!]!
   isGlobalAdmin: Boolean!
   missionControlPulse(conferenceId: ID!): MissionControlPulse
   myStats(conferenceId: ID!): PersonalStats
 
-  """Get a single operativeClauseVote by ID"""
-  operativeClauseVote(id: ID!): Operativeclausevote!
+  """Get a single operativeClauseVote by its id"""
+  operativeClauseVote(id: ID!): OperativeClauseVote!
 
   """List all operativeClauseVotes"""
-  operativeClauseVotes(limit: Int, offset: Int, orderBy: OperativeclausevoteOrderInputArgument, where: OperativeclausevoteWhereInputArgument): [Operativeclausevote!]!
+  operativeClauseVotes(limit: Int, offset: Int, orderBy: OperativeClauseVoteOrderInputArgument, where: OperativeClauseVoteWhereInputArgument): [OperativeClauseVote!]!
 
-  """Get a single paperContentSnapshot by ID"""
-  paperContentSnapshot(id: ID!): Papercontentsnapshot!
+  """Get a single paperContentSnapshot by its id"""
+  paperContentSnapshot(id: ID!): PaperContentSnapshot!
 
   """List all paperContentSnapshots"""
-  paperContentSnapshots(limit: Int, offset: Int, orderBy: PapercontentsnapshotOrderInputArgument, where: PapercontentsnapshotWhereInputArgument): [Papercontentsnapshot!]!
+  paperContentSnapshots(limit: Int, offset: Int, orderBy: PaperContentSnapshotOrderInputArgument, where: PaperContentSnapshotWhereInputArgument): [PaperContentSnapshot!]!
 
-  """Get a single paperEditor by ID"""
-  paperEditor(id: ID!): Papereditor!
+  """Get a single paperEditor by its id"""
+  paperEditor(id: ID!): PaperEditor!
 
   """List all paperEditors"""
-  paperEditors(limit: Int, offset: Int, orderBy: PapereditorOrderInputArgument, where: PapereditorWhereInputArgument): [Papereditor!]!
+  paperEditors(limit: Int, offset: Int, orderBy: PaperEditorOrderInputArgument, where: PaperEditorWhereInputArgument): [PaperEditor!]!
 
-  """Get a single paperShareCode by ID"""
-  paperShareCode(id: ID!): Papersharecode!
+  """Get a single paperShareCode by its id"""
+  paperShareCode(id: ID!): PaperShareCode!
 
   """List all paperShareCodes"""
-  paperShareCodes(limit: Int, offset: Int, orderBy: PapersharecodeOrderInputArgument, where: PapersharecodeWhereInputArgument): [Papersharecode!]!
+  paperShareCodes(limit: Int, offset: Int, orderBy: PaperShareCodeOrderInputArgument, where: PaperShareCodeWhereInputArgument): [PaperShareCode!]!
 
-  """Get a single paperSponsor by ID"""
-  paperSponsor(id: ID!): Papersponsor!
+  """Get a single paperSponsor by its id"""
+  paperSponsor(id: ID!): PaperSponsor!
 
   """List all paperSponsors"""
-  paperSponsors(limit: Int, offset: Int, orderBy: PapersponsorOrderInputArgument, where: PapersponsorWhereInputArgument): [Papersponsor!]!
+  paperSponsors(limit: Int, offset: Int, orderBy: PaperSponsorOrderInputArgument, where: PaperSponsorWhereInputArgument): [PaperSponsor!]!
 
-  """Get a single presenceEvent by ID"""
-  presenceEvent(id: ID!): Presenceevent!
+  """Get a single presenceEvent by its id"""
+  presenceEvent(id: ID!): PresenceEvent!
 
   """List all presenceEvents"""
-  presenceEvents(limit: Int, offset: Int, orderBy: PresenceeventOrderInputArgument, where: PresenceeventWhereInputArgument): [Presenceevent!]!
+  presenceEvents(limit: Int, offset: Int, orderBy: PresenceEventOrderInputArgument, where: PresenceEventWhereInputArgument): [PresenceEvent!]!
 
-  """Get a single representation by ID"""
+  """Get a single representation by its id"""
   representation(id: ID!): Representation!
 
   """List all representations"""
   representations(limit: Int, offset: Int, orderBy: RepresentationOrderInputArgument, where: RepresentationWhereInputArgument): [Representation!]!
 
-  """Get a single request by ID"""
+  """Get a single request by its id"""
   request(id: ID!): Request!
 
-  """Get a single requestType by ID"""
-  requestType(id: ID!): Requesttype!
+  """Get a single requestType by its id"""
+  requestType(id: ID!): RequestType!
 
   """List all requestTypes"""
-  requestTypes(limit: Int, offset: Int, orderBy: RequesttypeOrderInputArgument, where: RequesttypeWhereInputArgument): [Requesttype!]!
+  requestTypes(limit: Int, offset: Int, orderBy: RequestTypeOrderInputArgument, where: RequestTypeWhereInputArgument): [RequestType!]!
 
   """List all requests"""
   requests(limit: Int, offset: Int, orderBy: RequestOrderInputArgument, where: RequestWhereInputArgument): [Request!]!
 
-  """Get a single resolutionComment by ID"""
-  resolutionComment(id: ID!): Resolutioncomment!
+  """Get a single resolutionComment by its id"""
+  resolutionComment(id: ID!): ResolutionComment!
 
   """List all resolutionComments"""
-  resolutionComments(limit: Int, offset: Int, orderBy: ResolutioncommentOrderInputArgument, where: ResolutioncommentWhereInputArgument): [Resolutioncomment!]!
+  resolutionComments(limit: Int, offset: Int, orderBy: ResolutionCommentOrderInputArgument, where: ResolutionCommentWhereInputArgument): [ResolutionComment!]!
 
-  """Get a single resolutionPaper by ID"""
-  resolutionPaper(id: ID!): Resolutionpaper!
+  """Get a single resolutionPaper by its id"""
+  resolutionPaper(id: ID!): ResolutionPaper!
 
   """List all resolutionPapers"""
-  resolutionPapers(limit: Int, offset: Int, orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): [Resolutionpaper!]!
+  resolutionPapers(limit: Int, offset: Int, orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): [ResolutionPaper!]!
 
-  """Get a single rollCallSession by ID"""
-  rollCallSession(id: ID!): Rollcallsession!
+  """Get a single rollCallSession by its id"""
+  rollCallSession(id: ID!): RollCallSession!
 
   """List all rollCallSessions"""
-  rollCallSessions(limit: Int, offset: Int, orderBy: RollcallsessionOrderInputArgument, where: RollcallsessionWhereInputArgument): [Rollcallsession!]!
+  rollCallSessions(limit: Int, offset: Int, orderBy: RollCallSessionOrderInputArgument, where: RollCallSessionWhereInputArgument): [RollCallSession!]!
   serverTime: DateTime!
 
-  """Get a single speakerOnList by ID"""
-  speakerOnList(id: ID!): Speakeronlist!
+  """Get a single speakerOnList by its id"""
+  speakerOnList(id: ID!): SpeakerOnList!
 
   """List all speakerOnLists"""
-  speakerOnLists(limit: Int, offset: Int, orderBy: SpeakeronlistOrderInputArgument, where: SpeakeronlistWhereInputArgument): [Speakeronlist!]!
+  speakerOnLists(limit: Int, offset: Int, orderBy: SpeakerOnListOrderInputArgument, where: SpeakerOnListWhereInputArgument): [SpeakerOnList!]!
 
-  """Get a single speakersList by ID"""
-  speakersList(id: ID!): Speakerslist!
+  """Get a single speakersList by its id"""
+  speakersList(id: ID!): SpeakersList!
 
   """List all speakersLists"""
-  speakersLists(limit: Int, offset: Int, orderBy: SpeakerslistOrderInputArgument, where: SpeakerslistWhereInputArgument): [Speakerslist!]!
+  speakersLists(limit: Int, offset: Int, orderBy: SpeakersListOrderInputArgument, where: SpeakersListWhereInputArgument): [SpeakersList!]!
 
-  """Get a single user by ID"""
+  """Get a single user by its id"""
   user(id: ID!): User!
 
   """List all users"""
   users(limit: Int, offset: Int, orderBy: UserOrderInputArgument, where: UserWhereInputArgument): [User!]!
 
-  """Get a single votingSession by ID"""
-  votingSession(id: ID!): Votingsession!
+  """Get a single votingSession by its id"""
+  votingSession(id: ID!): VotingSession!
 
   """List all votingSessions"""
-  votingSessions(limit: Int, offset: Int, orderBy: VotingsessionOrderInputArgument, where: VotingsessionWhereInputArgument): [Votingsession!]!
+  votingSessions(limit: Int, offset: Int, orderBy: VotingSessionOrderInputArgument, where: VotingSessionWhereInputArgument): [VotingSession!]!
 
-  """Get a single votingVote by ID"""
-  votingVote(id: ID!): Votingvote!
+  """Get a single votingVote by its id"""
+  votingVote(id: ID!): VotingVote!
 
   """List all votingVotes"""
-  votingVotes(limit: Int, offset: Int, orderBy: VotingvoteOrderInputArgument, where: VotingvoteWhereInputArgument): [Votingvote!]!
+  votingVotes(limit: Int, offset: Int, orderBy: VotingVoteOrderInputArgument, where: VotingVoteWhereInputArgument): [VotingVote!]!
 }
 
 type RecentAdoption {
@@ -1771,14 +1901,7 @@ type RecentAdoption {
   paperTitle: String
 }
 
-type RegionalStats {
-  delegationCount: Int!
-  group: String!
-  speechCount: Int!
-  totalSeconds: Int!
-}
-
-enum RegionalgroupEnum {
+enum RegionalGroupEnum {
   AFRICA
   ASIA_PACIFIC
   EASTERN_EUROPE
@@ -1786,30 +1909,53 @@ enum RegionalgroupEnum {
   WESTERN_EUROPE_OTHERS
 }
 
+input RegionalGroupEnumWhereInputArgument {
+  AND: [RegionalGroupEnumWhereInputArgument!]
+  NOT: RegionalGroupEnumWhereInputArgument
+  OR: [RegionalGroupEnumWhereInputArgument!]
+  eq: RegionalGroupEnum
+  in: [RegionalGroupEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: RegionalGroupEnum
+  notIn: [RegionalGroupEnum!]
+}
+
+type RegionalStats {
+  delegationCount: Int!
+  group: String!
+  speechCount: Int!
+  totalSeconds: Int!
+}
+
 type Representation {
   alpha2Code: String
   alpha3Code: String
 
   """Get the committeeMembers related to this representation"""
-  committeeMembers(limit: Int, offset: Int, orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): [Committeemember!]!
+  committeeMembers(limit: Int, offset: Int, orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): [CommitteeMember!]!
 
-  """Get the conferences related to this representation"""
+  """Get the conference related to this representation"""
   conference(orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): Conference
   conferenceId: ID!
 
   """Get the conferenceMembers related to this representation"""
-  conferenceMembers(limit: Int, offset: Int, orderBy: ConferencememberOrderInputArgument, where: ConferencememberWhereInputArgument): [Conferencemember!]!
+  conferenceMembers(limit: Int, offset: Int, orderBy: ConferenceMemberOrderInputArgument, where: ConferenceMemberWhereInputArgument): [ConferenceMember!]!
   createdAt: DateTime!
   icon: String
   id: ID!
   managedByDelegator: Boolean!
   name: String
-  regionalGroup: RegionalgroupEnum
-  type: RepresentationtypeEnum!
+  regionalGroup: RegionalGroupEnum
+  type: RepresentationTypeEnum!
   updatedAt: DateTime
 }
 
 input RepresentationOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: RepresentationOrderInputArgument
   alpha2Code: SortingParameter
   alpha3Code: SortingParameter
   conferenceId: SortingParameter
@@ -1821,6 +1967,24 @@ input RepresentationOrderInputArgument {
   regionalGroup: SortingParameter
   type: SortingParameter
   updatedAt: SortingParameter
+}
+
+enum RepresentationTypeEnum {
+  DELEGATION
+  NSA
+  UN
+}
+
+input RepresentationTypeEnumWhereInputArgument {
+  AND: [RepresentationTypeEnumWhereInputArgument!]
+  NOT: RepresentationTypeEnumWhereInputArgument
+  OR: [RepresentationTypeEnumWhereInputArgument!]
+  eq: RepresentationTypeEnum
+  in: [RepresentationTypeEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: RepresentationTypeEnum
+  notIn: [RepresentationTypeEnum!]
 }
 
 type RepresentationTypeSpeakingEntry {
@@ -1835,58 +1999,56 @@ input RepresentationWhereInputArgument {
   OR: [RepresentationWhereInputArgument!]
   alpha2Code: StringWhereInputArgument
   alpha3Code: StringWhereInputArgument
-  committeeMembers: CommitteememberWhereInputArgument
+  committeeMembers: CommitteeMemberWhereInputArgument
   conference: ConferenceWhereInputArgument
   conferenceId: IDWhereInputArgument
-  conferenceMembers: ConferencememberWhereInputArgument
+  conferenceMembers: ConferenceMemberWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   icon: StringWhereInputArgument
   id: IDWhereInputArgument
   managedByDelegator: BooleanWhereInputArgument
   name: StringWhereInputArgument
-  regionalGroup: RegionalgroupEnum
-  type: RepresentationtypeEnum
+  regionalGroup: RegionalGroupEnumWhereInputArgument
+  type: RepresentationTypeEnumWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
 }
 
-enum RepresentationtypeEnum {
-  DELEGATION
-  NSA
-  UN
-}
-
 type Request {
-  """Get the committees related to this request"""
+  """Get the committee related to this request"""
   committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee!
   committeeId: ID!
 
-  """Get the committeeMembers related to this request"""
-  committeeMember(orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): Committeemember
+  """Get the committeeMember related to this request"""
+  committeeMember(orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): CommitteeMember
   committeeMemberId: ID
 
-  """Get the conferenceMembers related to this request"""
-  conferenceMember(orderBy: ConferencememberOrderInputArgument, where: ConferencememberWhereInputArgument): Conferencemember
+  """Get the conferenceMember related to this request"""
+  conferenceMember(orderBy: ConferenceMemberOrderInputArgument, where: ConferenceMemberWhereInputArgument): ConferenceMember
   conferenceMemberId: ID
 
-  """Get the conferenceUsers related to this request"""
-  conferenceUser(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser
+  """Get the conferenceUser related to this request"""
+  conferenceUser(orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): ConferenceUser
   conferenceUserId: ID
   createdAt: DateTime!
   id: ID!
 
-  """Get the requestTypes related to this request"""
-  requestType(orderBy: RequesttypeOrderInputArgument, where: RequesttypeWhereInputArgument): Requesttype!
+  """Get the requestType related to this request"""
+  requestType(orderBy: RequestTypeOrderInputArgument, where: RequestTypeWhereInputArgument): RequestType!
   requestTypeId: ID!
   resolvedAt: DateTime
 
-  """Get the conferenceUsers related to this request"""
-  resolvedBy(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser
+  """Get the resolvedBy related to this request"""
+  resolvedBy(orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): ConferenceUser
   resolvedByConferenceUserId: ID
-  status: RequeststatusEnum!
+  status: RequestStatusEnum!
   updatedAt: DateTime
 }
 
 input RequestOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: RequestOrderInputArgument
   committeeId: SortingParameter
   committeeMemberId: SortingParameter
   conferenceMemberId: SortingParameter
@@ -1900,37 +2062,26 @@ input RequestOrderInputArgument {
   updatedAt: SortingParameter
 }
 
-input RequestWhereInputArgument {
-  AND: [RequestWhereInputArgument!]
-  NOT: RequestWhereInputArgument
-  OR: [RequestWhereInputArgument!]
-  committee: CommitteeWhereInputArgument
-  committeeId: IDWhereInputArgument
-  committeeMember: CommitteememberWhereInputArgument
-  committeeMemberId: IDWhereInputArgument
-  conferenceMember: ConferencememberWhereInputArgument
-  conferenceMemberId: IDWhereInputArgument
-  conferenceUser: ConferenceuserWhereInputArgument
-  conferenceUserId: IDWhereInputArgument
-  createdAt: DateTimeWhereInputArgument
-  id: IDWhereInputArgument
-  requestType: RequesttypeWhereInputArgument
-  requestTypeId: IDWhereInputArgument
-  resolvedAt: DateTimeWhereInputArgument
-  resolvedBy: ConferenceuserWhereInputArgument
-  resolvedByConferenceUserId: IDWhereInputArgument
-  status: RequeststatusEnum
-  updatedAt: DateTimeWhereInputArgument
-}
-
-enum RequeststatusEnum {
+enum RequestStatusEnum {
   PENDING
   RESOLVED
   WITHDRAWN
 }
 
-type Requesttype {
-  """Get the conferences related to this requestType"""
+input RequestStatusEnumWhereInputArgument {
+  AND: [RequestStatusEnumWhereInputArgument!]
+  NOT: RequestStatusEnumWhereInputArgument
+  OR: [RequestStatusEnumWhereInputArgument!]
+  eq: RequestStatusEnum
+  in: [RequestStatusEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: RequestStatusEnum
+  notIn: [RequestStatusEnum!]
+}
+
+type RequestType {
+  """Get the conference related to this requestType"""
   conference(orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): Conference!
   conferenceId: ID!
   createdAt: DateTime!
@@ -1947,7 +2098,11 @@ type Requesttype {
   updatedAt: DateTime
 }
 
-input RequesttypeOrderInputArgument {
+input RequestTypeOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: RequestTypeOrderInputArgument
   conferenceId: SortingParameter
   createdAt: SortingParameter
   delegatesOnly: SortingParameter
@@ -1960,10 +2115,10 @@ input RequesttypeOrderInputArgument {
   updatedAt: SortingParameter
 }
 
-input RequesttypeWhereInputArgument {
-  AND: [RequesttypeWhereInputArgument!]
-  NOT: RequesttypeWhereInputArgument
-  OR: [RequesttypeWhereInputArgument!]
+input RequestTypeWhereInputArgument {
+  AND: [RequestTypeWhereInputArgument!]
+  NOT: RequestTypeWhereInputArgument
+  OR: [RequestTypeWhereInputArgument!]
   conference: ConferenceWhereInputArgument
   conferenceId: IDWhereInputArgument
   createdAt: DateTimeWhereInputArgument
@@ -1978,35 +2133,57 @@ input RequesttypeWhereInputArgument {
   updatedAt: DateTimeWhereInputArgument
 }
 
-type ResolutionFunnelEntry {
-  count: Int!
-  status: String!
+input RequestWhereInputArgument {
+  AND: [RequestWhereInputArgument!]
+  NOT: RequestWhereInputArgument
+  OR: [RequestWhereInputArgument!]
+  committee: CommitteeWhereInputArgument
+  committeeId: IDWhereInputArgument
+  committeeMember: CommitteeMemberWhereInputArgument
+  committeeMemberId: IDWhereInputArgument
+  conferenceMember: ConferenceMemberWhereInputArgument
+  conferenceMemberId: IDWhereInputArgument
+  conferenceUser: ConferenceUserWhereInputArgument
+  conferenceUserId: IDWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  requestType: RequestTypeWhereInputArgument
+  requestTypeId: IDWhereInputArgument
+  resolvedAt: DateTimeWhereInputArgument
+  resolvedBy: ConferenceUserWhereInputArgument
+  resolvedByConferenceUserId: IDWhereInputArgument
+  status: RequestStatusEnumWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
 }
 
-type Resolutioncomment {
-  """Get the conferenceUsers related to this resolutionComment"""
-  author(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser!
+type ResolutionComment {
+  """Get the author related to this resolutionComment"""
+  author(orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): ConferenceUser!
   authorConferenceUserId: ID!
-  clauseId: ID
+  clauseId: String
   content: String!
   createdAt: DateTime!
   id: ID!
 
-  """Get the resolutionPapers related to this resolutionComment"""
-  paper(orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): Resolutionpaper!
+  """Get the paper related to this resolutionComment"""
+  paper(orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): ResolutionPaper!
   paperId: ID!
 
-  """Get the resolutionComments related to this resolutionComment"""
-  parent(orderBy: ResolutioncommentOrderInputArgument, where: ResolutioncommentWhereInputArgument): Resolutioncomment
+  """Get the parent related to this resolutionComment"""
+  parent(orderBy: ResolutionCommentOrderInputArgument, where: ResolutionCommentWhereInputArgument): ResolutionComment
   parentCommentId: ID
 
-  """Get the resolutionComments related to this resolutionComment"""
-  replies(limit: Int, offset: Int, orderBy: ResolutioncommentOrderInputArgument, where: ResolutioncommentWhereInputArgument): [Resolutioncomment!]!
+  """Get the replies related to this resolutionComment"""
+  replies(limit: Int, offset: Int, orderBy: ResolutionCommentOrderInputArgument, where: ResolutionCommentWhereInputArgument): [ResolutionComment!]!
   updatedAt: DateTime
-  visibility: CommentvisibilityEnum!
+  visibility: CommentVisibilityEnum!
 }
 
-input ResolutioncommentOrderInputArgument {
+input ResolutionCommentOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: ResolutionCommentOrderInputArgument
   authorConferenceUserId: SortingParameter
   clauseId: SortingParameter
   content: SortingParameter
@@ -2018,74 +2195,83 @@ input ResolutioncommentOrderInputArgument {
   visibility: SortingParameter
 }
 
-input ResolutioncommentWhereInputArgument {
-  AND: [ResolutioncommentWhereInputArgument!]
-  NOT: ResolutioncommentWhereInputArgument
-  OR: [ResolutioncommentWhereInputArgument!]
-  author: ConferenceuserWhereInputArgument
+input ResolutionCommentWhereInputArgument {
+  AND: [ResolutionCommentWhereInputArgument!]
+  NOT: ResolutionCommentWhereInputArgument
+  OR: [ResolutionCommentWhereInputArgument!]
+  author: ConferenceUserWhereInputArgument
   authorConferenceUserId: IDWhereInputArgument
-  clauseId: IDWhereInputArgument
+  clauseId: StringWhereInputArgument
   content: StringWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   id: IDWhereInputArgument
-  paper: ResolutionpaperWhereInputArgument
+  paper: ResolutionPaperWhereInputArgument
   paperId: IDWhereInputArgument
-  parent: ResolutioncommentWhereInputArgument
+  parent: ResolutionCommentWhereInputArgument
   parentCommentId: IDWhereInputArgument
-  replies: ResolutioncommentWhereInputArgument
+  replies: ResolutionCommentWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
-  visibility: CommentvisibilityEnum
+  visibility: CommentVisibilityEnumWhereInputArgument
 }
 
-type Resolutionpaper {
-  """Get the agendaItems related to this resolutionPaper"""
-  agendaItem(orderBy: AgendaitemOrderInputArgument, where: AgendaitemWhereInputArgument): Agendaitem!
+type ResolutionFunnelEntry {
+  count: Int!
+  status: String!
+}
+
+type ResolutionPaper {
+  """Get the agendaItem related to this resolutionPaper"""
+  agendaItem(orderBy: AgendaItemOrderInputArgument, where: AgendaItemWhereInputArgument): AgendaItem!
   agendaItemId: ID!
 
   """Get the amendments related to this resolutionPaper"""
   amendments(limit: Int, offset: Int, orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): [Amendment!]!
 
-  """Get the resolutionComments related to this resolutionPaper"""
-  comments(limit: Int, offset: Int, orderBy: ResolutioncommentOrderInputArgument, where: ResolutioncommentWhereInputArgument): [Resolutioncomment!]!
+  """Get the comments related to this resolutionPaper"""
+  comments(limit: Int, offset: Int, orderBy: ResolutionCommentOrderInputArgument, where: ResolutionCommentWhereInputArgument): [ResolutionComment!]!
 
-  """Get the committees related to this resolutionPaper"""
+  """Get the committee related to this resolutionPaper"""
   committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee!
   committeeId: ID!
   createdAt: DateTime!
 
-  """Get the committeeMembers related to this resolutionPaper"""
-  creatorCommitteeMember(orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): Committeemember!
+  """Get the creatorCommitteeMember related to this resolutionPaper"""
+  creatorCommitteeMember(orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): CommitteeMember!
   creatorCommitteeMemberId: ID!
-  delegatorPaperId: ID
+  delegatorPaperId: String
   delegatorVersion: Int
   detachedAt: DateTime
   documentNumber: String
 
-  """Get the paperEditors related to this resolutionPaper"""
-  editors(limit: Int, offset: Int, orderBy: PapereditorOrderInputArgument, where: PapereditorWhereInputArgument): [Papereditor!]!
+  """Get the editors related to this resolutionPaper"""
+  editors(limit: Int, offset: Int, orderBy: PaperEditorOrderInputArgument, where: PaperEditorWhereInputArgument): [PaperEditor!]!
   id: ID!
 
   """Get the operativeClauseVotes related to this resolutionPaper"""
-  operativeClauseVotes(limit: Int, offset: Int, orderBy: OperativeclausevoteOrderInputArgument, where: OperativeclausevoteWhereInputArgument): [Operativeclausevote!]!
+  operativeClauseVotes(limit: Int, offset: Int, orderBy: OperativeClauseVoteOrderInputArgument, where: OperativeClauseVoteWhereInputArgument): [OperativeClauseVote!]!
 
-  """Get the paperShareCodes related to this resolutionPaper"""
-  shareCodes(limit: Int, offset: Int, orderBy: PapersharecodeOrderInputArgument, where: PapersharecodeWhereInputArgument): [Papersharecode!]!
+  """Get the shareCodes related to this resolutionPaper"""
+  shareCodes(limit: Int, offset: Int, orderBy: PaperShareCodeOrderInputArgument, where: PaperShareCodeWhereInputArgument): [PaperShareCode!]!
 
-  """Get the paperContentSnapshots related to this resolutionPaper"""
-  snapshots(limit: Int, offset: Int, orderBy: PapercontentsnapshotOrderInputArgument, where: PapercontentsnapshotWhereInputArgument): [Papercontentsnapshot!]!
+  """Get the snapshots related to this resolutionPaper"""
+  snapshots(limit: Int, offset: Int, orderBy: PaperContentSnapshotOrderInputArgument, where: PaperContentSnapshotWhereInputArgument): [PaperContentSnapshot!]!
 
-  """Get the paperSponsors related to this resolutionPaper"""
-  sponsors(limit: Int, offset: Int, orderBy: PapersponsorOrderInputArgument, where: PapersponsorWhereInputArgument): [Papersponsor!]!
-  status: PaperstatusEnum!
+  """Get the sponsors related to this resolutionPaper"""
+  sponsors(limit: Int, offset: Int, orderBy: PaperSponsorOrderInputArgument, where: PaperSponsorWhereInputArgument): [PaperSponsor!]!
+  status: PaperStatusEnum!
   title: String
   updatedAt: DateTime
 
-  """Get the votingSessions related to this resolutionPaper"""
-  vote(orderBy: VotingsessionOrderInputArgument, where: VotingsessionWhereInputArgument): Votingsession
+  """Get the vote related to this resolutionPaper"""
+  vote(orderBy: VotingSessionOrderInputArgument, where: VotingSessionWhereInputArgument): VotingSession
   voteVotingSessionId: ID
 }
 
-input ResolutionpaperOrderInputArgument {
+input ResolutionPaperOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: ResolutionPaperOrderInputArgument
   agendaItemId: SortingParameter
   committeeId: SortingParameter
   createdAt: SortingParameter
@@ -2101,38 +2287,38 @@ input ResolutionpaperOrderInputArgument {
   voteVotingSessionId: SortingParameter
 }
 
-input ResolutionpaperWhereInputArgument {
-  AND: [ResolutionpaperWhereInputArgument!]
-  NOT: ResolutionpaperWhereInputArgument
-  OR: [ResolutionpaperWhereInputArgument!]
-  agendaItem: AgendaitemWhereInputArgument
+input ResolutionPaperWhereInputArgument {
+  AND: [ResolutionPaperWhereInputArgument!]
+  NOT: ResolutionPaperWhereInputArgument
+  OR: [ResolutionPaperWhereInputArgument!]
+  agendaItem: AgendaItemWhereInputArgument
   agendaItemId: IDWhereInputArgument
   amendments: AmendmentWhereInputArgument
-  comments: ResolutioncommentWhereInputArgument
+  comments: ResolutionCommentWhereInputArgument
   committee: CommitteeWhereInputArgument
   committeeId: IDWhereInputArgument
   createdAt: DateTimeWhereInputArgument
-  creatorCommitteeMember: CommitteememberWhereInputArgument
+  creatorCommitteeMember: CommitteeMemberWhereInputArgument
   creatorCommitteeMemberId: IDWhereInputArgument
-  delegatorPaperId: IDWhereInputArgument
+  delegatorPaperId: StringWhereInputArgument
   delegatorVersion: IntWhereInputArgument
   detachedAt: DateTimeWhereInputArgument
   documentNumber: StringWhereInputArgument
-  editors: PapereditorWhereInputArgument
+  editors: PaperEditorWhereInputArgument
   id: IDWhereInputArgument
-  operativeClauseVotes: OperativeclausevoteWhereInputArgument
-  shareCodes: PapersharecodeWhereInputArgument
-  snapshots: PapercontentsnapshotWhereInputArgument
-  sponsors: PapersponsorWhereInputArgument
-  status: PaperstatusEnum
+  operativeClauseVotes: OperativeClauseVoteWhereInputArgument
+  shareCodes: PaperShareCodeWhereInputArgument
+  snapshots: PaperContentSnapshotWhereInputArgument
+  sponsors: PaperSponsorWhereInputArgument
+  status: PaperStatusEnumWhereInputArgument
   title: StringWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
-  vote: VotingsessionWhereInputArgument
+  vote: VotingSessionWhereInputArgument
   voteVotingSessionId: IDWhereInputArgument
 }
 
-type Rollcallsession {
-  """Get the committees related to this rollCallSession"""
+type RollCallSession {
+  """Get the committee related to this rollCallSession"""
   committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee!
   committeeId: ID!
   completedAt: DateTime
@@ -2141,15 +2327,19 @@ type Rollcallsession {
   id: ID!
 
   """Get the presenceEvents related to this rollCallSession"""
-  presenceEvents(limit: Int, offset: Int, orderBy: PresenceeventOrderInputArgument, where: PresenceeventWhereInputArgument): [Presenceevent!]!
+  presenceEvents(limit: Int, offset: Int, orderBy: PresenceEventOrderInputArgument, where: PresenceEventWhereInputArgument): [PresenceEvent!]!
 
-  """Get the conferenceUsers related to this rollCallSession"""
-  startedBy(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser
+  """Get the startedBy related to this rollCallSession"""
+  startedBy(orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): ConferenceUser
   startedByConferenceUserId: ID
   updatedAt: DateTime
 }
 
-input RollcallsessionOrderInputArgument {
+input RollCallSessionOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: RollCallSessionOrderInputArgument
   committeeId: SortingParameter
   completedAt: SortingParameter
   createdAt: SortingParameter
@@ -2159,25 +2349,37 @@ input RollcallsessionOrderInputArgument {
   updatedAt: SortingParameter
 }
 
-input RollcallsessionWhereInputArgument {
-  AND: [RollcallsessionWhereInputArgument!]
-  NOT: RollcallsessionWhereInputArgument
-  OR: [RollcallsessionWhereInputArgument!]
+input RollCallSessionWhereInputArgument {
+  AND: [RollCallSessionWhereInputArgument!]
+  NOT: RollCallSessionWhereInputArgument
+  OR: [RollCallSessionWhereInputArgument!]
   committee: CommitteeWhereInputArgument
   committeeId: IDWhereInputArgument
   completedAt: DateTimeWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   currentMemberIndex: IntWhereInputArgument
   id: IDWhereInputArgument
-  presenceEvents: PresenceeventWhereInputArgument
-  startedBy: ConferenceuserWhereInputArgument
+  presenceEvents: PresenceEventWhereInputArgument
+  startedBy: ConferenceUserWhereInputArgument
   startedByConferenceUserId: IDWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
 }
 
-enum SharecodepermissionEnum {
+enum ShareCodePermissionEnum {
   EDIT
   SPONSOR
+}
+
+input ShareCodePermissionEnumWhereInputArgument {
+  AND: [ShareCodePermissionEnumWhereInputArgument!]
+  NOT: ShareCodePermissionEnumWhereInputArgument
+  OR: [ShareCodePermissionEnumWhereInputArgument!]
+  eq: ShareCodePermissionEnum
+  in: [ShareCodePermissionEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: ShareCodePermissionEnum
+  notIn: [ShareCodePermissionEnum!]
 }
 
 """A public key signed codes are checked against."""
@@ -2189,11 +2391,23 @@ type SigningKey {
   publicKey: String!
 }
 
-enum SnapshottriggerEnum {
+enum SnapshotTriggerEnum {
   AMENDMENT_APPLIED
   MANUAL
   SUBMITTED
   VOTE_CONCLUDED
+}
+
+input SnapshotTriggerEnumWhereInputArgument {
+  AND: [SnapshotTriggerEnumWhereInputArgument!]
+  NOT: SnapshotTriggerEnumWhereInputArgument
+  OR: [SnapshotTriggerEnumWhereInputArgument!]
+  eq: SnapshotTriggerEnum
+  in: [SnapshotTriggerEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: SnapshotTriggerEnum
+  notIn: [SnapshotTriggerEnum!]
 }
 
 enum SortingParameter {
@@ -2201,26 +2415,30 @@ enum SortingParameter {
   desc
 }
 
-type Speakeronlist {
-  """Get the committeeMembers related to this speakerOnList"""
-  committeeMember(orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): Committeemember
+type SpeakerOnList {
+  """Get the committeeMember related to this speakerOnList"""
+  committeeMember(orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): CommitteeMember
   committeeMemberId: ID
 
-  """Get the conferenceMembers related to this speakerOnList"""
-  conferenceMember(orderBy: ConferencememberOrderInputArgument, where: ConferencememberWhereInputArgument): Conferencemember
+  """Get the conferenceMember related to this speakerOnList"""
+  conferenceMember(orderBy: ConferenceMemberOrderInputArgument, where: ConferenceMemberWhereInputArgument): ConferenceMember
   conferenceMemberId: ID
   createdAt: DateTime!
   id: ID!
   overwriteName: String
   position: Int!
 
-  """Get the speakersLists related to this speakerOnList"""
-  speakersList(orderBy: SpeakerslistOrderInputArgument, where: SpeakerslistWhereInputArgument): Speakerslist
+  """Get the speakersList related to this speakerOnList"""
+  speakersList(orderBy: SpeakersListOrderInputArgument, where: SpeakersListWhereInputArgument): SpeakersList
   speakersListId: ID!
   updatedAt: DateTime
 }
 
-input SpeakeronlistOrderInputArgument {
+input SpeakerOnListOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: SpeakerOnListOrderInputArgument
   committeeMemberId: SortingParameter
   conferenceMemberId: SortingParameter
   createdAt: SortingParameter
@@ -2231,42 +2449,63 @@ input SpeakeronlistOrderInputArgument {
   updatedAt: SortingParameter
 }
 
-input SpeakeronlistWhereInputArgument {
-  AND: [SpeakeronlistWhereInputArgument!]
-  NOT: SpeakeronlistWhereInputArgument
-  OR: [SpeakeronlistWhereInputArgument!]
-  committeeMember: CommitteememberWhereInputArgument
+input SpeakerOnListWhereInputArgument {
+  AND: [SpeakerOnListWhereInputArgument!]
+  NOT: SpeakerOnListWhereInputArgument
+  OR: [SpeakerOnListWhereInputArgument!]
+  committeeMember: CommitteeMemberWhereInputArgument
   committeeMemberId: IDWhereInputArgument
-  conferenceMember: ConferencememberWhereInputArgument
+  conferenceMember: ConferenceMemberWhereInputArgument
   conferenceMemberId: IDWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   id: IDWhereInputArgument
   overwriteName: StringWhereInputArgument
   position: IntWhereInputArgument
-  speakersList: SpeakerslistWhereInputArgument
+  speakersList: SpeakersListWhereInputArgument
   speakersListId: IDWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
 }
 
-type Speakerslist {
-  """Get the agendaItems related to this speakersList"""
-  agendaItem(orderBy: AgendaitemOrderInputArgument, where: AgendaitemWhereInputArgument): Agendaitem
+type SpeakersList {
+  """Get the agendaItem related to this speakersList"""
+  agendaItem(orderBy: AgendaItemOrderInputArgument, where: AgendaItemWhereInputArgument): AgendaItem
   agendaItemId: ID!
   createdAt: DateTime!
   id: ID!
   isClosed: Boolean!
-  phase: SpeakerslistphaseEnum!
+  phase: SpeakersListPhaseEnum!
 
-  """Get the speakerOnLists related to this speakersList"""
-  speakers(limit: Int, offset: Int, orderBy: SpeakeronlistOrderInputArgument, where: SpeakeronlistWhereInputArgument): [Speakeronlist!]!
+  """Get the speakers related to this speakersList"""
+  speakers(limit: Int, offset: Int, orderBy: SpeakerOnListOrderInputArgument, where: SpeakerOnListWhereInputArgument): [SpeakerOnList!]!
   speakingTime: Int!
   startTimestamp: DateTime
   timeLeft: Int!
-  type: SpeakerslistcategoryEnum!
+  type: SpeakersListCategoryEnum!
   updatedAt: DateTime
 }
 
-input SpeakerslistOrderInputArgument {
+enum SpeakersListCategoryEnum {
+  COMMENT_LIST
+  SPEAKERS_LIST
+}
+
+input SpeakersListCategoryEnumWhereInputArgument {
+  AND: [SpeakersListCategoryEnumWhereInputArgument!]
+  NOT: SpeakersListCategoryEnumWhereInputArgument
+  OR: [SpeakersListCategoryEnumWhereInputArgument!]
+  eq: SpeakersListCategoryEnum
+  in: [SpeakersListCategoryEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: SpeakersListCategoryEnum
+  notIn: [SpeakersListCategoryEnum!]
+}
+
+input SpeakersListOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: SpeakersListOrderInputArgument
   agendaItemId: SortingParameter
   createdAt: SortingParameter
   id: SortingParameter
@@ -2279,35 +2518,42 @@ input SpeakerslistOrderInputArgument {
   updatedAt: SortingParameter
 }
 
-input SpeakerslistWhereInputArgument {
-  AND: [SpeakerslistWhereInputArgument!]
-  NOT: SpeakerslistWhereInputArgument
-  OR: [SpeakerslistWhereInputArgument!]
-  agendaItem: AgendaitemWhereInputArgument
-  agendaItemId: IDWhereInputArgument
-  createdAt: DateTimeWhereInputArgument
-  id: IDWhereInputArgument
-  isClosed: BooleanWhereInputArgument
-  phase: SpeakerslistphaseEnum
-  speakers: SpeakeronlistWhereInputArgument
-  speakingTime: IntWhereInputArgument
-  startTimestamp: DateTimeWhereInputArgument
-  timeLeft: IntWhereInputArgument
-  type: SpeakerslistcategoryEnum
-  updatedAt: DateTimeWhereInputArgument
-}
-
-enum SpeakerslistcategoryEnum {
-  COMMENT_LIST
-  SPEAKERS_LIST
-}
-
-enum SpeakerslistphaseEnum {
+enum SpeakersListPhaseEnum {
   ANSWER
   ANSWER_DONE
   QUESTION
   SPEECH
   SPEECH_DONE
+}
+
+input SpeakersListPhaseEnumWhereInputArgument {
+  AND: [SpeakersListPhaseEnumWhereInputArgument!]
+  NOT: SpeakersListPhaseEnumWhereInputArgument
+  OR: [SpeakersListPhaseEnumWhereInputArgument!]
+  eq: SpeakersListPhaseEnum
+  in: [SpeakersListPhaseEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: SpeakersListPhaseEnum
+  notIn: [SpeakersListPhaseEnum!]
+}
+
+input SpeakersListWhereInputArgument {
+  AND: [SpeakersListWhereInputArgument!]
+  NOT: SpeakersListWhereInputArgument
+  OR: [SpeakersListWhereInputArgument!]
+  agendaItem: AgendaItemWhereInputArgument
+  agendaItemId: IDWhereInputArgument
+  createdAt: DateTimeWhereInputArgument
+  id: IDWhereInputArgument
+  isClosed: BooleanWhereInputArgument
+  phase: SpeakersListPhaseEnumWhereInputArgument
+  speakers: SpeakerOnListWhereInputArgument
+  speakingTime: IntWhereInputArgument
+  startTimestamp: DateTimeWhereInputArgument
+  timeLeft: IntWhereInputArgument
+  type: SpeakersListCategoryEnumWhereInputArgument
+  updatedAt: DateTimeWhereInputArgument
 }
 
 type SpeakingFairness {
@@ -2324,9 +2570,6 @@ input StringWhereInputArgument {
   AND: [StringWhereInputArgument!]
   NOT: StringWhereInputArgument
   OR: [StringWhereInputArgument!]
-  arrayContained: [String!]
-  arrayContains: [String!]
-  arrayOverlaps: [String!]
   eq: String
   gt: String
   gte: String
@@ -2344,174 +2587,174 @@ input StringWhereInputArgument {
 }
 
 type Subscription {
-  """Get a single agendaItem by ID"""
-  agendaItem(id: ID!): Agendaitem!
+  """Get a single agendaItem by its id, again whenever it changes"""
+  agendaItem(id: ID!): AgendaItem!
 
-  """List all agendaItems"""
-  agendaItems(limit: Int, offset: Int, orderBy: AgendaitemOrderInputArgument, where: AgendaitemWhereInputArgument): [Agendaitem!]!
+  """List all agendaItems, again whenever they change"""
+  agendaItems(limit: Int, offset: Int, orderBy: AgendaItemOrderInputArgument, where: AgendaItemWhereInputArgument): [AgendaItem!]!
 
-  """Get a single amendment by ID"""
+  """Get a single amendment by its id, again whenever it changes"""
   amendment(id: ID!): Amendment!
 
-  """Get a single amendmentReviewItem by ID"""
-  amendmentReviewItem(id: ID!): Amendmentreviewitem!
+  """Get a single amendmentReviewItem by its id, again whenever it changes"""
+  amendmentReviewItem(id: ID!): AmendmentReviewItem!
 
-  """List all amendmentReviewItems"""
-  amendmentReviewItems(limit: Int, offset: Int, orderBy: AmendmentreviewitemOrderInputArgument, where: AmendmentreviewitemWhereInputArgument): [Amendmentreviewitem!]!
+  """List all amendmentReviewItems, again whenever they change"""
+  amendmentReviewItems(limit: Int, offset: Int, orderBy: AmendmentReviewItemOrderInputArgument, where: AmendmentReviewItemWhereInputArgument): [AmendmentReviewItem!]!
 
-  """Get a single amendmentSponsor by ID"""
-  amendmentSponsor(id: ID!): Amendmentsponsor!
+  """Get a single amendmentSponsor by its id, again whenever it changes"""
+  amendmentSponsor(id: ID!): AmendmentSponsor!
 
-  """List all amendmentSponsors"""
-  amendmentSponsors(limit: Int, offset: Int, orderBy: AmendmentsponsorOrderInputArgument, where: AmendmentsponsorWhereInputArgument): [Amendmentsponsor!]!
+  """List all amendmentSponsors, again whenever they change"""
+  amendmentSponsors(limit: Int, offset: Int, orderBy: AmendmentSponsorOrderInputArgument, where: AmendmentSponsorWhereInputArgument): [AmendmentSponsor!]!
 
-  """List all amendments"""
+  """List all amendments, again whenever they change"""
   amendments(limit: Int, offset: Int, orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): [Amendment!]!
 
-  """Get a single committee by ID"""
+  """Get a single committee by its id, again whenever it changes"""
   committee(id: ID!): Committee!
 
-  """Get a single committeeMember by ID"""
-  committeeMember(id: ID!): Committeemember!
+  """Get a single committeeMember by its id, again whenever it changes"""
+  committeeMember(id: ID!): CommitteeMember!
 
-  """List all committeeMembers"""
-  committeeMembers(limit: Int, offset: Int, orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): [Committeemember!]!
+  """List all committeeMembers, again whenever they change"""
+  committeeMembers(limit: Int, offset: Int, orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): [CommitteeMember!]!
 
-  """List all committees"""
+  """List all committees, again whenever they change"""
   committees(limit: Int, offset: Int, orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): [Committee!]!
 
-  """Get a single conference by ID"""
+  """Get a single conference by its id, again whenever it changes"""
   conference(id: ID!): Conference!
 
-  """Get a single conferenceMember by ID"""
-  conferenceMember(id: ID!): Conferencemember!
+  """Get a single conferenceMember by its id, again whenever it changes"""
+  conferenceMember(id: ID!): ConferenceMember!
 
-  """List all conferenceMembers"""
-  conferenceMembers(limit: Int, offset: Int, orderBy: ConferencememberOrderInputArgument, where: ConferencememberWhereInputArgument): [Conferencemember!]!
+  """List all conferenceMembers, again whenever they change"""
+  conferenceMembers(limit: Int, offset: Int, orderBy: ConferenceMemberOrderInputArgument, where: ConferenceMemberWhereInputArgument): [ConferenceMember!]!
 
-  """Get a single conferenceUser by ID"""
-  conferenceUser(id: ID!): Conferenceuser!
+  """Get a single conferenceUser by its id, again whenever it changes"""
+  conferenceUser(id: ID!): ConferenceUser!
 
-  """List all conferenceUsers"""
-  conferenceUsers(limit: Int, offset: Int, orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): [Conferenceuser!]!
+  """List all conferenceUsers, again whenever they change"""
+  conferenceUsers(limit: Int, offset: Int, orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): [ConferenceUser!]!
 
-  """List all conferences"""
+  """List all conferences, again whenever they change"""
   conferences(limit: Int, offset: Int, orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): [Conference!]!
 
-  """Get a single instanceLink by ID"""
-  instanceLink(id: ID!): Instancelink!
+  """Get a single instanceLink by its id, again whenever it changes"""
+  instanceLink(id: ID!): InstanceLink!
 
-  """List all instanceLinks"""
-  instanceLinks(limit: Int, offset: Int, orderBy: InstancelinkOrderInputArgument, where: InstancelinkWhereInputArgument): [Instancelink!]!
+  """List all instanceLinks, again whenever they change"""
+  instanceLinks(limit: Int, offset: Int, orderBy: InstanceLinkOrderInputArgument, where: InstanceLinkWhereInputArgument): [InstanceLink!]!
 
-  """Get a single operativeClauseVote by ID"""
-  operativeClauseVote(id: ID!): Operativeclausevote!
+  """Get a single operativeClauseVote by its id, again whenever it changes"""
+  operativeClauseVote(id: ID!): OperativeClauseVote!
 
-  """List all operativeClauseVotes"""
-  operativeClauseVotes(limit: Int, offset: Int, orderBy: OperativeclausevoteOrderInputArgument, where: OperativeclausevoteWhereInputArgument): [Operativeclausevote!]!
+  """List all operativeClauseVotes, again whenever they change"""
+  operativeClauseVotes(limit: Int, offset: Int, orderBy: OperativeClauseVoteOrderInputArgument, where: OperativeClauseVoteWhereInputArgument): [OperativeClauseVote!]!
 
-  """Get a single paperContentSnapshot by ID"""
-  paperContentSnapshot(id: ID!): Papercontentsnapshot!
+  """Get a single paperContentSnapshot by its id, again whenever it changes"""
+  paperContentSnapshot(id: ID!): PaperContentSnapshot!
 
-  """List all paperContentSnapshots"""
-  paperContentSnapshots(limit: Int, offset: Int, orderBy: PapercontentsnapshotOrderInputArgument, where: PapercontentsnapshotWhereInputArgument): [Papercontentsnapshot!]!
+  """List all paperContentSnapshots, again whenever they change"""
+  paperContentSnapshots(limit: Int, offset: Int, orderBy: PaperContentSnapshotOrderInputArgument, where: PaperContentSnapshotWhereInputArgument): [PaperContentSnapshot!]!
 
-  """Get a single paperEditor by ID"""
-  paperEditor(id: ID!): Papereditor!
+  """Get a single paperEditor by its id, again whenever it changes"""
+  paperEditor(id: ID!): PaperEditor!
 
-  """List all paperEditors"""
-  paperEditors(limit: Int, offset: Int, orderBy: PapereditorOrderInputArgument, where: PapereditorWhereInputArgument): [Papereditor!]!
+  """List all paperEditors, again whenever they change"""
+  paperEditors(limit: Int, offset: Int, orderBy: PaperEditorOrderInputArgument, where: PaperEditorWhereInputArgument): [PaperEditor!]!
 
-  """Get a single paperShareCode by ID"""
-  paperShareCode(id: ID!): Papersharecode!
+  """Get a single paperShareCode by its id, again whenever it changes"""
+  paperShareCode(id: ID!): PaperShareCode!
 
-  """List all paperShareCodes"""
-  paperShareCodes(limit: Int, offset: Int, orderBy: PapersharecodeOrderInputArgument, where: PapersharecodeWhereInputArgument): [Papersharecode!]!
+  """List all paperShareCodes, again whenever they change"""
+  paperShareCodes(limit: Int, offset: Int, orderBy: PaperShareCodeOrderInputArgument, where: PaperShareCodeWhereInputArgument): [PaperShareCode!]!
 
-  """Get a single paperSponsor by ID"""
-  paperSponsor(id: ID!): Papersponsor!
+  """Get a single paperSponsor by its id, again whenever it changes"""
+  paperSponsor(id: ID!): PaperSponsor!
 
-  """List all paperSponsors"""
-  paperSponsors(limit: Int, offset: Int, orderBy: PapersponsorOrderInputArgument, where: PapersponsorWhereInputArgument): [Papersponsor!]!
+  """List all paperSponsors, again whenever they change"""
+  paperSponsors(limit: Int, offset: Int, orderBy: PaperSponsorOrderInputArgument, where: PaperSponsorWhereInputArgument): [PaperSponsor!]!
 
-  """Get a single presenceEvent by ID"""
-  presenceEvent(id: ID!): Presenceevent!
+  """Get a single presenceEvent by its id, again whenever it changes"""
+  presenceEvent(id: ID!): PresenceEvent!
 
-  """List all presenceEvents"""
-  presenceEvents(limit: Int, offset: Int, orderBy: PresenceeventOrderInputArgument, where: PresenceeventWhereInputArgument): [Presenceevent!]!
+  """List all presenceEvents, again whenever they change"""
+  presenceEvents(limit: Int, offset: Int, orderBy: PresenceEventOrderInputArgument, where: PresenceEventWhereInputArgument): [PresenceEvent!]!
 
-  """Get a single representation by ID"""
+  """Get a single representation by its id, again whenever it changes"""
   representation(id: ID!): Representation!
 
-  """List all representations"""
+  """List all representations, again whenever they change"""
   representations(limit: Int, offset: Int, orderBy: RepresentationOrderInputArgument, where: RepresentationWhereInputArgument): [Representation!]!
 
-  """Get a single request by ID"""
+  """Get a single request by its id, again whenever it changes"""
   request(id: ID!): Request!
 
-  """Get a single requestType by ID"""
-  requestType(id: ID!): Requesttype!
+  """Get a single requestType by its id, again whenever it changes"""
+  requestType(id: ID!): RequestType!
 
-  """List all requestTypes"""
-  requestTypes(limit: Int, offset: Int, orderBy: RequesttypeOrderInputArgument, where: RequesttypeWhereInputArgument): [Requesttype!]!
+  """List all requestTypes, again whenever they change"""
+  requestTypes(limit: Int, offset: Int, orderBy: RequestTypeOrderInputArgument, where: RequestTypeWhereInputArgument): [RequestType!]!
 
-  """List all requests"""
+  """List all requests, again whenever they change"""
   requests(limit: Int, offset: Int, orderBy: RequestOrderInputArgument, where: RequestWhereInputArgument): [Request!]!
 
-  """Get a single resolutionComment by ID"""
-  resolutionComment(id: ID!): Resolutioncomment!
+  """Get a single resolutionComment by its id, again whenever it changes"""
+  resolutionComment(id: ID!): ResolutionComment!
 
-  """List all resolutionComments"""
-  resolutionComments(limit: Int, offset: Int, orderBy: ResolutioncommentOrderInputArgument, where: ResolutioncommentWhereInputArgument): [Resolutioncomment!]!
+  """List all resolutionComments, again whenever they change"""
+  resolutionComments(limit: Int, offset: Int, orderBy: ResolutionCommentOrderInputArgument, where: ResolutionCommentWhereInputArgument): [ResolutionComment!]!
 
-  """Get a single resolutionPaper by ID"""
-  resolutionPaper(id: ID!): Resolutionpaper!
+  """Get a single resolutionPaper by its id, again whenever it changes"""
+  resolutionPaper(id: ID!): ResolutionPaper!
 
-  """List all resolutionPapers"""
-  resolutionPapers(limit: Int, offset: Int, orderBy: ResolutionpaperOrderInputArgument, where: ResolutionpaperWhereInputArgument): [Resolutionpaper!]!
+  """List all resolutionPapers, again whenever they change"""
+  resolutionPapers(limit: Int, offset: Int, orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): [ResolutionPaper!]!
 
-  """Get a single rollCallSession by ID"""
-  rollCallSession(id: ID!): Rollcallsession!
+  """Get a single rollCallSession by its id, again whenever it changes"""
+  rollCallSession(id: ID!): RollCallSession!
 
-  """List all rollCallSessions"""
-  rollCallSessions(limit: Int, offset: Int, orderBy: RollcallsessionOrderInputArgument, where: RollcallsessionWhereInputArgument): [Rollcallsession!]!
+  """List all rollCallSessions, again whenever they change"""
+  rollCallSessions(limit: Int, offset: Int, orderBy: RollCallSessionOrderInputArgument, where: RollCallSessionWhereInputArgument): [RollCallSession!]!
 
-  """Get a single speakerOnList by ID"""
-  speakerOnList(id: ID!): Speakeronlist!
+  """Get a single speakerOnList by its id, again whenever it changes"""
+  speakerOnList(id: ID!): SpeakerOnList!
 
-  """List all speakerOnLists"""
-  speakerOnLists(limit: Int, offset: Int, orderBy: SpeakeronlistOrderInputArgument, where: SpeakeronlistWhereInputArgument): [Speakeronlist!]!
+  """List all speakerOnLists, again whenever they change"""
+  speakerOnLists(limit: Int, offset: Int, orderBy: SpeakerOnListOrderInputArgument, where: SpeakerOnListWhereInputArgument): [SpeakerOnList!]!
 
-  """Get a single speakersList by ID"""
-  speakersList(id: ID!): Speakerslist!
+  """Get a single speakersList by its id, again whenever it changes"""
+  speakersList(id: ID!): SpeakersList!
 
-  """List all speakersLists"""
-  speakersLists(limit: Int, offset: Int, orderBy: SpeakerslistOrderInputArgument, where: SpeakerslistWhereInputArgument): [Speakerslist!]!
+  """List all speakersLists, again whenever they change"""
+  speakersLists(limit: Int, offset: Int, orderBy: SpeakersListOrderInputArgument, where: SpeakersListWhereInputArgument): [SpeakersList!]!
 
-  """Get a single user by ID"""
+  """Get a single user by its id, again whenever it changes"""
   user(id: ID!): User!
 
-  """List all users"""
+  """List all users, again whenever they change"""
   users(limit: Int, offset: Int, orderBy: UserOrderInputArgument, where: UserWhereInputArgument): [User!]!
 
-  """Get a single votingSession by ID"""
-  votingSession(id: ID!): Votingsession!
+  """Get a single votingSession by its id, again whenever it changes"""
+  votingSession(id: ID!): VotingSession!
 
-  """List all votingSessions"""
-  votingSessions(limit: Int, offset: Int, orderBy: VotingsessionOrderInputArgument, where: VotingsessionWhereInputArgument): [Votingsession!]!
+  """List all votingSessions, again whenever they change"""
+  votingSessions(limit: Int, offset: Int, orderBy: VotingSessionOrderInputArgument, where: VotingSessionWhereInputArgument): [VotingSession!]!
 
-  """Get a single votingVote by ID"""
-  votingVote(id: ID!): Votingvote!
+  """Get a single votingVote by its id, again whenever it changes"""
+  votingVote(id: ID!): VotingVote!
 
-  """List all votingVotes"""
-  votingVotes(limit: Int, offset: Int, orderBy: VotingvoteOrderInputArgument, where: VotingvoteWhereInputArgument): [Votingvote!]!
+  """List all votingVotes, again whenever they change"""
+  votingVotes(limit: Int, offset: Int, orderBy: VotingVoteOrderInputArgument, where: VotingVoteWhereInputArgument): [VotingVote!]!
 }
 
 type User {
-  """Get the conferenceUsers related to this user"""
-  conferenceMemberships(limit: Int, offset: Int, orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): [Conferenceuser!]!
+  """Get the conferenceMemberships related to this user"""
+  conferenceMemberships(limit: Int, offset: Int, orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): [ConferenceUser!]!
   createdAt: DateTime!
-  email: String!
+  email: ID!
   familyName: String!
   givenName: String!
   id: ID!
@@ -2530,6 +2773,10 @@ type UserClaims {
 }
 
 input UserOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: UserOrderInputArgument
   createdAt: SortingParameter
   email: SortingParameter
   familyName: SortingParameter
@@ -2544,9 +2791,9 @@ input UserWhereInputArgument {
   AND: [UserWhereInputArgument!]
   NOT: UserWhereInputArgument
   OR: [UserWhereInputArgument!]
-  conferenceMemberships: ConferenceuserWhereInputArgument
+  conferenceMemberships: ConferenceUserWhereInputArgument
   createdAt: DateTimeWhereInputArgument
-  email: StringWhereInputArgument
+  email: IDWhereInputArgument
   familyName: StringWhereInputArgument
   givenName: StringWhereInputArgument
   id: IDWhereInputArgument
@@ -2555,15 +2802,27 @@ input UserWhereInputArgument {
   updatedAt: DateTimeWhereInputArgument
 }
 
-type VoteOutcomeEntry {
-  count: Int!
-  outcome: String!
-}
-
-enum VotechoiceEnum {
+enum VoteChoiceEnum {
   ABSTAIN
   CON
   PRO
+}
+
+input VoteChoiceEnumWhereInputArgument {
+  AND: [VoteChoiceEnumWhereInputArgument!]
+  NOT: VoteChoiceEnumWhereInputArgument
+  OR: [VoteChoiceEnumWhereInputArgument!]
+  eq: VoteChoiceEnum
+  in: [VoteChoiceEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: VoteChoiceEnum
+  notIn: [VoteChoiceEnum!]
+}
+
+type VoteOutcomeEntry {
+  count: Int!
+  outcome: String!
 }
 
 type VotingAlignmentStats {
@@ -2577,54 +2836,94 @@ type VotingAlignmentStats {
   votesCompared: Int!
 }
 
-enum VotingmajoritytypeEnum {
+enum VotingMajorityTypeEnum {
   ABSOLUTE
   SIMPLE
   TWO_THIRDS
 }
 
-enum VotingmodeEnum {
+input VotingMajorityTypeEnumWhereInputArgument {
+  AND: [VotingMajorityTypeEnumWhereInputArgument!]
+  NOT: VotingMajorityTypeEnumWhereInputArgument
+  OR: [VotingMajorityTypeEnumWhereInputArgument!]
+  eq: VotingMajorityTypeEnum
+  in: [VotingMajorityTypeEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: VotingMajorityTypeEnum
+  notIn: [VotingMajorityTypeEnum!]
+}
+
+enum VotingModeEnum {
   DEVICE_BASED
   ROLL_CALL
   SHOW_OF_HANDS
 }
 
-enum VotingoutcomeEnum {
+input VotingModeEnumWhereInputArgument {
+  AND: [VotingModeEnumWhereInputArgument!]
+  NOT: VotingModeEnumWhereInputArgument
+  OR: [VotingModeEnumWhereInputArgument!]
+  eq: VotingModeEnum
+  in: [VotingModeEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: VotingModeEnum
+  notIn: [VotingModeEnum!]
+}
+
+enum VotingOutcomeEnum {
   ADOPTED
   REJECTED
 }
 
-type Votingsession {
-  """Get the committees related to this votingSession"""
+input VotingOutcomeEnumWhereInputArgument {
+  AND: [VotingOutcomeEnumWhereInputArgument!]
+  NOT: VotingOutcomeEnumWhereInputArgument
+  OR: [VotingOutcomeEnumWhereInputArgument!]
+  eq: VotingOutcomeEnum
+  in: [VotingOutcomeEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: VotingOutcomeEnum
+  notIn: [VotingOutcomeEnum!]
+}
+
+type VotingSession {
+  """Get the committee related to this votingSession"""
   committee(orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): Committee!
   committeeId: ID!
   completedAt: DateTime
   createdAt: DateTime!
   currentMemberIndex: Int!
-  currentStage: VotingstageEnum
+  currentStage: VotingStageEnum
   deviceVotingStartedAt: DateTime
   deviceVotingWindowSeconds: Int
   id: ID!
-  majority: VotingmajoritytypeEnum!
+  majority: VotingMajorityTypeEnum!
   majorityAmount: Int!
-  mode: VotingmodeEnum!
-  outcome: VotingoutcomeEnum
+  mode: VotingModeEnum!
+  outcome: VotingOutcomeEnum
 
-  """Get the conferenceUsers related to this votingSession"""
-  startedBy(orderBy: ConferenceuserOrderInputArgument, where: ConferenceuserWhereInputArgument): Conferenceuser
+  """Get the startedBy related to this votingSession"""
+  startedBy(orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): ConferenceUser
   startedByConferenceUserId: ID
   updatedAt: DateTime
   voteName: String
 
-  """Get the votingVotes related to this votingSession"""
-  votes(limit: Int, offset: Int, orderBy: VotingvoteOrderInputArgument, where: VotingvoteWhereInputArgument): [Votingvote!]!
+  """Get the votes related to this votingSession"""
+  votes(limit: Int, offset: Int, orderBy: VotingVoteOrderInputArgument, where: VotingVoteWhereInputArgument): [VotingVote!]!
   votesAbstain: Int!
   votesCon: Int!
   votesPro: Int!
   withAbstentions: Boolean!
 }
 
-input VotingsessionOrderInputArgument {
+input VotingSessionOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: VotingSessionOrderInputArgument
   committeeId: SortingParameter
   completedAt: SortingParameter
   createdAt: SortingParameter
@@ -2646,56 +2945,72 @@ input VotingsessionOrderInputArgument {
   withAbstentions: SortingParameter
 }
 
-input VotingsessionWhereInputArgument {
-  AND: [VotingsessionWhereInputArgument!]
-  NOT: VotingsessionWhereInputArgument
-  OR: [VotingsessionWhereInputArgument!]
+input VotingSessionWhereInputArgument {
+  AND: [VotingSessionWhereInputArgument!]
+  NOT: VotingSessionWhereInputArgument
+  OR: [VotingSessionWhereInputArgument!]
   committee: CommitteeWhereInputArgument
   committeeId: IDWhereInputArgument
   completedAt: DateTimeWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   currentMemberIndex: IntWhereInputArgument
-  currentStage: VotingstageEnum
+  currentStage: VotingStageEnumWhereInputArgument
   deviceVotingStartedAt: DateTimeWhereInputArgument
   deviceVotingWindowSeconds: IntWhereInputArgument
   id: IDWhereInputArgument
-  majority: VotingmajoritytypeEnum
+  majority: VotingMajorityTypeEnumWhereInputArgument
   majorityAmount: IntWhereInputArgument
-  mode: VotingmodeEnum
-  outcome: VotingoutcomeEnum
-  startedBy: ConferenceuserWhereInputArgument
+  mode: VotingModeEnumWhereInputArgument
+  outcome: VotingOutcomeEnumWhereInputArgument
+  startedBy: ConferenceUserWhereInputArgument
   startedByConferenceUserId: IDWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
   voteName: StringWhereInputArgument
-  votes: VotingvoteWhereInputArgument
+  votes: VotingVoteWhereInputArgument
   votesAbstain: IntWhereInputArgument
   votesCon: IntWhereInputArgument
   votesPro: IntWhereInputArgument
   withAbstentions: BooleanWhereInputArgument
 }
 
-enum VotingstageEnum {
+enum VotingStageEnum {
   ABSTAIN
   CON
   EVALUATION
   PRO
 }
 
-type Votingvote {
-  """Get the committeeMembers related to this votingVote"""
-  committeeMember(orderBy: CommitteememberOrderInputArgument, where: CommitteememberWhereInputArgument): Committeemember!
+input VotingStageEnumWhereInputArgument {
+  AND: [VotingStageEnumWhereInputArgument!]
+  NOT: VotingStageEnumWhereInputArgument
+  OR: [VotingStageEnumWhereInputArgument!]
+  eq: VotingStageEnum
+  in: [VotingStageEnum!]
+  isNotNull: Boolean
+  isNull: Boolean
+  ne: VotingStageEnum
+  notIn: [VotingStageEnum!]
+}
+
+type VotingVote {
+  """Get the committeeMember related to this votingVote"""
+  committeeMember(orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): CommitteeMember!
   committeeMemberId: ID!
   createdAt: DateTime!
   id: ID!
   updatedAt: DateTime
-  vote: VotechoiceEnum!
+  vote: VoteChoiceEnum!
 
-  """Get the votingSessions related to this votingVote"""
-  votingSession(orderBy: VotingsessionOrderInputArgument, where: VotingsessionWhereInputArgument): Votingsession!
+  """Get the votingSession related to this votingVote"""
+  votingSession(orderBy: VotingSessionOrderInputArgument, where: VotingSessionWhereInputArgument): VotingSession!
   votingSessionId: ID!
 }
 
-input VotingvoteOrderInputArgument {
+input VotingVoteOrderInputArgument {
+  """
+  Sorts what the other fields leave equal. Says the order where keys may lose theirs
+  """
+  THEN: VotingVoteOrderInputArgument
   committeeMemberId: SortingParameter
   createdAt: SortingParameter
   id: SortingParameter
@@ -2704,16 +3019,16 @@ input VotingvoteOrderInputArgument {
   votingSessionId: SortingParameter
 }
 
-input VotingvoteWhereInputArgument {
-  AND: [VotingvoteWhereInputArgument!]
-  NOT: VotingvoteWhereInputArgument
-  OR: [VotingvoteWhereInputArgument!]
-  committeeMember: CommitteememberWhereInputArgument
+input VotingVoteWhereInputArgument {
+  AND: [VotingVoteWhereInputArgument!]
+  NOT: VotingVoteWhereInputArgument
+  OR: [VotingVoteWhereInputArgument!]
+  committeeMember: CommitteeMemberWhereInputArgument
   committeeMemberId: IDWhereInputArgument
   createdAt: DateTimeWhereInputArgument
   id: IDWhereInputArgument
   updatedAt: DateTimeWhereInputArgument
-  vote: VotechoiceEnum
-  votingSession: VotingsessionWhereInputArgument
+  vote: VoteChoiceEnumWhereInputArgument
+  votingSession: VotingSessionWhereInputArgument
   votingSessionId: IDWhereInputArgument
 }

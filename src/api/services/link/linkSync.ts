@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 import type { Context } from '#api/context';
 import { instanceSignals } from '#api/rumble';
 import { isGlobalAdmin } from '#api/services/authHelper';
@@ -23,7 +23,7 @@ const REMOTE_TIMEOUT_MS = 10_000;
 /** Global admins and the linked DELEGATOR (its link token) may ask; anybody else is refused. */
 export function assertCanRequestLinkSync(ctx: Context) {
 	if (isGlobalAdmin(ctx) || ctx.hasRole('delegator')) return;
-	throw new GraphQLError('Only global admins and the linked DELEGATOR can request a sync.');
+	throw new RumbleError('Only global admins and the linked DELEGATOR can request a sync.');
 }
 
 /**
@@ -32,7 +32,7 @@ export function assertCanRequestLinkSync(ctx: Context) {
  */
 export function assertCanRequestRemoteLinkSync(ctx: Context) {
 	if (isGlobalAdmin(ctx)) return;
-	throw new GraphQLError('Only global admins can ask DELEGATOR to sync.');
+	throw new RumbleError('Only global admins can ask DELEGATOR to sync.');
 }
 
 /** Asks the instance running the link worker to read everything again; false while unlinked. */
@@ -61,9 +61,9 @@ export async function requestRemoteLinkSync() {
 		return await withTimeout(Promise.resolve(ask()), REMOTE_TIMEOUT_MS);
 	} catch (error) {
 		logger.warn('Asking DELEGATOR to sync failed', error);
-		throw new GraphQLError(
+		throw new RumbleError(
 			`DELEGATOR could not be asked to sync: ${error instanceof Error ? error.message : String(error)}`,
-			{ extensions: { code: 'CONFLICT' } }
+			{ code: 'CONFLICT', cause: error }
 		);
 	} finally {
 		remote.dispose();

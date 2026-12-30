@@ -13,7 +13,7 @@
 	import { latchWhileDisconnected } from '#lib/state/connection.svelte';
 	import { editableSpeakersListSelection } from '../../../selections';
 
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: page.params.committeeId! },
 		id: true,
 		totalPresent: true,

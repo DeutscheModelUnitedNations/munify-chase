@@ -1,22 +1,10 @@
 import { OIDC_ROLE_CLAIM } from '$app/env/private';
 import type { RequestEvent } from '@sveltejs/kit';
-import { GraphQLError } from 'graphql';
-import {
-	hasSyntheticSvelteRequestEvent,
-	SYNTHETIC_EVENT_FIELD
-} from './services/syntheticRequestEvent';
+import { RumbleError } from '@m1212e/rumble/error';
 import { OidcProviderUnavailableError } from '@m1212e/oidc';
 import { OIDC } from './services/OIDC';
 import { LINK_TOKEN_HEADER } from './services/link/linkAuth';
 import { LINK_ROLE, rolesOfClaim, type OidcRole } from './services/oidcRoles';
-
-/** The SvelteKit event a request stands for: a WebSocket connection carries a synthetic one. */
-function requestEventOf(req: RequestEvent): RequestEvent {
-	const source: unknown =
-		(req as RequestEvent & { extra?: { request?: unknown } }).extra?.request ?? req;
-	if (!hasSyntheticSvelteRequestEvent(source as { extra?: unknown })) return req;
-	return (source as Record<string, unknown>)[SYNTHETIC_EVENT_FIELD] as RequestEvent;
-}
 
 /** The roles the session's tokens claim. */
 function claimedRoles(oidc: RequestEvent['locals']['oidc']): OidcRole[] {
@@ -27,36 +15,34 @@ function claimedRoles(oidc: RequestEvent['locals']['oidc']): OidcRole[] {
 }
 
 export function context(event: RequestEvent) {
-	const req = requestEventOf(event);
-
 	// the link role comes from the linked DELEGATOR's token (`linkHandle`, `websocket.ts`), never
 	// from a session
 	const OIDCRoleNames: OidcRole[] = [
-		...claimedRoles(req.locals.oidc).filter((role) => role !== LINK_ROLE),
-		...(req.locals.linkCaller ? [LINK_ROLE] : [])
+		...claimedRoles(event.locals.oidc).filter((role) => role !== LINK_ROLE),
+		...(event.locals.linkCaller ? [LINK_ROLE] : [])
 	];
 
 	// A synthetic WebSocket event carries the token as a header too (`websocket.ts`).
-	const linkToken = req.request?.headers.get(LINK_TOKEN_HEADER);
+	const linkToken = event.request?.headers.get(LINK_TOKEN_HEADER);
 
 	return {
-		...req.locals,
+		...event.locals,
 		/**
 		 * Whether the request carries a link token. Such a request has no session, and the rules that
 		 * need one grant it nothing instead of failing the whole query (`sessionUserId`).
 		 */
 		linkRequest: !!linkToken,
 		mustBeLoggedIn: () => {
-			if (!req.locals.oidc?.user) {
-				throw new GraphQLError('Must be logged in');
+			if (!event.locals.oidc?.user) {
+				throw new RumbleError('Must be logged in');
 			}
 
-			return req.locals.oidc.user;
+			return event.locals.oidc.user;
 		},
 		hasRole(role: OidcRole) {
 			return OIDCRoleNames.includes(role);
 		},
-		isSessionLive: () => isSessionLive(req.locals.oidc)
+		isSessionLive: () => isSessionLive(event.locals.oidc)
 	};
 }
 

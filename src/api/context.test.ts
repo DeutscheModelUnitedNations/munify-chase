@@ -9,7 +9,6 @@ vi.mock('$app/env/public', () => ({ PUBLIC_OIDC_AUTHORITY: 'https://idp.example'
 vi.mock('./services/OIDC', () => ({ OIDC: { core: { processTokens } } }));
 
 const { context } = await import('./context');
-const { SYNTHETIC_EVENT_FIELD } = await import('./services/syntheticRequestEvent');
 
 type Oidc = NonNullable<RequestEvent['locals']['oidc']>;
 
@@ -61,12 +60,6 @@ describe('context', () => {
 		expect(ctx.hasRole('delegator')).toBe(true);
 		expect(ctx.linkRequest).toBe(true);
 		expect(context(event({})).linkRequest).toBe(false);
-	});
-
-	test('reads a WebSocket connection through its synthetic event', () => {
-		const inner = event({ oidc: session({ roles: ['admin'] }) });
-		const outer = { ...event({}), extra: { request: { [SYNTHETIC_EVENT_FIELD]: inner } } };
-		expect(context(outer as unknown as RequestEvent).hasRole('admin')).toBe(true);
 	});
 
 	test('mustBeLoggedIn answers the user or refuses', () => {

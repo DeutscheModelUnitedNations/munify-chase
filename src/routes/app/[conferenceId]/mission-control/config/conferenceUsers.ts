@@ -16,7 +16,7 @@ export interface ConferenceUserRow {
 	id: string;
 	/** Synced from a linked DELEGATOR, and changed there. */
 	managedByDelegator: boolean;
-	userEmail: string;
+	userEmail: string | null;
 	name: string | null;
 	conferenceUserType: string;
 	user: { givenName: string; familyName: string } | null;

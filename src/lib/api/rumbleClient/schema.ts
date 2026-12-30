@@ -6922,12 +6922,9 @@ export const schema = {
           {
             "name": "userEmail",
             "type": {
-              "kind": "NON_NULL",
-              "ofType": {
-                "name": "String",
-                "kind": "SCALAR",
-                "ofType": null
-              }
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
             },
             "args": []
           }

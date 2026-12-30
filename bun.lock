@@ -5,7 +5,7 @@
     "": {
       "name": "munify-chase",
       "dependencies": {
-        "@m1212e/rumble": "1.0.0-rc.5",
+        "@m1212e/rumble": "^1.0.0",
         "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/context-async-hooks": "^3.1.2",
         "@opentelemetry/core": "^3.1.2",
@@ -481,7 +481,7 @@
 
     "@m1212e/oidc": ["@m1212e/oidc@0.4.1", "", { "dependencies": { "jose": "^6.2.13", "oauth4webapi": "^3.8.8", "openid-client": "^6.8.8", "typebox": "^1.4.3" } }, "sha512-pQRog5NykEEFW7fpAIiX2S904FU0hi3PHaNiXP/QTRtI6HItotCJhYJlhZ3B7qF+FMb0xDEfNxTYlXPEPxgtKg=="],
 
-    "@m1212e/rumble": ["@m1212e/rumble@1.0.0-rc.5", "", { "dependencies": { "@urql/core": "^6.0.4", "@urql/exchange-graphcache": "^9.0.3", "@urql/introspection": "^1.2.1", "es-toolkit": "^1.54.0", "wonka": "^6.3.6" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0", "drizzle-orm": "1.0.0-rc.6", "graphql": "^16 || ^17", "svelte": "^5" }, "optionalPeers": ["@opentelemetry/api", "svelte"] }, "sha512-sFQkocIXsHQ1Zpf2Hmd6AXxjhAwELOm68eOGiIgilgoIG8pyES3iLJbWCC7BrnjuSLgzyy+nUvRD2OALZueZ6g=="],
+    "@m1212e/rumble": ["@m1212e/rumble@1.0.0", "", { "dependencies": { "@urql/core": "^6.0.4", "@urql/exchange-graphcache": "^9.0.3", "@urql/introspection": "^1.2.1", "es-toolkit": "^1.54.0", "wonka": "^6.3.6" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0", "drizzle-orm": "1.0.0-rc.6", "graphql": "^16 || ^17", "svelte": "^5" }, "optionalPeers": ["@opentelemetry/api", "svelte"] }, "sha512-f9IjiI/WksyM3TH0GMxdz8yROR42cXFTlh2ESkFQ8jirVztYL1KNe66eFrTZW+aaLTMZUAiTpJ8nQDterby/sQ=="],
 
     "@m1212e/sveltekit-oidc": ["@m1212e/sveltekit-oidc@0.3.3", "", { "dependencies": { "@m1212e/oidc": "^0.4.1" }, "peerDependencies": { "@sveltejs/kit": "^3.0.0" } }, "sha512-TUbARHtjnFjVavHiRq7nr9nYl2RUlJYdOHTe7rT4vf2nhO/Nia6PKIGwZvZ+DWnqwbzcHTyrOUaZ4ZOtI12/1A=="],
 

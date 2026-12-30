@@ -9,8 +9,6 @@ const conf = {
 	jit: true
 } as const;
 
-// The build has no database, but rumble refuses `drizzle.mock()`. A pool only connects once it is
-// asked something, which a build never does.
-export const db = drizzle(building ? 'postgres://localhost/build' : DATABASE_URL, conf);
+export const db = building ? drizzle.mock(conf) : drizzle(DATABASE_URL, conf);
 
 export const schema = schemaInternal;

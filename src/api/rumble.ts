@@ -17,9 +17,6 @@ import { graphqlLogger } from '#lib/logger';
 import { socketEvent, type ConnectionParams } from './services/socketEvents';
 import { TAURI_ORIGIN } from './services/tauriCors';
 
-/** ioredis works, but its `subscribe` takes any number of channels, which rumble's type refuses. */
-type RedisClient = Parameters<typeof redisPubSub>[0]['publisher'];
-
 let eventTarget: ReturnType<typeof createRedisEventTarget> | undefined;
 /** Carries rumble's announcements between this app's instances. */
 let announcements: PubSub | undefined;
@@ -34,8 +31,8 @@ if (REDIS_URL) {
 		subscribeClient
 	});
 	announcements = redisPubSub({
-		publisher: publishClient as unknown as RedisClient,
-		subscriber: subscribeClient as unknown as RedisClient,
+		publisher: publishClient,
+		subscriber: subscribeClient,
 		channel: 'chase-rumble'
 	});
 }

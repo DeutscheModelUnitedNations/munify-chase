@@ -56,7 +56,7 @@ bun run preview          # Preview production build
 - **`db/schema.ts`**: Drizzle table definitions (source of truth for database)
 - **`db/relations.ts`**: Table relationships for Drizzle queries
 - **`db/seedConference.ts`**, **`db/seed-data/`**: YAML-driven dev seeding (schema in `seed-data/schema.json`, typed via `compile-seed-schema`)
-- **`rumble.ts`**: Builds the Rumble instance `r` (abilities, tables, queries, mutations) with its limits, and announces changes over Redis (`redisPubSub`) when `REDIS_URL` is set. `NODE_ENV=development` lifts the query limits, so try a new nested query against a production build. graphql-yoga only carries the signals between instances (`instanceSignals`).
+- **`rumble.ts`**: Builds the Rumble instance `r` (abilities, tables, queries, mutations) with its limits, and announces changes over Redis (`redisPubSub`) when `REDIS_URL` is set. `NODE_ENV=development` lifts the query limits and logs a warning for a query production would refuse. graphql-yoga only carries the signals between instances (`instanceSignals`).
 - **`handlers/*.ts`**: GraphQL types, access control, queries, mutations, and subscriptions per entity using the Rumble DSL. `handlers/register.ts` imports every handler so they register before schema generation.
 - **`graphql.remote.ts`**: SvelteKit remote functions (`query`/`command`) that execute GraphQL in-process on the server — used by the client's SSR path instead of an HTTP round-trip.
 - **`websocket.ts`**: Standalone `ws` WebSocket server for GraphQL subscriptions (`graphql-ws`), handing its messages to `r.websocketHooks`. Authenticates on the upgrade or in `connection_init` (cookie or Bearer token). Origins other than the app's own and `cors.origins` in `rumble.ts` are refused.

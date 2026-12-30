@@ -107,6 +107,32 @@ async function findActiveSession(tx: Transaction, sessionId: string) {
 	return session;
 }
 
+/** Recording somebody else's vote takes the right to run the session, and a seat in its committee. */
+async function assertMayVoteFor({
+	ctx,
+	tx,
+	sessionId,
+	committeeMemberId
+}: {
+	ctx: HandlerContext;
+	tx: Transaction;
+	sessionId: string;
+	committeeMemberId: string;
+}) {
+	const session = await tx.query.votingSession
+		.findFirst(
+			(await ctx.abilities.votingSession.filter('update')).merge({ where: { id: sessionId } }).query
+				.single
+		)
+		.then(assertFindFirstExists);
+	await tx.query.committeeMember
+		.findFirst({
+			where: { id: committeeMemberId, committeeId: session.committeeId },
+			columns: { id: true }
+		})
+		.then(assertFindFirstExists);
+}
+
 /** Records a seat's vote, replacing the one it cast before. Returns the vote's id. */
 async function upsertVote({
 	tx,
@@ -261,6 +287,7 @@ schemaBuilder.mutationFields((t) => ({
 		},
 		resolve: async (q, _root, args, ctx) => {
 			const resultId = await db.transaction(async (tx) => {
+				await assertMayVoteFor({ ctx, tx, ...args });
 				// Defense in depth: only accept votes for the session the committee is currently
 				// running, so stale clients cannot write votes into a superseded session.
 				await findActiveSession(tx, args.sessionId);

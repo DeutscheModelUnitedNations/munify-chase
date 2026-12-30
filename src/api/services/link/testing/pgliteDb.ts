@@ -44,7 +44,7 @@ export async function pgliteDbForRumble() {
 		...connection,
 		totalCount: 1,
 		options: { max: 1 },
-		connect: async () => connection
+		connect: () => Promise.resolve(connection)
 	};
 	return { db: Object.assign(db, { $client: pool }), schema };
 }

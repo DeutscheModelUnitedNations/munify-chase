@@ -11,7 +11,7 @@ export const representationSelection = {
 
 /** The committee's members with their representation, live. */
 export function fetchCommitteeMembers(committeeId: string) {
-	return client.liveQuery.committeeMembers({
+	return client.subscribe.committeeMembers({
 		__args: { where: { committee: { id: { eq: committeeId } } } },
 		id: true,
 		representation: representationSelection

@@ -8,7 +8,7 @@
 	}
 	let { conferenceUserId }: Props = $props();
 
-	const events = await client.liveQuery.presenceEvents({
+	const events = await client.subscribe.presenceEvents({
 		__args: {
 			where: { conferenceUserId: { eq: conferenceUserId } },
 			orderBy: { timestamp: 'desc' }

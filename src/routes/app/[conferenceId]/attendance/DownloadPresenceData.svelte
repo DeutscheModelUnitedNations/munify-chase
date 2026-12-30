@@ -81,6 +81,8 @@
 			};
 
 			const participants = conferenceUsers.flatMap((u): Participant[] => {
+				// DELEGATOR matches people by address. It is only hidden from delegates, who don't get here.
+				if (!u.userEmail) return [];
 				if (u.conferenceUserType === 'DELEGATE') {
 					return [
 						{

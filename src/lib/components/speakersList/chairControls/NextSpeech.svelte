@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { SpeakerslistcategoryEnum } from '#lib/api/rumbleClient/client';
+	import type { SpeakersListCategoryEnum } from '#lib/api/rumbleClient/client';
 	import { client } from '#lib/api/rumbleClient/client';
 	import { alertDialog } from '#lib/components/Alert/alert';
 	import Kbd from '#lib/components/Kbd.svelte';
@@ -22,7 +22,7 @@
 		speakersList?: SpeakersList;
 		childList?: SpeakersList;
 		parentList?: SpeakersList;
-		type: SpeakerslistcategoryEnum;
+		type: SpeakersListCategoryEnum;
 	}
 
 	let { speakersList, type, childList, parentList }: Props = $props();

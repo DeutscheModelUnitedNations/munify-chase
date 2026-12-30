@@ -1,4 +1,4 @@
-import { nativeDateExchange } from '@m1212e/rumble/client';
+import { rumbleExchange } from '@m1212e/rumble/client';
 import {
 	Client,
 	CombinedError,
@@ -46,17 +46,7 @@ import {
 const graphqlUrl = PUBLIC_API_URL;
 const wsUrl = graphqlUrl.replace(/^https/, 'wss').replace(/^http/, 'ws');
 
-function getRootFieldName(operation: Operation): string | undefined {
-	for (const def of operation.query.definitions) {
-		if (def.kind === 'OperationDefinition') {
-			const selection = def.selectionSet.selections[0];
-			if (selection?.kind === 'Field') return selection.name.value;
-		}
-	}
-	return undefined;
-}
-
-const exchanges: Exchange[] = [nativeDateExchange];
+const exchanges: Exchange[] = [];
 
 function getLocalDemoSeed(op: Operation): unknown {
 	return (op.context as { localDemoSeed?: unknown }).localDemoSeed;
@@ -168,6 +158,8 @@ if (browser) {
 		(ops$) => {
 			reexecuteActiveQueries = () => {
 				for (const op of activeQueries.values()) {
+					// rumbleExchange subscribes a live query again itself
+					if (op.context.isLiveQuery) continue;
 					client.reexecuteOperation(
 						makeOperation('query', op, { ...op.context, requestPolicy: 'network-only' })
 					);
@@ -343,6 +335,8 @@ if (browser) {
 	});
 
 	exchanges.push(
+		// keeps `client.subscribe` live; below everything that answers queries, right above the transports
+		rumbleExchange,
 		subscriptionExchange({
 			isSubscriptionOperation: (op) => op.kind === 'subscription' || wsConnected,
 			forwardSubscription(request, operation) {
@@ -377,8 +371,6 @@ exchanges.push(fetchExchange);
 
 export const urqlClient = new Client({
 	url: graphqlUrl,
-	// check for session timeouts?
-	// fetchSubscriptions: true, // subscriptions via SSE (default yoga implementation)
 	exchanges,
 	// The native client's bearer token is added by nativeAuthExchange.
 	fetchOptions: () => ({ credentials: 'include' }),

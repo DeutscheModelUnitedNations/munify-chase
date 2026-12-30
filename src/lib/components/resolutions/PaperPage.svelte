@@ -91,7 +91,7 @@
 	// ---- identity -----------------------------------------------------------
 	const currentUser = await getCurrentUser();
 
-	const conferenceUsers = await client.liveQuery.conferenceUsers({
+	const conferenceUsers = await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				user: { id: { eq: currentUser.id ?? '' } },
@@ -118,8 +118,8 @@
 	});
 
 	// ---- paper + committee --------------------------------------------------
-	// liveQuery returns a reactive proxy once awaited; args are stable per mount.
-	const papers = await client.liveQuery.resolutionPapers({
+	// `subscribe` returns a reactive proxy once awaited; args are stable per mount.
+	const papers = await client.subscribe.resolutionPapers({
 		__args: { where: { id: { eq: paperId } } },
 		id: true,
 		title: true,
@@ -145,7 +145,7 @@
 	const paper = $derived(papers?.[0]);
 	type Paper = NonNullable<typeof paper>;
 
-	const committees = await client.liveQuery.committees({
+	const committees = await client.subscribe.committees({
 		__args: { where: { resolutionPapers: { id: { eq: paperId } } } },
 		id: true,
 		name: true,
@@ -175,12 +175,12 @@
 	// ---- amendments + votes (overlays / highlighting) -----------------------
 	const amendmentRows = await fetchOverlayAmendments(paperId);
 	const clauseVotes = await fetchClauseVoteOutcomes(paperId);
-	const comments = await client.liveQuery.resolutionComments({
+	const comments = await client.subscribe.resolutionComments({
 		__args: { where: { paper: { id: { eq: paperId } } } },
 		id: true,
 		clauseId: true
 	});
-	const reviewItemsForBadges = await client.liveQuery.amendmentReviewItems({
+	const reviewItemsForBadges = await client.subscribe.amendmentReviewItems({
 		__args: { where: { paper: { id: { eq: paperId } } } },
 		id: true,
 		phase: true,

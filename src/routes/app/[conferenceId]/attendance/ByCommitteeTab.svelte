@@ -9,7 +9,7 @@
 	}
 	let { conferenceId }: Props = $props();
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: conferenceId },
 		id: true,
 		committees: {
@@ -27,7 +27,7 @@
 
 	let conferenceTotals = $derived(delegateTotals(conference?.committees ?? []));
 
-	const allEvents = await client.liveQuery.presenceEvents({
+	const allEvents = await client.subscribe.presenceEvents({
 		__args: {
 			where: { committee: { conference: { id: { eq: conferenceId } } } },
 			orderBy: { timestamp: 'desc' }

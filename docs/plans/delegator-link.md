@@ -63,7 +63,7 @@ stored about the link but its state: it is configuration, the same variables on 
   through the role claim (`OIDC_ROLE_CLAIM`, delegator's `OIDC_ROLE_MAP`) or as a scope. The
   context then holds the role like any other: `ctx.hasRole('chase')` in delegator,
   `ctx.hasRole('delegator')` in chase, the way `admin` is checked. A session never holds it. This
-  works on `/api/graphql` (subscriptions included, over yoga's built-in SSE), and on chase's
+  works on `/api/graphql` (subscriptions included, over SSE), and on chase's
   WebSocket, which checks the token from its connection parameters once, when it connects.
 - Abilities: one read rule per table the other side mirrors (`linkedChase(...)` in delegator's
   `authHelper/rules.ts`, `linkedDelegator(...)` in chase), each with only the columns mirrored. It

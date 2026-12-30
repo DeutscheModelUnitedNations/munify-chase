@@ -42,6 +42,7 @@ const PresenceEventRef = r.implementObject({ table: 'presenceEvent' });
 
 const pubsub = rumblePubsub({ table: 'presenceEvent' });
 r.implementQuery({ table: 'presenceEvent' });
+r.implementCount({ table: 'presenceEvent' });
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 

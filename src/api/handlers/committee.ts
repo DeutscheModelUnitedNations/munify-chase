@@ -21,6 +21,7 @@ import {
 	assertNotManagedByDelegator
 } from '#api/services/link/managedRows';
 import {
+	countDelegations,
 	countPresentDelegations,
 	findCommittee,
 	findUpdatableConference
@@ -58,6 +59,11 @@ const ref = r.implementObject({
 			type: 'Int',
 			resolve: ({ parent }) => countPresentDelegations(parent.id)
 		}),
+		totalDelegations: t.field({
+			type: 'Int',
+			description: 'How many delegations have a seat here, present or not',
+			resolve: ({ parent }) => countDelegations(parent.id)
+		}),
 		simpleMajority: t.field({
 			type: 'Int',
 			resolve: async ({ parent }) => {
@@ -92,6 +98,7 @@ const pubsub = rumblePubsub({ table: 'committee' });
 r.implementQuery({
 	table: 'committee'
 });
+r.implementCount({ table: 'committee' });
 
 /** Only a submitted paper of the active agenda item can go on the beamer. */
 async function assertMayPresentPaper({

@@ -3890,6 +3890,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "totalDelegations",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "simpleMajority",
             "type": {
               "kind": "NON_NULL",
@@ -18162,6 +18174,573 @@ export const schema = {
                     "kind": "SCALAR",
                     "ofType": null
                   }
+                }
+              }
+            ]
+          },
+          {
+            "name": "agendaItemsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "AgendaItemWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "committeesCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "CommitteeWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "committeeMembersCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "CommitteeMemberWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "conferenceMembersCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ConferenceMemberWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "conferencesCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ConferenceWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "conferenceUsersCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ConferenceUserWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "representationsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "RepresentationWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "speakersListsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "SpeakersListWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "speakerOnListsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "SpeakerOnListWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "usersCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "UserWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "presenceEventsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "PresenceEventWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "rollCallSessionsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "RollCallSessionWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "votingSessionsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "VotingSessionWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "votingVotesCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "VotingVoteWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "resolutionPapersCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ResolutionPaperWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "paperEditorsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "PaperEditorWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "paperSponsorsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "PaperSponsorWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "paperShareCodesCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "PaperShareCodeWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "paperContentSnapshotsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "PaperContentSnapshotWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "resolutionCommentsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ResolutionCommentWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "amendmentsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "AmendmentWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "amendmentSponsorsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "AmendmentSponsorWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "amendmentReviewItemsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "AmendmentReviewItemWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "operativeClauseVotesCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "OperativeClauseVoteWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "requestTypesCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "RequestTypeWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "requestsCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "RequestWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "instanceLinksCount",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "InstanceLinkWhereInputArgument",
+                  "ofType": null
                 }
               }
             ]

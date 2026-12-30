@@ -38,6 +38,7 @@ r.abilities.resolutionComment.allow(['update', 'delete']).when(({ context: ctx }
 
 const ref = r.implementObject({ table: 'resolutionComment' });
 r.implementQuery({ table: 'resolutionComment' });
+r.implementCount({ table: 'resolutionComment' });
 const pubsub = rumblePubsub({ table: 'resolutionComment' });
 
 const visibilityEnum = enumOf(schema.commentVisibility);

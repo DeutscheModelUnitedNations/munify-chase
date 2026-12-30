@@ -53,7 +53,10 @@ r.abilities.committeeMember.allow('delete').when(({ context: ctx }) => {
 
 const ref = r.implementObject({ table: 'committeeMember' });
 const pubsub = rumblePubsub({ table: 'committeeMember' });
+// A committee counts its seats (totalDelegations, totalPresent and the majorities)
+const committeePubsub = rumblePubsub({ table: 'committee' });
 r.implementQuery({ table: 'committeeMember' });
+r.implementCount({ table: 'committeeMember' });
 
 /** Presence is only taken in a roll call that is still running. */
 async function assertOpenRollCall(tx: Transaction, rollCallSessionId: string | null | undefined) {
@@ -126,6 +129,7 @@ r.mutationField('createCommitteeMember', {
 			.then(assertFirstEntryExists);
 
 		pubsub.updated(result.id);
+		committeePubsub.updated(args.committeeId);
 
 		return result.id;
 	}
@@ -147,6 +151,7 @@ r.mutationField('deleteCommitteeMember', {
 		}
 
 		pubsub.removed();
+		committeePubsub.updated(deleted.map(({ committeeId }) => committeeId));
 
 		return true;
 	}
@@ -161,7 +166,7 @@ r.mutationField('setPresenceForCommitteeMembers', {
 	},
 	resolve: async ({ args, guarded }) => {
 		const mayUpdate = await guarded.committeeMember.sql('update');
-		await db.transaction(async (tx) => {
+		const updated = await db.transaction(async (tx) => {
 			await assertOpenRollCall(tx, args.rollCallSessionId);
 
 			const updated = await tx
@@ -179,16 +184,19 @@ r.mutationField('setPresenceForCommitteeMembers', {
 				rollCallSessionId: args.rollCallSessionId,
 				present: args.present
 			});
+			return updated;
 		});
 
 		pubsub.updated(args.ids);
+		committeePubsub.updated([...new Set(updated.map(({ committeeId }) => committeeId))]);
 
 		return guarded.committeeMember.findMany({
 			where: {
 				id: {
 					in: args.ids
 				}
-			}
+			},
+			limit: args.ids.length
 		});
 	}
 });

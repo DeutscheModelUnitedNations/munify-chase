@@ -36,6 +36,7 @@ const RequestRef = r.implementObject({ table: 'request' });
 
 const pubsub = rumblePubsub({ table: 'request' });
 r.implementQuery({ table: 'request' });
+r.implementCount({ table: 'request' });
 
 /** A request type of the conference that is switched on. */
 function findEnabledRequestType({

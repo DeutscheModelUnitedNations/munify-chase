@@ -21,6 +21,7 @@ const pubsub = rumblePubsub({ table: 'rollCallSession' });
 // happening?", so every start/complete must republish the committee record too.
 const committeePubsub = rumblePubsub({ table: 'committee' });
 r.implementQuery({ table: 'rollCallSession' });
+r.implementCount({ table: 'rollCallSession' });
 
 r.mutationField('startRollCallSession', {
 	type: ref,

@@ -20,6 +20,7 @@ r.abilities.paperShareCode.allow('delete').when(paperTeam);
 
 const ref = r.implementObject({ table: 'paperShareCode' });
 r.implementQuery({ table: 'paperShareCode' });
+r.implementCount({ table: 'paperShareCode' });
 const pubsub = rumblePubsub({ table: 'paperShareCode' });
 const editorPubsub = rumblePubsub({ table: 'paperEditor' });
 const sponsorPubsub = rumblePubsub({ table: 'paperSponsor' });

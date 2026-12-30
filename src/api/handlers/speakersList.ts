@@ -42,6 +42,7 @@ const pubsub = rumblePubsub({ table: 'speakersList' });
 r.implementQuery({
 	table: 'speakersList'
 });
+r.implementCount({ table: 'speakersList' });
 
 /**
  * Pausing a running timer: records the period the first speaker spoke, and computes the time left

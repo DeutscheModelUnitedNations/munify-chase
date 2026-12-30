@@ -30,6 +30,7 @@ r.abilities.paperSponsor.allow('delete').when(({ context: ctx }) => {
 
 const ref = r.implementObject({ table: 'paperSponsor' });
 r.implementQuery({ table: 'paperSponsor' });
+r.implementCount({ table: 'paperSponsor' });
 const pubsub = rumblePubsub({ table: 'paperSponsor' });
 
 /** The caller's own seat in the paper's committee, while the paper takes sponsors. */

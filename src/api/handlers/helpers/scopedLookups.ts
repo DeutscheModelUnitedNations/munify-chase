@@ -1,5 +1,5 @@
 import { db, schema } from '#api/db/db';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, type SQL } from 'drizzle-orm';
 import type { Context } from '#api/context';
 import type { Guarded } from '#api/rumble';
 import { assertFindFirstExists } from '#api/services/rows';
@@ -49,6 +49,11 @@ export function findOwnConferenceUser(ctx: Context, conferenceId: string) {
 
 /** How many delegations (not NSAs or observers) are present in a committee. */
 export function countPresentDelegations(committeeId: string) {
+	return countDelegations(committeeId, eq(schema.committeeMember.present, true));
+}
+
+/** How many delegations (not NSAs or observers) have a seat in a committee. */
+export function countDelegations(committeeId: string, seats?: SQL) {
 	return db
 		.select({ count: count() })
 		.from(schema.committeeMember)
@@ -59,7 +64,7 @@ export function countPresentDelegations(committeeId: string) {
 		.where(
 			and(
 				eq(schema.committeeMember.committeeId, committeeId),
-				eq(schema.committeeMember.present, true),
+				seats,
 				eq(schema.representation.type, 'DELEGATION')
 			)
 		)

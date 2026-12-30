@@ -20,6 +20,7 @@ const RequestTypeRef = r.implementObject({ table: 'requestType' });
 
 const pubsub = rumblePubsub({ table: 'requestType' });
 r.implementQuery({ table: 'requestType' });
+r.implementCount({ table: 'requestType' });
 
 r.mutationField('createRequestType', {
 	type: RequestTypeRef,

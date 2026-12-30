@@ -26,6 +26,7 @@ r.abilities.instanceLink.allow('read').when(({ context: ctx }) => {
 r.implementObject({ table: 'instanceLink' });
 
 r.implementQuery({ table: 'instanceLink' });
+r.implementCount({ table: 'instanceLink' });
 
 // "Sync now" (`linkSync.ts`). DELEGATOR offers the same `requestLinkSync`, which the second asks.
 r.mutationField('requestLinkSync', {

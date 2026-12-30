@@ -37,6 +37,7 @@ export const ConferenceMemberRef = r.implementObject({ table: 'conferenceMember'
 
 const pubsub = rumblePubsub({ table: 'conferenceMember' });
 r.implementQuery({ table: 'conferenceMember' });
+r.implementCount({ table: 'conferenceMember' });
 
 r.mutationField('createConferenceMember', {
 	type: ConferenceMemberRef,

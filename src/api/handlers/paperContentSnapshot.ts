@@ -31,6 +31,7 @@ r.abilities.paperContentSnapshot.allow('read').when(
 
 const ref = r.implementObject({ table: 'paperContentSnapshot' });
 r.implementQuery({ table: 'paperContentSnapshot' });
+r.implementCount({ table: 'paperContentSnapshot' });
 const pubsub = rumblePubsub({ table: 'paperContentSnapshot' });
 
 r.mutationField('createManualSnapshot', {

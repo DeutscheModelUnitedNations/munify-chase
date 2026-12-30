@@ -34,6 +34,7 @@ const pubsub = rumblePubsub({ table: 'agendaItem' });
 r.implementQuery({
 	table: 'agendaItem'
 });
+r.implementCount({ table: 'agendaItem' });
 
 r.mutationField('createAgendaItem', {
 	type: ref,

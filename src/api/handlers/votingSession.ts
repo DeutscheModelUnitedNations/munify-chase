@@ -54,7 +54,9 @@ const votePubsub = rumblePubsub({ table: 'votingVote' });
 const committeePubsub = rumblePubsub({ table: 'committee' });
 
 r.implementQuery({ table: 'votingSession' });
+r.implementCount({ table: 'votingSession' });
 r.implementQuery({ table: 'votingVote' });
+r.implementCount({ table: 'votingVote' });
 
 const modeEnum = enumOf(schema.votingMode);
 const majorityEnum = enumOf(schema.votingMajorityType);

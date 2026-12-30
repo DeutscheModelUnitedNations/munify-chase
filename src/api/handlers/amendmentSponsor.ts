@@ -36,6 +36,7 @@ r.abilities.amendmentSponsor.allow(['delete']).when(({ context: ctx }) => {
 
 const ref = r.implementObject({ table: 'amendmentSponsor' });
 r.implementQuery({ table: 'amendmentSponsor' });
+r.implementCount({ table: 'amendmentSponsor' });
 const pubsub = rumblePubsub({ table: 'amendmentSponsor' });
 
 /** The caller's own seat in the paper's committee, while it takes amendment sponsors. */

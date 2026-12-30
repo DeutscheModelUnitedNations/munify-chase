@@ -476,6 +476,9 @@ type Committee {
   statusHeadline: String!
   statusUntil: DateTime!
   supportReevaluationOpen: Boolean!
+
+  """How many delegations have a seat here, present or not"""
+  totalDelegations: Int!
   totalPresent: Int!
   twoThirdsMajority: Int!
   updatedAt: DateTime
@@ -1724,6 +1727,7 @@ type Query {
 
   """List all agendaItems"""
   agendaItems(limit: Int, offset: Int, orderBy: AgendaItemOrderInputArgument, where: AgendaItemWhereInputArgument): [AgendaItem!]!
+  agendaItemsCount(where: AgendaItemWhereInputArgument): Int!
   aiCall(maxTokens: Int, messages: [AiMessageInput!]!, responseJSONSchema: String, responseType: AiResponseType, temperature: Float): String
 
   """Get a single amendment by its id"""
@@ -1734,15 +1738,18 @@ type Query {
 
   """List all amendmentReviewItems"""
   amendmentReviewItems(limit: Int, offset: Int, orderBy: AmendmentReviewItemOrderInputArgument, where: AmendmentReviewItemWhereInputArgument): [AmendmentReviewItem!]!
+  amendmentReviewItemsCount(where: AmendmentReviewItemWhereInputArgument): Int!
 
   """Get a single amendmentSponsor by its id"""
   amendmentSponsor(id: ID!): AmendmentSponsor!
 
   """List all amendmentSponsors"""
   amendmentSponsors(limit: Int, offset: Int, orderBy: AmendmentSponsorOrderInputArgument, where: AmendmentSponsorWhereInputArgument): [AmendmentSponsor!]!
+  amendmentSponsorsCount(where: AmendmentSponsorWhereInputArgument): Int!
 
   """List all amendments"""
   amendments(limit: Int, offset: Int, orderBy: AmendmentOrderInputArgument, where: AmendmentWhereInputArgument): [Amendment!]!
+  amendmentsCount(where: AmendmentWhereInputArgument): Int!
 
   """Get a single committee by its id"""
   committee(id: ID!): Committee!
@@ -1752,9 +1759,11 @@ type Query {
 
   """List all committeeMembers"""
   committeeMembers(limit: Int, offset: Int, orderBy: CommitteeMemberOrderInputArgument, where: CommitteeMemberWhereInputArgument): [CommitteeMember!]!
+  committeeMembersCount(where: CommitteeMemberWhereInputArgument): Int!
 
   """List all committees"""
   committees(limit: Int, offset: Int, orderBy: CommitteeOrderInputArgument, where: CommitteeWhereInputArgument): [Committee!]!
+  committeesCount(where: CommitteeWhereInputArgument): Int!
 
   """Get a single conference by its id"""
   conference(id: ID!): Conference!
@@ -1764,6 +1773,7 @@ type Query {
 
   """List all conferenceMembers"""
   conferenceMembers(limit: Int, offset: Int, orderBy: ConferenceMemberOrderInputArgument, where: ConferenceMemberWhereInputArgument): [ConferenceMember!]!
+  conferenceMembersCount(where: ConferenceMemberWhereInputArgument): Int!
   conferenceStats(conferenceId: ID!): ConferenceStats
 
   """Get a single conferenceUser by its id"""
@@ -1771,9 +1781,11 @@ type Query {
 
   """List all conferenceUsers"""
   conferenceUsers(limit: Int, offset: Int, orderBy: ConferenceUserOrderInputArgument, where: ConferenceUserWhereInputArgument): [ConferenceUser!]!
+  conferenceUsersCount(where: ConferenceUserWhereInputArgument): Int!
 
   """List all conferences"""
   conferences(limit: Int, offset: Int, orderBy: ConferenceOrderInputArgument, where: ConferenceWhereInputArgument): [Conference!]!
+  conferencesCount(where: ConferenceWhereInputArgument): Int!
   currentUserClaims: UserClaims!
   hasAiProviders: Boolean!
   identityKeys: IdentityKeys!
@@ -1783,6 +1795,7 @@ type Query {
 
   """List all instanceLinks"""
   instanceLinks(limit: Int, offset: Int, orderBy: InstanceLinkOrderInputArgument, where: InstanceLinkWhereInputArgument): [InstanceLink!]!
+  instanceLinksCount(where: InstanceLinkWhereInputArgument): Int!
   isGlobalAdmin: Boolean!
   missionControlPulse(conferenceId: ID!): MissionControlPulse
   myStats(conferenceId: ID!): PersonalStats
@@ -1792,42 +1805,49 @@ type Query {
 
   """List all operativeClauseVotes"""
   operativeClauseVotes(limit: Int, offset: Int, orderBy: OperativeClauseVoteOrderInputArgument, where: OperativeClauseVoteWhereInputArgument): [OperativeClauseVote!]!
+  operativeClauseVotesCount(where: OperativeClauseVoteWhereInputArgument): Int!
 
   """Get a single paperContentSnapshot by its id"""
   paperContentSnapshot(id: ID!): PaperContentSnapshot!
 
   """List all paperContentSnapshots"""
   paperContentSnapshots(limit: Int, offset: Int, orderBy: PaperContentSnapshotOrderInputArgument, where: PaperContentSnapshotWhereInputArgument): [PaperContentSnapshot!]!
+  paperContentSnapshotsCount(where: PaperContentSnapshotWhereInputArgument): Int!
 
   """Get a single paperEditor by its id"""
   paperEditor(id: ID!): PaperEditor!
 
   """List all paperEditors"""
   paperEditors(limit: Int, offset: Int, orderBy: PaperEditorOrderInputArgument, where: PaperEditorWhereInputArgument): [PaperEditor!]!
+  paperEditorsCount(where: PaperEditorWhereInputArgument): Int!
 
   """Get a single paperShareCode by its id"""
   paperShareCode(id: ID!): PaperShareCode!
 
   """List all paperShareCodes"""
   paperShareCodes(limit: Int, offset: Int, orderBy: PaperShareCodeOrderInputArgument, where: PaperShareCodeWhereInputArgument): [PaperShareCode!]!
+  paperShareCodesCount(where: PaperShareCodeWhereInputArgument): Int!
 
   """Get a single paperSponsor by its id"""
   paperSponsor(id: ID!): PaperSponsor!
 
   """List all paperSponsors"""
   paperSponsors(limit: Int, offset: Int, orderBy: PaperSponsorOrderInputArgument, where: PaperSponsorWhereInputArgument): [PaperSponsor!]!
+  paperSponsorsCount(where: PaperSponsorWhereInputArgument): Int!
 
   """Get a single presenceEvent by its id"""
   presenceEvent(id: ID!): PresenceEvent!
 
   """List all presenceEvents"""
   presenceEvents(limit: Int, offset: Int, orderBy: PresenceEventOrderInputArgument, where: PresenceEventWhereInputArgument): [PresenceEvent!]!
+  presenceEventsCount(where: PresenceEventWhereInputArgument): Int!
 
   """Get a single representation by its id"""
   representation(id: ID!): Representation!
 
   """List all representations"""
   representations(limit: Int, offset: Int, orderBy: RepresentationOrderInputArgument, where: RepresentationWhereInputArgument): [Representation!]!
+  representationsCount(where: RepresentationWhereInputArgument): Int!
 
   """Get a single request by its id"""
   request(id: ID!): Request!
@@ -1837,27 +1857,32 @@ type Query {
 
   """List all requestTypes"""
   requestTypes(limit: Int, offset: Int, orderBy: RequestTypeOrderInputArgument, where: RequestTypeWhereInputArgument): [RequestType!]!
+  requestTypesCount(where: RequestTypeWhereInputArgument): Int!
 
   """List all requests"""
   requests(limit: Int, offset: Int, orderBy: RequestOrderInputArgument, where: RequestWhereInputArgument): [Request!]!
+  requestsCount(where: RequestWhereInputArgument): Int!
 
   """Get a single resolutionComment by its id"""
   resolutionComment(id: ID!): ResolutionComment!
 
   """List all resolutionComments"""
   resolutionComments(limit: Int, offset: Int, orderBy: ResolutionCommentOrderInputArgument, where: ResolutionCommentWhereInputArgument): [ResolutionComment!]!
+  resolutionCommentsCount(where: ResolutionCommentWhereInputArgument): Int!
 
   """Get a single resolutionPaper by its id"""
   resolutionPaper(id: ID!): ResolutionPaper!
 
   """List all resolutionPapers"""
   resolutionPapers(limit: Int, offset: Int, orderBy: ResolutionPaperOrderInputArgument, where: ResolutionPaperWhereInputArgument): [ResolutionPaper!]!
+  resolutionPapersCount(where: ResolutionPaperWhereInputArgument): Int!
 
   """Get a single rollCallSession by its id"""
   rollCallSession(id: ID!): RollCallSession!
 
   """List all rollCallSessions"""
   rollCallSessions(limit: Int, offset: Int, orderBy: RollCallSessionOrderInputArgument, where: RollCallSessionWhereInputArgument): [RollCallSession!]!
+  rollCallSessionsCount(where: RollCallSessionWhereInputArgument): Int!
   serverTime: DateTime!
 
   """Get a single speakerOnList by its id"""
@@ -1865,30 +1890,35 @@ type Query {
 
   """List all speakerOnLists"""
   speakerOnLists(limit: Int, offset: Int, orderBy: SpeakerOnListOrderInputArgument, where: SpeakerOnListWhereInputArgument): [SpeakerOnList!]!
+  speakerOnListsCount(where: SpeakerOnListWhereInputArgument): Int!
 
   """Get a single speakersList by its id"""
   speakersList(id: ID!): SpeakersList!
 
   """List all speakersLists"""
   speakersLists(limit: Int, offset: Int, orderBy: SpeakersListOrderInputArgument, where: SpeakersListWhereInputArgument): [SpeakersList!]!
+  speakersListsCount(where: SpeakersListWhereInputArgument): Int!
 
   """Get a single user by its id"""
   user(id: ID!): User!
 
   """List all users"""
   users(limit: Int, offset: Int, orderBy: UserOrderInputArgument, where: UserWhereInputArgument): [User!]!
+  usersCount(where: UserWhereInputArgument): Int!
 
   """Get a single votingSession by its id"""
   votingSession(id: ID!): VotingSession!
 
   """List all votingSessions"""
   votingSessions(limit: Int, offset: Int, orderBy: VotingSessionOrderInputArgument, where: VotingSessionWhereInputArgument): [VotingSession!]!
+  votingSessionsCount(where: VotingSessionWhereInputArgument): Int!
 
   """Get a single votingVote by its id"""
   votingVote(id: ID!): VotingVote!
 
   """List all votingVotes"""
   votingVotes(limit: Int, offset: Int, orderBy: VotingVoteOrderInputArgument, where: VotingVoteWhereInputArgument): [VotingVote!]!
+  votingVotesCount(where: VotingVoteWhereInputArgument): Int!
 }
 
 type RecentAdoption {

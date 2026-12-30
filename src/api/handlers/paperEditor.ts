@@ -21,6 +21,7 @@ r.abilities.paperEditor.allow('delete').when(({ context: ctx }) => ({
 
 const ref = r.implementObject({ table: 'paperEditor' });
 r.implementQuery({ table: 'paperEditor' });
+r.implementCount({ table: 'paperEditor' });
 const pubsub = rumblePubsub({ table: 'paperEditor' });
 
 r.mutationField('addPaperEditor', {

@@ -55,6 +55,7 @@ const ref = r.implementObject({ table: 'speakerOnList' });
 
 const pubsub = rumblePubsub({ table: 'speakerOnList' });
 r.implementQuery({ table: 'speakerOnList' });
+r.implementCount({ table: 'speakerOnList' });
 
 /** The caller's conference user with their seat, in the conference a list belongs to. */
 function findSelfAddingUser(tx: Transaction, email: string, speakersListId: string) {

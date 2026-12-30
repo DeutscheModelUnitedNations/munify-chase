@@ -109,6 +109,7 @@ const pubsub = rumblePubsub({ table: 'resolutionPaper' });
 const snapshotPubsub = rumblePubsub({ table: 'paperContentSnapshot' });
 
 r.implementQuery({ table: 'resolutionPaper' });
+r.implementCount({ table: 'resolutionPaper' });
 
 type PaperStatus = typeof schema.resolutionPaper.$inferSelect.status;
 

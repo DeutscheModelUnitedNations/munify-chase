@@ -598,6 +598,10 @@ export type Committee = {
     offset?: Int | null | undefined
   }) => Request[],
   totalPresent: Int,
+  /**
+   * How many delegations have a seat here, present or not
+   */
+  totalDelegations: Int,
   simpleMajority: Int,
   twoThirdsMajority: Int,
   paperSupportThreshold: Int
@@ -2744,6 +2748,87 @@ export type Query = {
   instanceLink: (p: {
     id: ID
   }) => InstanceLink,
+  agendaItemsCount: (p?: {
+    where?: AgendaItemWhereInputArgument | null | undefined
+  }) => Int,
+  committeesCount: (p?: {
+    where?: CommitteeWhereInputArgument | null | undefined
+  }) => Int,
+  committeeMembersCount: (p?: {
+    where?: CommitteeMemberWhereInputArgument | null | undefined
+  }) => Int,
+  conferenceMembersCount: (p?: {
+    where?: ConferenceMemberWhereInputArgument | null | undefined
+  }) => Int,
+  conferencesCount: (p?: {
+    where?: ConferenceWhereInputArgument | null | undefined
+  }) => Int,
+  conferenceUsersCount: (p?: {
+    where?: ConferenceUserWhereInputArgument | null | undefined
+  }) => Int,
+  representationsCount: (p?: {
+    where?: RepresentationWhereInputArgument | null | undefined
+  }) => Int,
+  speakersListsCount: (p?: {
+    where?: SpeakersListWhereInputArgument | null | undefined
+  }) => Int,
+  speakerOnListsCount: (p?: {
+    where?: SpeakerOnListWhereInputArgument | null | undefined
+  }) => Int,
+  usersCount: (p?: {
+    where?: UserWhereInputArgument | null | undefined
+  }) => Int,
+  presenceEventsCount: (p?: {
+    where?: PresenceEventWhereInputArgument | null | undefined
+  }) => Int,
+  rollCallSessionsCount: (p?: {
+    where?: RollCallSessionWhereInputArgument | null | undefined
+  }) => Int,
+  votingSessionsCount: (p?: {
+    where?: VotingSessionWhereInputArgument | null | undefined
+  }) => Int,
+  votingVotesCount: (p?: {
+    where?: VotingVoteWhereInputArgument | null | undefined
+  }) => Int,
+  resolutionPapersCount: (p?: {
+    where?: ResolutionPaperWhereInputArgument | null | undefined
+  }) => Int,
+  paperEditorsCount: (p?: {
+    where?: PaperEditorWhereInputArgument | null | undefined
+  }) => Int,
+  paperSponsorsCount: (p?: {
+    where?: PaperSponsorWhereInputArgument | null | undefined
+  }) => Int,
+  paperShareCodesCount: (p?: {
+    where?: PaperShareCodeWhereInputArgument | null | undefined
+  }) => Int,
+  paperContentSnapshotsCount: (p?: {
+    where?: PaperContentSnapshotWhereInputArgument | null | undefined
+  }) => Int,
+  resolutionCommentsCount: (p?: {
+    where?: ResolutionCommentWhereInputArgument | null | undefined
+  }) => Int,
+  amendmentsCount: (p?: {
+    where?: AmendmentWhereInputArgument | null | undefined
+  }) => Int,
+  amendmentSponsorsCount: (p?: {
+    where?: AmendmentSponsorWhereInputArgument | null | undefined
+  }) => Int,
+  amendmentReviewItemsCount: (p?: {
+    where?: AmendmentReviewItemWhereInputArgument | null | undefined
+  }) => Int,
+  operativeClauseVotesCount: (p?: {
+    where?: OperativeClauseVoteWhereInputArgument | null | undefined
+  }) => Int,
+  requestTypesCount: (p?: {
+    where?: RequestTypeWhereInputArgument | null | undefined
+  }) => Int,
+  requestsCount: (p?: {
+    where?: RequestWhereInputArgument | null | undefined
+  }) => Int,
+  instanceLinksCount: (p?: {
+    where?: InstanceLinkWhereInputArgument | null | undefined
+  }) => Int,
   serverTime: DateTime,
   isGlobalAdmin: Boolean,
   currentUserClaims: () => UserClaims,

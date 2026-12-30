@@ -45,6 +45,7 @@ const representationTypeEnum = enumOf(schema.representationType);
 
 const pubsub = rumblePubsub({ table: 'representation' });
 r.implementQuery({ table: 'representation' });
+r.implementCount({ table: 'representation' });
 
 /** A delegation gets a seat in every committee of its conference. */
 async function seatInEveryCommittee({

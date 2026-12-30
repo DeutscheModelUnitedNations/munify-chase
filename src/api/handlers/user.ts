@@ -55,6 +55,7 @@ const UserClaims = r.objectType('UserClaims', {
 });
 
 r.implementQuery({ table: 'user' });
+r.implementCount({ table: 'user' });
 
 r.queryField('isGlobalAdmin', {
 	type: 'Boolean',

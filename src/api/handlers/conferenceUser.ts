@@ -166,6 +166,7 @@ const conferenceUserTypeEnum = enumOf(schema.conferenceUserType);
 
 const pubsub = rumblePubsub({ table: 'conferenceUser' });
 r.implementQuery({ table: 'conferenceUser' });
+r.implementCount({ table: 'conferenceUser' });
 
 /**
  * A conference keeps at least one admin. Checked inside the transaction of the change, so two

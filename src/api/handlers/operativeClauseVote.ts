@@ -14,6 +14,7 @@ r.abilities.operativeClauseVote.allow(['update', 'delete']).when(({ context: ctx
 
 const ref = r.implementObject({ table: 'operativeClauseVote' });
 r.implementQuery({ table: 'operativeClauseVote' });
+r.implementCount({ table: 'operativeClauseVote' });
 const pubsub = rumblePubsub({ table: 'operativeClauseVote' });
 
 r.mutationField('linkOperativeClauseVote', {

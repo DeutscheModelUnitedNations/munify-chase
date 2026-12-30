@@ -16,6 +16,7 @@ r.abilities.amendmentReviewItem.allow('update').when(({ context: ctx }) => {
 
 r.implementObject({ table: 'amendmentReviewItem' });
 r.implementQuery({ table: 'amendmentReviewItem' });
+r.implementCount({ table: 'amendmentReviewItem' });
 const pubsub = rumblePubsub({ table: 'amendmentReviewItem' });
 const phaseEnum = enumOf(schema.amendmentReviewPhase);
 

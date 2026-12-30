@@ -45,6 +45,7 @@ r.abilities.amendment.allow(['update', 'delete']).when(({ context: ctx }) => {
 
 const ref = r.implementObject({ table: 'amendment' });
 r.implementQuery({ table: 'amendment' });
+r.implementCount({ table: 'amendment' });
 const pubsub = rumblePubsub({ table: 'amendment' });
 const snapshotPubsub = rumblePubsub({ table: 'paperContentSnapshot' });
 const reviewItemPubsub = rumblePubsub({ table: 'amendmentReviewItem' });

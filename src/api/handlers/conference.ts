@@ -49,8 +49,11 @@ export const ConferenceRef = r.implementObject({
 				where: { type: whereInputOf('conferenceMember'), nullable: true }
 			},
 			resolve: async ({ parent, args, guarded }) => {
+				const where = { ...args.where, conferenceId: parent.id };
 				const members = await guarded.conferenceMember.findMany({
-					where: { ...args.where, conferenceId: parent.id }
+					where,
+					// All of them, not only the first `defaultLimit`
+					limit: await guarded.conferenceMember.count({ where })
 				});
 				const seen = new Set<string>();
 				return members.filter(({ representationId }) => {
@@ -67,6 +70,7 @@ const pubsub = rumblePubsub({ table: 'conference' });
 r.implementQuery({
 	table: 'conference'
 });
+r.implementCount({ table: 'conference' });
 
 r.mutationField('updateConference', {
 	type: ConferenceRef,

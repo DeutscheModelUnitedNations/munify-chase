@@ -55,13 +55,23 @@ const ref = r.implementObject({ table: 'committeeMember' });
 const pubsub = rumblePubsub({ table: 'committeeMember' });
 r.implementQuery({ table: 'committeeMember' });
 
-/** Presence is only taken in a roll call that is still running. */
-async function assertOpenRollCall(tx: Transaction, rollCallSessionId: string | null | undefined) {
+/** Presence is only taken in a roll call that is still running, for the seats of its committee. */
+async function assertOpenRollCall({
+	tx,
+	rollCallSessionId,
+	seats
+}: {
+	tx: Transaction;
+	rollCallSessionId: string | null | undefined;
+	seats: { committeeId: string }[];
+}) {
 	if (!rollCallSessionId) return;
 	const session = await tx.query.rollCallSession.findFirst({
 		where: { id: rollCallSessionId, completedAt: { isNull: true } }
 	});
-	if (!session) throw new RumbleError('Roll call session not found or already completed');
+	if (!session || seats.some((seat) => seat.committeeId !== session.committeeId)) {
+		throw new RumbleError('Roll call session not found or already completed');
+	}
 }
 
 /** Records the presence change of the seats people hold. */
@@ -139,10 +149,7 @@ r.mutationField('deleteCommitteeMember', {
 	resolve: async ({ args, guarded }) => {
 		const deleted = await guarded.committeeMember.delete({ where: { id: args.id } });
 		if (deleted.length === 0) {
-			const row = await db.query.committeeMember.findFirst({
-				where: { id: args.id },
-				columns: { managedByDelegator: true }
-			});
+			const row = await guarded.committeeMember.findFirst({ where: { id: args.id } });
 			assertNotManagedByDelegator({ managed: row?.managedByDelegator });
 		}
 
@@ -162,8 +169,6 @@ r.mutationField('setPresenceForCommitteeMembers', {
 	resolve: async ({ args, guarded }) => {
 		const mayUpdate = await guarded.committeeMember.sql('update');
 		await db.transaction(async (tx) => {
-			await assertOpenRollCall(tx, args.rollCallSessionId);
-
 			const updated = await tx
 				.update(schema.committeeMember)
 				.set({ present: args.present })
@@ -173,6 +178,11 @@ r.mutationField('setPresenceForCommitteeMembers', {
 					committeeId: schema.committeeMember.committeeId
 				});
 
+			await assertOpenRollCall({
+				tx,
+				rollCallSessionId: args.rollCallSessionId,
+				seats: updated
+			});
 			await recordPresenceEvents({
 				tx,
 				updated,

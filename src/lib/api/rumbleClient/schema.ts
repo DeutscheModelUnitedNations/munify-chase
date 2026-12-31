@@ -3095,15 +3095,6 @@ export const schema = {
             "args": []
           },
           {
-            "name": "whiteboardContent",
-            "type": {
-              "kind": "SCALAR",
-              "name": "String",
-              "ofType": null
-            },
-            "args": []
-          },
-          {
             "name": "showWhiteboard",
             "type": {
               "kind": "NON_NULL",
@@ -3876,6 +3867,15 @@ export const schema = {
                 }
               }
             ]
+          },
+          {
+            "name": "whiteboardContent",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
           },
           {
             "name": "totalPresent",
@@ -13617,6 +13617,65 @@ export const schema = {
             ]
           },
           {
+            "name": "aiCall",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": [
+              {
+                "name": "messages",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "kind": "LIST",
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "ofType": {
+                        "name": "AiMessageInput",
+                        "kind": "INPUT_OBJECT",
+                        "ofType": null
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "name": "temperature",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Float",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "maxTokens",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "responseType",
+                "type": {
+                  "kind": "ENUM",
+                  "name": "AiResponseType",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "responseJSONSchema",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
             "name": "requestLinkSync",
             "type": {
               "kind": "NON_NULL",
@@ -18210,65 +18269,6 @@ export const schema = {
               }
             },
             "args": []
-          },
-          {
-            "name": "aiCall",
-            "type": {
-              "kind": "SCALAR",
-              "name": "String",
-              "ofType": null
-            },
-            "args": [
-              {
-                "name": "messages",
-                "type": {
-                  "kind": "NON_NULL",
-                  "ofType": {
-                    "kind": "LIST",
-                    "ofType": {
-                      "kind": "NON_NULL",
-                      "ofType": {
-                        "name": "AiMessageInput",
-                        "kind": "INPUT_OBJECT",
-                        "ofType": null
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "name": "temperature",
-                "type": {
-                  "kind": "SCALAR",
-                  "name": "Float",
-                  "ofType": null
-                }
-              },
-              {
-                "name": "maxTokens",
-                "type": {
-                  "kind": "SCALAR",
-                  "name": "Int",
-                  "ofType": null
-                }
-              },
-              {
-                "name": "responseType",
-                "type": {
-                  "kind": "ENUM",
-                  "name": "AiResponseType",
-                  "ofType": null
-                }
-              },
-              {
-                "name": "responseJSONSchema",
-                "type": {
-                  "kind": "SCALAR",
-                  "name": "String",
-                  "ofType": null
-                }
-              }
-            ]
           },
           {
             "name": "hasAiProviders",

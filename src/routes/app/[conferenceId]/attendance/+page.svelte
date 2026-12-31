@@ -21,7 +21,8 @@
 	);
 
 	let role = $derived(conferenceUsers?.[0]?.conferenceUserType);
-	let allowed = $derived(isGlobalAdmin || role === 'ADMIN' || role === 'TEAM');
+	let isAdmin = $derived(isGlobalAdmin || role === 'ADMIN');
+	let allowed = $derived(isAdmin || role === 'TEAM');
 
 	type TabId = 'BY_COMMITTEE' | 'BY_NSA' | 'NOT_CHECKED_IN' | 'HISTORY';
 	let activeTab = $state<TabId>('NOT_CHECKED_IN');
@@ -83,7 +84,7 @@
 			{:else if activeTab === 'NOT_CHECKED_IN'}
 				<NotCheckedInTab {conferenceId} />
 			{:else if activeTab === 'HISTORY'}
-				<HistoryTab {conferenceId} />
+				<HistoryTab {conferenceId} canCorrect={isAdmin} />
 			{/if}
 		</div>
 	</div>

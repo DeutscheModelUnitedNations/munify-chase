@@ -15,10 +15,15 @@ import {
 	yDocToJson,
 	replaceResolution
 } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
-import { paperWithAbility } from './helpers/paperAccess';
-import { amendmentTargets, acceptedStatus, applyAmendment } from './helpers/amendmentRules';
+import { chairedPaper, paperWithAbility } from './helpers/paperAccess';
+import {
+	acceptedStatus,
+	amendmentTargets,
+	applyAmendment,
+	isUndecided
+} from './helpers/amendmentRules';
 import { requiredSponsors } from './helpers/paperRules';
-import { countPresentDelegations } from './helpers/scopedLookups';
+import { assertSeatIn, countPresentDelegations } from './helpers/scopedLookups';
 import type { Context } from '#api/context';
 
 r.abilities.amendment.allow('read').when(({ context: ctx }) => {
@@ -74,26 +79,34 @@ async function setStatus({
 /** The proposer and status of a new amendment: the chair names them, a member is the proposer. */
 async function newAmendmentProposal({
 	ctx,
+	guarded,
 	args
 }: {
 	ctx: Context;
+	guarded: Guarded;
 	args: {
 		paperId: string;
 		proposerCommitteeMemberId?: string | null;
 		status?: AmendmentRow['status'] | null;
 	};
 }): Promise<{ proposerCommitteeMemberId: string; status: AmendmentRow['status'] }> {
-	const isChair = await db.query.resolutionPaper.findFirst({
-		where: { id: args.paperId, committee: isTeamInConference(ctx) }
-	});
-	if (isChair) {
+	const chaired = await chairedPaper({ ctx, paperId: args.paperId });
+	if (chaired) {
 		if (!args.proposerCommitteeMemberId) {
 			throw new RumbleError('proposerCommitteeMemberId is required when creating as chair');
 		}
+		await assertSeatIn({
+			committeeMemberId: args.proposerCommitteeMemberId,
+			committeeId: chaired.committeeId
+		});
 		return {
 			proposerCommitteeMemberId: args.proposerCommitteeMemberId,
 			status: args.status ?? 'SUBMITTED'
 		};
+	}
+	const paper = await paperWithAbility({ guarded, paperId: args.paperId, action: 'read' });
+	if (paper.status === 'WORKING_PAPER' || paper.status === 'FINAL') {
+		throw new RumbleError('This paper takes no amendments');
 	}
 	const cu = await db.query.conferenceUser
 		.findFirst({
@@ -120,6 +133,29 @@ async function assertEnoughSponsors({ id, committeeId }: { id: string; committee
 			`Amendment needs at least ${required} sponsor(s) to be submitted (has ${sponsors.length})`
 		);
 	}
+}
+
+/**
+ * Takes an amendment out of its undecided status, before the paper changes: accepted by two chairs
+ * at once, or twice over a slow connection, it would otherwise be applied twice.
+ */
+async function claimForAcceptance({
+	amendment,
+	status
+}: {
+	amendment: AmendmentRow;
+	status: AmendmentRow['status'];
+}) {
+	const claimed = isUndecided(amendment.status)
+		? await db
+				.update(schema.amendment)
+				.set({ status })
+				.where(
+					and(eq(schema.amendment.id, amendment.id), eq(schema.amendment.status, amendment.status))
+				)
+				.returning({ id: schema.amendment.id })
+		: [];
+	if (claimed.length === 0) throw new RumbleError('This amendment is already decided');
 }
 
 /**
@@ -185,9 +221,13 @@ r.mutationField('createAmendment', {
 		newContent: { type: 'String', nullable: true },
 		targetPosition: { type: 'Int', nullable: true }
 	},
-	resolve: async ({ args, context: ctx }) => {
+	resolve: async ({ args, context: ctx, guarded }) => {
 		const id = chosenId(args.id);
-		const { proposerCommitteeMemberId, status } = await newAmendmentProposal({ ctx, args });
+		const { proposerCommitteeMemberId, status } = await newAmendmentProposal({
+			ctx,
+			guarded,
+			args
+		});
 
 		await db.transaction(async (tx) => {
 			await tx.insert(schema.amendment).values({
@@ -217,17 +257,18 @@ r.mutationField('submitAmendment', {
 		id: 'ID'
 	},
 	resolve: async ({ args, guarded }) => {
-		const amendment = await db.query.amendment
-			.findFirst({
-				where: { id: args.id },
-				with: { paper: { columns: { committeeId: true } } }
-			})
-			.then(assertFindFirstExists);
+		const amendment = await guarded.amendment.findFirstOrThrow({
+			where: { id: args.id },
+			action: 'update'
+		});
 
 		if (amendment.status !== 'PENDING') {
 			throw new RumbleError('Only pending amendments can be submitted');
 		}
-		await assertEnoughSponsors({ id: args.id, committeeId: amendment.paper.committeeId });
+		const { committeeId } = await db.query.resolutionPaper
+			.findFirst({ where: { id: amendment.paperId }, columns: { committeeId: true } })
+			.then(assertFindFirstExists);
+		await assertEnoughSponsors({ id: args.id, committeeId });
 
 		await setStatus({ guarded, id: args.id, status: 'SUBMITTED' });
 		return args.id;
@@ -247,16 +288,28 @@ r.mutationField('acceptAmendment', {
 		// Gate accordingly on the caller's ability to update the paper.
 		await paperWithAbility({ guarded, paperId: amendment.paperId, action: 'update' });
 
-		// Before the status flip, so the amendment is only marked accepted if the paper
-		// change actually landed.
-		const oldContent = await applyToPaper(amendment);
+		const status = acceptedStatus(args.consensus);
+		await claimForAcceptance({ amendment, status });
+		let oldContent: string | null;
+		try {
+			oldContent = await applyToPaper(amendment);
+		} catch (error) {
+			// not accepted unless the paper changed; a decision made in the meantime stays
+			await db
+				.update(schema.amendment)
+				.set({ status: amendment.status })
+				.where(and(eq(schema.amendment.id, args.id), eq(schema.amendment.status, status)));
+			throw error;
+		}
 		const content = await readPaperJson(amendment.paperId);
 
 		await db.transaction(async (tx) => {
-			await tx
-				.update(schema.amendment)
-				.set({ status: acceptedStatus(args.consensus), ...(oldContent ? { oldContent } : {}) })
-				.where(eq(schema.amendment.id, args.id));
+			if (oldContent) {
+				await tx
+					.update(schema.amendment)
+					.set({ oldContent })
+					.where(eq(schema.amendment.id, args.id));
+			}
 			await tx.insert(schema.paperContentSnapshot).values({
 				paperId: amendment.paperId,
 				content,

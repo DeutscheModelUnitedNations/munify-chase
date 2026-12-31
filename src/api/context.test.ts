@@ -46,6 +46,15 @@ describe('context', () => {
 		expect(ctx.hasRole('member')).toBe(false);
 	});
 
+	test('has no session while the address is not confirmed', () => {
+		const oidc = session({ roles: ['admin'] });
+		const unverified = { ...oidc, user: { sub: 'u1', email_verified: false } } as Partial<Oidc>;
+		const ctx = context(event({ oidc: unverified }));
+		expect(ctx.oidc).toBeUndefined();
+		expect(ctx.hasRole('admin')).toBe(false);
+		expect(() => ctx.mustBeLoggedIn()).toThrow('Must be logged in');
+	});
+
 	test('falls back to the id token claims', () => {
 		const oidc = {
 			...session(),

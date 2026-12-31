@@ -8,7 +8,9 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { r } from '#api/rumble';
 import type { IncomingMessage } from 'node:http';
 import { openYjsRoom } from './yjs/wss';
-import { authenticatedEvent, nativeToRequestEvent } from './services/auth';
+import { authenticatedEvent, getRequestOrigin, nativeToRequestEvent } from './services/auth';
+import { isOwnOrigin } from './services/nodeHeaders';
+import { TAURI_ORIGINS } from './services/tauriCors';
 import type { Context } from './context';
 import { isLinkCall } from './services/link/linkCaller';
 import { LINK_TOKEN_HEADER } from './services/link/linkAuth';
@@ -130,11 +132,17 @@ async function upgradeContext(req: UpgradeRequest, socket: Socket): Promise<Cont
 	}
 }
 
-(globalThis as Record<string, unknown>).__wssUpgrade = async (
-	req: UpgradeRequest,
-	socket: Socket,
-	head: Buffer
-) => {
+/** Turns down document connections of other sites' pages; rumble does so on its own endpoint. */
+function refuseForeignOrigin({ headers }: UpgradeRequest, socket: Socket): boolean {
+	const { origin } = headers;
+	const own = getRequestOrigin(headers);
+	if (isOwnOrigin({ origin, own, trusted: TAURI_ORIGINS })) return false;
+	wsLogger.warn('Refused a document connection from another origin', { origin });
+	socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+	return true;
+}
+
+async function upgrade(req: UpgradeRequest, socket: Socket, head: Buffer) {
 	const endpoint = upgradeEndpoint(req.url);
 
 	// In dev, vite.config.ts's wsPlugin forwards EVERY upgrade on this HTTP server here —
@@ -144,6 +152,8 @@ async function upgradeContext(req: UpgradeRequest, socket: Socket): Promise<Cont
 	// `socket.destroy()` a connection that Vite's own listener may have already upgraded,
 	// racing it into a permanent connect/disconnect loop.
 	if (!endpoint) return;
+
+	if (endpoint === 'yjs' && refuseForeignOrigin(req, socket)) return;
 
 	// Store the raw socket early so that `connectionEvent` can reach
 	// it when deferred (connection_init) authentication is needed.
@@ -163,7 +173,19 @@ async function upgradeContext(req: UpgradeRequest, socket: Socket): Promise<Cont
 			openYjsRoom(ws, req, Promise.resolve(ctx));
 		});
 	}
-};
+}
+
+// Nobody awaits this, and an unhandled rejection would end the server: a request that cannot be read
+// (a malformed Host header) only loses its own connection.
+(globalThis as Record<string, unknown>).__wssUpgrade = (
+	req: UpgradeRequest,
+	socket: Socket,
+	head: Buffer
+) =>
+	upgrade(req, socket, head).catch((err) => {
+		wsLogger.warn('Upgrading to a WebSocket failed', err);
+		socket.destroy();
+	});
 
 const SESSION_LIVENESS_CHECK_INTERVAL_MS = 5 * 60_000;
 

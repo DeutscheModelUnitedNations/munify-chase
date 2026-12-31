@@ -4,10 +4,14 @@ import { assertFindFirstExists } from '#api/services/rows';
 import { nanoid, chosenId } from '#lib/helpers/nanoid';
 import { RumbleError } from '@m1212e/rumble/error';
 import { customAlphabet } from 'nanoid';
-import { paperCreator, paperTeam } from './helpers/paperAccess';
+import { limitRate } from '#api/services/rateLimit';
+import { paperCreator, paperTeam, paperWithAbility } from './helpers/paperAccess';
 
 const SHARE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const shareCodeGenerator = customAlphabet(SHARE_CODE_ALPHABET, 6);
+const shareCodeGenerator = customAlphabet(SHARE_CODE_ALPHABET, 8);
+
+/** Enough for typos, far too few to guess a code. */
+const REDEEM_LIMIT = { max: 20, windowMs: 10 * 60_000 };
 
 // the paper's team, creator and editors
 r.abilities.paperShareCode.allow('read').when(paperTeam);
@@ -44,10 +48,7 @@ r.mutationField('createPaperShareCode', {
 	},
 	resolve: async ({ args, guarded }) => {
 		const id = chosenId(args.id);
-		await guarded.resolutionPaper.findFirst({
-			where: { id: args.paperId },
-			action: 'update'
-		});
+		await paperWithAbility({ guarded, paperId: args.paperId, action: 'update' });
 
 		const code = await generateUniqueShareCode();
 
@@ -83,6 +84,11 @@ r.mutationField('redeemPaperShareCode', {
 	},
 	resolve: async ({ args, context: ctx }) => {
 		const user = ctx.mustBeLoggedIn();
+		await limitRate({
+			key: `share-code:${user.sub}`,
+			...REDEEM_LIMIT,
+			message: 'Too many share codes tried. Wait a few minutes and try again.'
+		});
 		const shareCode = await db.query.paperShareCode
 			.findFirst({
 				where: { code: args.code },
@@ -100,6 +106,13 @@ r.mutationField('redeemPaperShareCode', {
 			})
 			.then(assertFindFirstExists);
 
+		// a paper is sponsored by the delegations of its own committee
+		const seat = conferenceUser.committeeMember;
+		const sponsorSeat = seat?.committeeId === shareCode.paper.committeeId ? seat : undefined;
+		if (shareCode.permission === 'SPONSOR' && !sponsorSeat) {
+			throw new RumbleError('Only delegations of the committee can sponsor this paper');
+		}
+
 		await db.transaction(async (tx) => {
 			if (shareCode.permission === 'EDIT') {
 				await tx
@@ -112,13 +125,13 @@ r.mutationField('redeemPaperShareCode', {
 					.onConflictDoNothing();
 				editorPubsub.created();
 			}
-			if (conferenceUser.committeeMember) {
+			if (sponsorSeat) {
 				await tx
 					.insert(schema.paperSponsor)
 					.values({
 						id: nanoid(),
 						paperId: shareCode.paperId,
-						committeeMemberId: conferenceUser.committeeMember.id
+						committeeMemberId: sponsorSeat.id
 					})
 					.onConflictDoNothing();
 				sponsorPubsub.created();

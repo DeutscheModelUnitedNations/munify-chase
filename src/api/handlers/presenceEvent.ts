@@ -11,7 +11,11 @@ import { assertFindFirstExists, assertFirstEntryExists } from '#api/services/row
 import { eq } from 'drizzle-orm';
 import { RumbleError } from '@m1212e/rumble/error';
 import { chosenId } from '#lib/helpers/nanoid';
-import { findCommittee, findUpdatableCommittee } from './helpers/scopedLookups';
+import {
+	findCommittee,
+	findUpdatableCommittee,
+	findUpdatableConference
+} from './helpers/scopedLookups';
 import { givenFields, hasFields } from './helpers/givenFields';
 import type { Context } from '#api/context';
 
@@ -233,7 +237,9 @@ r.mutationField('insertPresenceEvent', {
 		note: { type: 'String', nullable: true }
 	},
 	resolve: async ({ args, guarded }) => {
-		const committee = await findUpdatableCommittee(guarded, args.committeeId);
+		const committee = await findCommittee(args.committeeId);
+		// its admins may change the conference, the rest of the team may not
+		await findUpdatableConference(guarded, committee.conferenceId);
 
 		const target = await db.query.conferenceUser
 			.findFirst({

@@ -1,6 +1,6 @@
 import { RumbleError } from '@m1212e/rumble/error';
 
-const MAX_LOGO_LENGTH = 512 * 1024;
+export const MAX_LOGO_LENGTH = 512 * 1024;
 
 /**
  * The logo column a conference update writes. An empty string removes the logo (stored as null),

@@ -7,7 +7,12 @@ import { assertFindFirstExists } from '#api/services/rows';
 import { SpeakersListRef } from './speakersList';
 import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
 import { chosenId } from '#lib/helpers/nanoid';
-import { SERIALIZABLE, type Transaction } from './helpers/scopedLookups';
+import {
+	assertConferenceMemberOf,
+	assertSeatIn,
+	SERIALIZABLE,
+	type Transaction
+} from './helpers/scopedLookups';
 import {
 	assertMayQueueThemselves,
 	assertOneSpeakerSeat,
@@ -69,6 +74,28 @@ function findSelfAddingUser(tx: Transaction, email: string, speakersListId: stri
 		.then(assertFindFirstExists);
 }
 
+/** The seat a chair puts on a list is one of its committee, or an NSA of its conference. */
+async function assertSpeakerBelongs({
+	speakersListId,
+	committeeMemberId,
+	conferenceMemberId
+}: {
+	speakersListId: string;
+	committeeMemberId?: string | null;
+	conferenceMemberId?: string | null;
+}) {
+	const committee = await db.query.committee
+		.findFirst({
+			where: { agendaItems: { speakersList: { id: speakersListId } } },
+			columns: { id: true, conferenceId: true }
+		})
+		.then(assertFindFirstExists);
+	if (committeeMemberId) await assertSeatIn({ committeeMemberId, committeeId: committee.id });
+	if (conferenceMemberId) {
+		await assertConferenceMemberOf({ conferenceMemberId, conferenceId: committee.conferenceId });
+	}
+}
+
 function requireEmail(ctx: Context) {
 	const user = ctx.mustBeLoggedIn();
 	if (!user.email) throw new RumbleError('User email is required');
@@ -116,6 +143,7 @@ r.mutationField('addSpeakerOnList', {
 			where: { id: args.speakersListId },
 			action: 'update'
 		});
+		await assertSpeakerBelongs(args);
 
 		const createdId = await db.transaction(async (tx) => {
 			// without a position the entry is appended, otherwise the entries from there on

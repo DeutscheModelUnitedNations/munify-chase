@@ -6,6 +6,7 @@ import { chosenId } from '#lib/helpers/nanoid';
 import { RumbleError } from '@m1212e/rumble/error';
 import { chairsCommittee, paperWithAbility } from './helpers/paperAccess';
 import { assertSponsoringOpen, chairNamedMember } from './helpers/paperRules';
+import { assertSeatIn } from './helpers/scopedLookups';
 import type { Context } from '#api/context';
 
 r.abilities.paperSponsor.allow('read').when(({ context: ctx }) => {
@@ -70,6 +71,7 @@ r.mutationField('addPaperSponsor', {
 					missing: 'Committee member ID required for chair sponsorship'
 				})
 			: await ownSponsoringMember({ ctx, paper });
+		await assertSeatIn({ committeeMemberId, committeeId: paper.committeeId });
 
 		const createdId = await db
 			.insert(schema.paperSponsor)
@@ -90,12 +92,16 @@ r.mutationField('removePaperSponsor', {
 		id: 'ID'
 	},
 	resolve: async ({ args, context: ctx, guarded }) => {
-		const sponsor = await db.query.paperSponsor
-			.findFirst({ where: { id: args.id }, with: { paper: true } })
+		const { paperId } = await guarded.paperSponsor.findFirstOrThrow({
+			where: { id: args.id },
+			action: 'delete'
+		});
+		const paper = await db.query.resolutionPaper
+			.findFirst({ where: { id: paperId }, columns: { committeeId: true, status: true } })
 			.then(assertFindFirstExists);
 
-		if (!(await chairsCommittee({ ctx, committeeId: sponsor.paper.committeeId }))) {
-			assertSponsoringOpen(sponsor.paper.status);
+		if (!(await chairsCommittee({ ctx, committeeId: paper.committeeId }))) {
+			assertSponsoringOpen(paper.status);
 		}
 
 		await guarded.paperSponsor.delete({ where: { id: args.id }, returning: false });

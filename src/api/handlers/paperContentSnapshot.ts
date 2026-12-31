@@ -6,7 +6,7 @@ import { RumbleError } from '@m1212e/rumble/error';
 import { applyServerMutation, readPaperJson } from '#api/yjs/server';
 import { replaceResolution } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
-import { paperWithAbility } from './helpers/paperAccess';
+import { assertChairsPaper, paperWithAbility } from './helpers/paperAccess';
 
 // Snapshots are immutable: read-only at the ability level. The create/
 // restore mutations gate authorization on `resolutionPaper.update` (chair).
@@ -39,9 +39,10 @@ r.mutationField('createManualSnapshot', {
 		id: { type: 'ID', nullable: true },
 		paperId: 'ID'
 	},
-	resolve: async ({ args, guarded }) => {
+	resolve: async ({ args, context: ctx }) => {
 		const id = chosenId(args.id);
-		await paperWithAbility({ guarded, paperId: args.paperId, action: 'update' });
+		// the team keeps the history, and nobody else reads it
+		await assertChairsPaper({ ctx, paperId: args.paperId });
 
 		const content = await readPaperJson(args.paperId);
 		await db.insert(schema.paperContentSnapshot).values({

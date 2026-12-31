@@ -8,28 +8,11 @@ import type { Context } from '#api/context';
 import { AI_PROVIDERS } from '$app/env/private';
 import { and } from 'drizzle-orm';
 import { valid } from '#api/services/valid';
+import { limitRate } from '#api/services/rateLimit';
 import z from 'zod';
 
-const RATE_LIMIT_WINDOW_MS = 1000 * 60 * 4; // 4 minutes
+const RATE_LIMIT_WINDOW_MINUTES = 4;
 const RATE_LIMIT_MAX = 100;
-
-const userRequestCounts = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(userId: string): void {
-	const now = Date.now();
-	const entry = userRequestCounts.get(userId);
-
-	if (!entry || now > entry.resetAt) {
-		userRequestCounts.set(userId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-		return;
-	}
-
-	if (entry.count >= RATE_LIMIT_MAX) {
-		throw new RumbleError(`AI rate limit exceeded. Maximum ${RATE_LIMIT_MAX} requests per minute.`);
-	}
-
-	entry.count++;
-}
 
 /** Whether the address belongs to the team of a conference that is running now. */
 async function chairsActiveConference(email: string) {
@@ -63,11 +46,15 @@ async function requireChairAccess(ctx: Context): Promise<void> {
 	}
 }
 
-/** Global admins call without a limit; everybody else per address. */
-function limitRate(ctx: Context) {
+/** Global admins call without a limit. */
+async function limitCalls(ctx: Context) {
 	if (isGlobalAdmin(ctx)) return;
-	const user = ctx.mustBeLoggedIn();
-	if (user.email) checkRateLimit(user.email);
+	await limitRate({
+		key: `ai:${ctx.mustBeLoggedIn().sub}`,
+		max: RATE_LIMIT_MAX,
+		windowMs: RATE_LIMIT_WINDOW_MINUTES * 60_000,
+		message: `AI rate limit exceeded. Maximum ${RATE_LIMIT_MAX} requests per ${RATE_LIMIT_WINDOW_MINUTES} minutes.`
+	});
 }
 
 const AiMessageInput = r.inputType('AiMessageInput', {
@@ -91,7 +78,9 @@ const aiArgs = z.object({
 	maxTokens: z.number().int().min(1).max(4096).nullish()
 });
 
-r.queryField('aiCall', {
+// A mutation though it changes nothing here: every call is paid for, and queries travel as GET,
+// which any website can make a browser send.
+r.mutationField('aiCall', {
 	type: 'String',
 	nullable: true,
 	args: {
@@ -104,7 +93,7 @@ r.queryField('aiCall', {
 	resolve: async ({ args, context: ctx }) => {
 		valid({ schema: aiArgs, value: args, name: 'aiCall' });
 		await requireChairAccess(ctx);
-		limitRate(ctx);
+		await limitCalls(ctx);
 
 		const result = await makeAICall({
 			messages: args.messages.map((m) => ({

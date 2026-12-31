@@ -10,7 +10,7 @@ import {
 	PUBLIC_OIDC_LOGOUT_CALLBACK_ROUTE
 } from '$app/env/public';
 import { makeOIDC } from '@m1212e/sveltekit-oidc';
-import { userRowOfClaims } from './oidcClaims';
+import { emailUnverified, userRowOfClaims } from './oidcClaims';
 
 export const OIDC = !building
 	? await makeOIDC({
@@ -27,7 +27,12 @@ export const OIDC = !building
 			async userLoggedInSuccessfully({ user, accessTokenClaims, idTokenClaims }) {
 				// `user` only carries the standard claims, Logto's `username` lives in the raw ones
 				const { id, fields, fullName } = userRowOfClaims({
-					claims: { ...accessTokenClaims, ...idTokenClaims, ...user },
+					claims: {
+						...accessTokenClaims,
+						...idTokenClaims,
+						...user,
+						email_verified: !emailUnverified({ user, tokens: [accessTokenClaims, idTokenClaims] })
+					},
 					defaultLocale: PUBLIC_DEFAULT_LOCALE
 				});
 				await db

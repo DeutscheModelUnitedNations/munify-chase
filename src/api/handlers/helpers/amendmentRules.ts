@@ -77,6 +77,11 @@ export function applyAmendment(current: Resolution, amendment: AmendmentChange) 
 	return { next: applied ? next : null, oldContent };
 }
 
+/** Whether the team still has to decide on an amendment. */
+export function isUndecided(status: AmendmentRow['status']) {
+	return status === 'PENDING' || status === 'SUBMITTED';
+}
+
 /** The status an accepted amendment gets. */
 export function acceptedStatus(consensus: boolean | null | undefined) {
 	return consensus ? ('CONSENSUS_ADOPTED' as const) : ('ACCEPTED' as const);

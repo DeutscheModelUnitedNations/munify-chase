@@ -16,7 +16,7 @@ import { detachFromDelegator } from '#api/services/link/detach';
 import { and, count, eq, inArray } from 'drizzle-orm';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
 import { jsonToYDoc } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
-import { findCommittee } from './helpers/scopedLookups';
+import { assertAgendaItemOf, assertVotingSessionOf, findCommittee } from './helpers/scopedLookups';
 import { assertChairsPaper, chairsPaper } from './helpers/paperAccess';
 import {
 	assertSubmittable,
@@ -346,13 +346,11 @@ async function concludeVote({
 	paperId: string;
 	votingSessionId: string;
 }) {
-	await assertChairsPaper({ ctx, paperId });
+	const { committeeId } = await assertChairsPaper({ ctx, paperId });
+	await assertVotingSessionOf({ votingSessionId, committeeId });
 	const updatable = await updatablePaper(guarded, paperId);
 
 	const content = await readPaperJson(paperId);
-	const paperForCommittee = await db.query.resolutionPaper
-		.findFirst({ where: { id: paperId }, columns: { committeeId: true } })
-		.then(assertFindFirstExists);
 	await db.transaction(async (tx) => {
 		await tx
 			.update(schema.resolutionPaper)
@@ -367,7 +365,7 @@ async function concludeVote({
 		await tx
 			.update(schema.committee)
 			.set({ lastResolutionAdoptionDate: new Date() })
-			.where(eq(schema.committee.id, paperForCommittee.committeeId));
+			.where(eq(schema.committee.id, committeeId));
 	});
 }
 
@@ -393,6 +391,7 @@ r.mutationField('createResolutionPaper', {
 		const { creatorCommitteeMemberId, status, editorConferenceUserIds } = chair
 			? await chairCreator(args)
 			: await memberCreator({ ctx, committeeId: args.committeeId });
+		await assertAgendaItemOf(args);
 
 		await db.transaction(async (tx) => {
 			await tx.insert(schema.resolutionPaper).values({

@@ -1,4 +1,5 @@
-import { print, type DocumentNode } from 'graphql';
+import { parse, print, type DocumentNode } from 'graphql';
+import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import { command, getRequestEvent, query } from '$app/server';
 import { context } from './context';
@@ -15,7 +16,32 @@ const graphqlRequestSchema = z.object({
 	variables: z.record(z.string(), z.any()).optional()
 });
 
-const performQuery = async (p: z.infer<typeof graphqlRequestSchema>) => {
+type GraphqlRequest = z.infer<typeof graphqlRequestSchema>;
+
+/**
+ * The document of the text that would run. What the client sends is an object of its own making, and
+ * printing one that is no real syntax tree can give a text with other operations than it lists.
+ */
+function printedDocument(document: unknown): DocumentNode | undefined {
+	try {
+		return parse(print(document as DocumentNode));
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Whether a document only reads. A remote `query` travels as a GET, whose origin SvelteKit does
+ * not check (it does for a `command`), and the session cookie is `SameSite=Lax`: a link on any
+ * other site would run a mutation sent this way as whoever follows it.
+ */
+function readsOnly({ definitions }: DocumentNode) {
+	return definitions.every(
+		(definition) => definition.kind !== 'OperationDefinition' || definition.operation === 'query'
+	);
+}
+
+const performQuery = async (p: GraphqlRequest) => {
 	const requestEvent = await getRequestEvent();
 
 	// A query may not read `event.url` (SvelteKit throws). While a page renders, the request is that
@@ -35,5 +61,9 @@ const performQuery = async (p: z.infer<typeof graphqlRequestSchema>) => {
 	return { data, errors };
 };
 
-export const graphqlQuery = query(graphqlRequestSchema, performQuery);
+export const graphqlQuery = query(graphqlRequestSchema, (p) => {
+	const document = printedDocument(p.query);
+	if (!document || !readsOnly(document)) error(405, 'Only queries can be sent as a query');
+	return performQuery({ ...p, query: document });
+});
 export const graphqlMutation = command(graphqlRequestSchema, performQuery);

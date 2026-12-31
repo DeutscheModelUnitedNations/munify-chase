@@ -2,6 +2,7 @@ import { redisPubSub, rumble, type PubSub, type TypeRef } from '@m1212e/rumble';
 import { db } from './db/db';
 import { context } from './context';
 import { Redis } from 'ioredis';
+import { redis } from './services/redis';
 import { createRedisEventTarget } from '@graphql-yoga/redis-event-target';
 import { createPubSub } from 'graphql-yoga';
 import {
@@ -15,15 +16,14 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { graphqlLogger } from '#lib/logger';
 import { socketEvent, type ConnectionParams } from './services/socketEvents';
-import { TAURI_ORIGIN } from './services/tauriCors';
+import { TAURI_ORIGINS } from './services/tauriCors';
 
 let eventTarget: ReturnType<typeof createRedisEventTarget> | undefined;
 /** Carries rumble's announcements between this app's instances. */
 let announcements: PubSub | undefined;
-if (REDIS_URL) {
-	// ioredis v6 defaults to the RESP3 wire protocol, which changes reply shapes for some
-	// commands — pin the previously-default RESP2 protocol to keep behavior unchanged.
-	const publishClient = new Redis(REDIS_URL, { protocol: 2 });
+if (REDIS_URL && redis) {
+	const publishClient = redis;
+	// a connection that subscribes takes no other commands, so it is one of its own
 	const subscribeClient = new Redis(REDIS_URL, { protocol: 2 });
 
 	eventTarget = createRedisEventTarget({
@@ -62,13 +62,11 @@ export const r = await rumble({
 		// a thousand would refuse most of this app's queries. Only production enforces it.
 		maxRows: null,
 		// An imported conference is one message
-		maxBodyBytes: 8 * 1024 * 1024,
-		// `aiCall` is a query and waits for the model, which can take longer than the default 30 s
-		queryTimeoutMs: 120_000
+		maxBodyBytes: 8 * 1024 * 1024
 	},
 	// The Tauri desktop shell opens its WebSocket from its own origin (`services/tauriCors.ts`),
 	// which is an http one on Windows. rumble refuses the upgrade of any other site.
-	cors: { origins: [TAURI_ORIGIN, 'http://tauri.localhost'], credentials: true },
+	cors: { origins: TAURI_ORIGINS, credentials: true },
 	apiDocs: dev,
 	exposeErrors: dev,
 	pubsub: announcements,

@@ -1,6 +1,7 @@
 import { db, schema } from '#api/db/db';
 import { r, pubsub as rumblePubsub } from '#api/rumble';
 import { isParticipantInConference } from '#api/services/authHelper';
+import { assertFindFirstExists } from '#api/services/rows';
 import { chosenId } from '#lib/helpers/nanoid';
 import { paperCreator, paperTeam, paperWithAbility } from './helpers/paperAccess';
 
@@ -31,7 +32,17 @@ r.mutationField('addPaperEditor', {
 		conferenceUserId: 'ID'
 	},
 	resolve: async ({ args, guarded }) => {
-		await paperWithAbility({ guarded, paperId: args.paperId, action: 'update' });
+		const paper = await paperWithAbility({ guarded, paperId: args.paperId, action: 'update' });
+		// an editor reads the paper, so it has to be somebody of its conference
+		await db.query.conferenceUser
+			.findFirst({
+				where: {
+					id: args.conferenceUserId,
+					conference: { committees: { id: paper.committeeId } }
+				},
+				columns: { id: true }
+			})
+			.then(assertFindFirstExists);
 
 		await db
 			.insert(schema.paperEditor)

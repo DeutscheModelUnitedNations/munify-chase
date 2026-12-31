@@ -143,6 +143,19 @@ async function presentAmendment({
 		.where(and(eq(schema.amendment.id, amendmentId), isNull(schema.amendment.presentedAt)));
 }
 
+/** A committee debates its own agenda items only. */
+async function assertAgendaItemOf({
+	agendaItemId,
+	committeeId
+}: {
+	agendaItemId: string;
+	committeeId: string;
+}) {
+	await db.query.agendaItem
+		.findFirst({ where: { id: agendaItemId, committeeId }, columns: { id: true } })
+		.then(assertFindFirstExists);
+}
+
 r.mutationField('createCommittee', {
 	type: ref,
 	args: {
@@ -225,13 +238,18 @@ r.mutationField('updateCommittee', {
 		});
 		const { id, statusUntil, ...fields } = mapNullFieldsToUndefined(args);
 		const mayUpdate = await guarded.committee.sql('update');
+		if (args.activeAgendaItemId) {
+			await assertAgendaItemOf({ agendaItemId: args.activeAgendaItemId, committeeId: id });
+		}
 		await db.transaction(async (tx) => {
-			await tx
+			const updated = await tx
 				.update(schema.committee)
 				.set({ ...fields, statusUntil: statusUntil ? new Date(statusUntil) : undefined })
-				.where(and(eq(schema.committee.id, id), mayUpdate()));
+				.where(and(eq(schema.committee.id, id), mayUpdate()))
+				.returning({ id: schema.committee.id });
 
-			if (args.activeAgendaItemId) {
+			// only a change that happened is recorded: the statistics count these rows
+			if (args.activeAgendaItemId && updated.length > 0) {
 				await tx.insert(schema.committeeTopicChangedTimestamp).values({
 					committeeId: id,
 					agendaItemId: args.activeAgendaItemId,

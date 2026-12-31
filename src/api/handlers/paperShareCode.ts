@@ -4,7 +4,7 @@ import { assertFindFirstExists } from '#api/services/rows';
 import { nanoid, chosenId } from '#lib/helpers/nanoid';
 import { RumbleError } from '@m1212e/rumble/error';
 import { customAlphabet } from 'nanoid';
-import { paperCreator, paperTeam } from './helpers/paperAccess';
+import { paperCreator, paperTeam, paperWithAbility } from './helpers/paperAccess';
 
 const SHARE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const shareCodeGenerator = customAlphabet(SHARE_CODE_ALPHABET, 6);
@@ -44,10 +44,7 @@ r.mutationField('createPaperShareCode', {
 	},
 	resolve: async ({ args, guarded }) => {
 		const id = chosenId(args.id);
-		await guarded.resolutionPaper.findFirst({
-			where: { id: args.paperId },
-			action: 'update'
-		});
+		await paperWithAbility({ guarded, paperId: args.paperId, action: 'update' });
 
 		const code = await generateUniqueShareCode();
 

@@ -45,6 +45,30 @@ describe('graphqlQuery', () => {
 		});
 	});
 
+	it.each([
+		['a mutation', 'mutation { deleteConference(id: "c") }'],
+		[
+			'a mutation next to a query',
+			'query Read { me { id } } mutation Write { deleteConference(id: "c") }'
+		],
+		['a subscription', 'subscription { committees { id } }']
+	])('refuses %s, which a GET from another site could send', (_case, source) => {
+		event.requestUrl = 'http://localhost/_app/remote/abc/graphqlQuery';
+		const run: unknown = graphqlQuery;
+		if (typeof run !== 'function') throw new Error('graphqlQuery is not a function');
+		expect(() => run({ query: gql(source), variables: {} })).toThrow(
+			expect.objectContaining({ status: 405 })
+		);
+	});
+
+	it('refuses what is no document', () => {
+		const run: unknown = graphqlQuery;
+		if (typeof run !== 'function') throw new Error('graphqlQuery is not a function');
+		expect(() => run({ query: 'mutation { deleteConference(id: "c") }' })).toThrow(
+			expect.objectContaining({ status: 405 })
+		);
+	});
+
 	it('sends every other page to the resolvers', async () => {
 		event.requestUrl = 'http://localhost/_app/remote/abc/graphqlQuery';
 		const query = gql('query { me { id } }');

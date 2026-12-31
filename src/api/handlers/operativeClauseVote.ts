@@ -3,6 +3,7 @@ import { r, pubsub as rumblePubsub } from '#api/rumble';
 import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
 import { chosenId } from '#lib/helpers/nanoid';
 import { assertChairsPaper } from './helpers/paperAccess';
+import { assertVotingSessionOf } from './helpers/scopedLookups';
 
 r.abilities.operativeClauseVote.allow('read').when(({ context: ctx }) => {
 	return { where: { paper: { committee: isParticipantInConference(ctx) } } };
@@ -25,7 +26,8 @@ r.mutationField('linkOperativeClauseVote', {
 		votingSessionId: 'ID'
 	},
 	resolve: async ({ args, context: ctx, guarded }) => {
-		await assertChairsPaper({ ctx, paperId: args.paperId });
+		const { committeeId } = await assertChairsPaper({ ctx, paperId: args.paperId });
+		await assertVotingSessionOf({ votingSessionId: args.votingSessionId, committeeId });
 
 		await db
 			.insert(schema.operativeClauseVote)

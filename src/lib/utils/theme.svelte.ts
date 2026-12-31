@@ -8,7 +8,7 @@ export function initialSetTheme() {
 	setThemeInHTML(getTheme());
 }
 
-/** base-100 of the DMUN themes, which the navbars use; mirrored in `app.html` */
+/** base-100 of the DMUN themes, which the navbars use; mirrored in `app.html` and `static/before-paint.js` */
 const THEME_COLORS = { light: '#FFFFFF', dark: '#1B1837' } as const;
 
 function setThemeInHTML(newTheme: Theme) {

@@ -8,7 +8,9 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { r } from '#api/rumble';
 import type { IncomingMessage } from 'node:http';
 import { openYjsRoom } from './yjs/wss';
-import { authenticatedEvent, nativeToRequestEvent } from './services/auth';
+import { authenticatedEvent, getRequestOrigin, nativeToRequestEvent } from './services/auth';
+import { isOwnOrigin } from './services/nodeHeaders';
+import { TAURI_ORIGINS } from './services/tauriCors';
 import type { Context } from './context';
 import { isLinkCall } from './services/link/linkCaller';
 import { LINK_TOKEN_HEADER } from './services/link/linkAuth';
@@ -130,6 +132,16 @@ async function upgradeContext(req: UpgradeRequest, socket: Socket): Promise<Cont
 	}
 }
 
+/** Turns down document connections of other sites' pages; rumble does so on its own endpoint. */
+function refuseForeignOrigin({ headers }: UpgradeRequest, socket: Socket): boolean {
+	const { origin } = headers;
+	const own = getRequestOrigin(headers);
+	if (isOwnOrigin({ origin, own, trusted: TAURI_ORIGINS })) return false;
+	wsLogger.warn('Refused a document connection from another origin', { origin });
+	socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+	return true;
+}
+
 (globalThis as Record<string, unknown>).__wssUpgrade = async (
 	req: UpgradeRequest,
 	socket: Socket,
@@ -144,6 +156,8 @@ async function upgradeContext(req: UpgradeRequest, socket: Socket): Promise<Cont
 	// `socket.destroy()` a connection that Vite's own listener may have already upgraded,
 	// racing it into a permanent connect/disconnect loop.
 	if (!endpoint) return;
+
+	if (endpoint === 'yjs' && refuseForeignOrigin(req, socket)) return;
 
 	// Store the raw socket early so that `connectionEvent` can reach
 	// it when deferred (connection_init) authentication is needed.

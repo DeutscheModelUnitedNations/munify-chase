@@ -30,15 +30,16 @@ export async function chairsPaper({ ctx, paperId }: { ctx: Context; paperId: str
 	return !!(await chairedPaper({ ctx, paperId }));
 }
 
-/** Refuses (not found) unless the caller is on the team of the paper's committee. */
-export async function assertChairsPaper({ ctx, paperId }: { ctx: Context; paperId: string }) {
-	await chairedPaper({ ctx, paperId }).then(assertFindFirstExists);
+/** The paper, refused (not found) unless the caller is on the team of its committee. */
+export function assertChairsPaper({ ctx, paperId }: { ctx: Context; paperId: string }) {
+	return chairedPaper({ ctx, paperId }).then(assertFindFirstExists);
 }
 
-function chairedPaper({ ctx, paperId }: { ctx: Context; paperId: string }) {
+/** The paper, if the caller is on the team of its committee. */
+export function chairedPaper({ ctx, paperId }: { ctx: Context; paperId: string }) {
 	return db.query.resolutionPaper.findFirst({
 		where: { id: paperId, committee: isTeamInConference(ctx) },
-		columns: { id: true }
+		columns: { id: true, committeeId: true }
 	});
 }
 

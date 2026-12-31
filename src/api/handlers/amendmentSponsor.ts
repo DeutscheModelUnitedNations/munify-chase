@@ -6,6 +6,7 @@ import { chosenId } from '#lib/helpers/nanoid';
 import { RumbleError } from '@m1212e/rumble/error';
 import { chairsCommittee } from './helpers/paperAccess';
 import { chairNamedMember } from './helpers/paperRules';
+import { assertSeatIn } from './helpers/scopedLookups';
 import type { Context } from '#api/context';
 
 r.abilities.amendmentSponsor.allow('read').when(({ context: ctx }) => {
@@ -79,6 +80,7 @@ r.mutationField('addAmendmentSponsor', {
 					missing: 'Committee member ID required when chair is creating sponsor'
 				})
 			: await ownSponsoringMember({ ctx, paperId });
+		await assertSeatIn({ committeeMemberId, committeeId });
 
 		const createdId = await db
 			.insert(schema.amendmentSponsor)

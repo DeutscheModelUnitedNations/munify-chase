@@ -1,5 +1,5 @@
 import { db, schema } from '#api/db/db';
-import { r, enumOf, pubsub as rumblePubsub } from '#api/rumble';
+import { r, enumOf, pubsub as rumblePubsub, type Guarded } from '#api/rumble';
 import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists } from '#api/services/rows';
 import { chosenId } from '#lib/helpers/nanoid';
@@ -42,11 +42,22 @@ const pubsub = rumblePubsub({ table: 'resolutionComment' });
 
 const visibilityEnum = enumOf(schema.commentVisibility);
 
-/** Comments take one reply level: a reply to a reply is refused. */
-async function assertReplyLevel(parentCommentId: string) {
-	const parent = await db.query.resolutionComment
-		.findFirst({ where: { id: parentCommentId } })
-		.then(assertFindFirstExists);
+/**
+ * A reply goes to a comment on the same paper that the caller may read. Comments take one reply
+ * level: a reply to a reply is refused.
+ */
+async function assertMayReplyTo({
+	guarded,
+	parentCommentId,
+	paperId
+}: {
+	guarded: Guarded;
+	parentCommentId: string;
+	paperId: string;
+}) {
+	const parent = await guarded.resolutionComment.findFirstOrThrow({
+		where: { id: parentCommentId, paperId }
+	});
 	if (parent.parentCommentId) {
 		throw new RumbleError('Comments are limited to a single reply level');
 	}
@@ -79,7 +90,13 @@ r.mutationField('createResolutionComment', {
 
 		const visibility = args.visibility ?? 'PUBLIC';
 		assertMayCommentWith({ visibility, authorType: author.conferenceUserType });
-		if (args.parentCommentId) await assertReplyLevel(args.parentCommentId);
+		if (args.parentCommentId) {
+			await assertMayReplyTo({
+				guarded,
+				parentCommentId: args.parentCommentId,
+				paperId: args.paperId
+			});
+		}
 
 		await db.insert(schema.resolutionComment).values({
 			id,

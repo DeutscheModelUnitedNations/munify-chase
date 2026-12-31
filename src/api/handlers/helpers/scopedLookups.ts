@@ -40,6 +40,58 @@ export async function assertRepresentationOf({
 		.then(assertFindFirstExists);
 }
 
+/** Refuses an agenda item of another committee. */
+export async function assertAgendaItemOf({
+	agendaItemId,
+	committeeId
+}: {
+	agendaItemId: string;
+	committeeId: string;
+}) {
+	await db.query.agendaItem
+		.findFirst({ where: { id: agendaItemId, committeeId }, columns: { id: true } })
+		.then(assertFindFirstExists);
+}
+
+/** Refuses a seat in another committee. */
+export async function assertSeatIn({
+	committeeMemberId,
+	committeeId
+}: {
+	committeeMemberId: string;
+	committeeId: string;
+}) {
+	await db.query.committeeMember
+		.findFirst({ where: { id: committeeMemberId, committeeId }, columns: { id: true } })
+		.then(assertFindFirstExists);
+}
+
+/** Refuses a member (NSA) of another conference. */
+export async function assertConferenceMemberOf({
+	conferenceMemberId,
+	conferenceId
+}: {
+	conferenceMemberId: string;
+	conferenceId: string;
+}) {
+	await db.query.conferenceMember
+		.findFirst({ where: { id: conferenceMemberId, conferenceId }, columns: { id: true } })
+		.then(assertFindFirstExists);
+}
+
+/** Refuses a vote of another committee. */
+export async function assertVotingSessionOf({
+	votingSessionId,
+	committeeId
+}: {
+	votingSessionId: string;
+	committeeId: string;
+}) {
+	await db.query.votingSession
+		.findFirst({ where: { id: votingSessionId, committeeId }, columns: { id: true } })
+		.then(assertFindFirstExists);
+}
+
 /** The caller's own seat in a conference, if they have one there. */
 export function findOwnConferenceUser(ctx: Context, conferenceId: string) {
 	return db.query.conferenceUser.findFirst({

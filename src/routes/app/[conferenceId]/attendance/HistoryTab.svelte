@@ -7,8 +7,10 @@
 
 	interface Props {
 		conferenceId: string;
+		/** Only conference admins may add and edit entries. */
+		canCorrect: boolean;
 	}
-	let { conferenceId }: Props = $props();
+	let { conferenceId, canCorrect }: Props = $props();
 
 	const events = await client.subscribe.presenceEvents({
 		__args: {
@@ -87,9 +89,11 @@
 				<input type="checkbox" class="toggle toggle-sm" bind:checked={hideCheckOut} />
 				{m.hideCheckOut()}
 			</label>
-			<button class="btn btn-primary btn-sm" onclick={openInsert}>
-				<i aria-hidden="true" class="ph-fill ph-plus mr-1"></i>{m.insertPresenceEvent()}
-			</button>
+			{#if canCorrect}
+				<button class="btn btn-primary btn-sm" onclick={openInsert}>
+					<i aria-hidden="true" class="ph-fill ph-plus mr-1"></i>{m.insertPresenceEvent()}
+				</button>
+			{/if}
 		</div>
 	</div>
 
@@ -98,7 +102,7 @@
 	{:else}
 		<ul class="flex flex-col gap-1">
 			{#each visibleEvents as ev (ev.id)}
-				<HistoryEventRow event={ev} onEdit={() => openEdit(ev)} />
+				<HistoryEventRow event={ev} onEdit={canCorrect ? () => openEdit(ev) : undefined} />
 			{/each}
 		</ul>
 	{/if}

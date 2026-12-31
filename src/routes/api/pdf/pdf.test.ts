@@ -8,6 +8,7 @@ import {
 	decodeEmblemDataUrl,
 	emblemSvgFor,
 	ensureTypstBinary,
+	makeQueue,
 	parsePdfBody,
 	pdfResponse,
 	readJsonBody,
@@ -60,7 +61,14 @@ describe('parsePdfBody', () => {
 	test('returns the resolution and the header, an empty header by default', () => {
 		expect(parsePdfBody({ resolution })).toEqual({ resolution, header: {} });
 		const header = { conferenceName: 'MUN' };
-		expect(parsePdfBody({ resolution, header }).header).toBe(header);
+		expect(parsePdfBody({ resolution, header }).header).toEqual(header);
+	});
+
+	test('answers 400 for a header of other types, and drops what it does not know', () => {
+		expect(() => parsePdfBody({ resolution, header: { topic: { a: 1 } } })).toThrow(
+			expect.objectContaining({ status: 400 })
+		);
+		expect(parsePdfBody({ resolution, header: { topic: null, other: 1 } }).header).toEqual({});
 	});
 
 	test('answers 400 for a missing or invalid resolution', () => {
@@ -113,15 +121,41 @@ describe('compileResolutionPdf', () => {
 		await expect(access(workDir)).rejects.toThrow();
 	});
 
-	test('answers 500 with Typst output when compiling fails', async () => {
+	test('answers 500 without Typst’s output when compiling fails', async () => {
 		const runTypst: RunTypst = () =>
 			Promise.reject(Object.assign(new Error('exit 1'), { stderr: 'syntax error' }));
 		await expect(
 			compileResolutionPdf({ resolution, header: {}, typstBin: '/bin/typst', runTypst })
 		).rejects.toMatchObject({
 			status: 500,
-			body: { message: 'Typst compilation failed: syntax error' }
+			body: { message: 'Typst compilation failed' }
 		});
+	});
+});
+
+describe('makeQueue', () => {
+	test('runs up to its limit, queues some more and refuses the rest', async () => {
+		const run = makeQueue({ running: 1, waiting: 1 });
+		const finish: (() => void)[] = [];
+		const task = () => new Promise<void>((done) => finish.push(done));
+
+		const first = run(task);
+		const second = run(task);
+		expect(finish).toHaveLength(1);
+		await expect(run(task)).rejects.toMatchObject({ status: 503 });
+
+		finish[0]();
+		await first;
+		await vi.waitFor(() => expect(finish).toHaveLength(2));
+		finish[1]();
+		await second;
+		await expect(run(() => Promise.resolve('free'))).resolves.toBe('free');
+	});
+
+	test('frees the place of a task that fails', async () => {
+		const run = makeQueue({ running: 1, waiting: 0 });
+		await expect(run(() => Promise.reject(new Error('failed')))).rejects.toThrow('failed');
+		await expect(run(() => Promise.resolve(1))).resolves.toBe(1);
 	});
 });
 

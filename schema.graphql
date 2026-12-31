@@ -1255,6 +1255,7 @@ type Mutation {
   addPaperEditor(conferenceUserId: ID!, id: ID, paperId: ID!): PaperEditor!
   addPaperSponsor(committeeMemberId: ID, id: ID, paperId: ID!): PaperSponsor!
   addSpeakerOnList(committeeMemberId: ID, conferenceMemberId: ID, id: ID, position: Int, speakersListId: ID!): SpeakerOnList!
+  aiCall(maxTokens: Int, messages: [AiMessageInput!]!, responseJSONSchema: String, responseType: AiResponseType, temperature: Float): String
   castDeviceVote(committeeMemberId: ID, id: ID, sessionId: ID!, vote: VoteChoiceEnum!): VotingVote!
   clearSpeakersList(id: ID!): SpeakersList!
   completeRollCallSession(id: ID!): Boolean!
@@ -1724,7 +1725,6 @@ type Query {
 
   """List all agendaItems"""
   agendaItems(limit: Int, offset: Int, orderBy: AgendaItemOrderInputArgument, where: AgendaItemWhereInputArgument): [AgendaItem!]!
-  aiCall(maxTokens: Int, messages: [AiMessageInput!]!, responseJSONSchema: String, responseType: AiResponseType, temperature: Float): String
 
   """Get a single amendment by its id"""
   amendment(id: ID!): Amendment!

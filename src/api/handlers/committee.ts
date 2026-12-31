@@ -15,14 +15,17 @@ import {
 import { and, eq, isNull } from 'drizzle-orm';
 import { calculateMajority } from '#lib/utils/majorities';
 import { chosenId } from '#lib/helpers/nanoid';
+import { cleanWhiteboard } from './helpers/whiteboard';
 import { RumbleError } from '@m1212e/rumble/error';
 import {
 	NOT_MANAGED_BY_DELEGATOR,
 	assertNotManagedByDelegator
 } from '#api/services/link/managedRows';
 import {
+	assertAgendaItemOf,
 	countPresentDelegations,
 	findCommittee,
+	findUpdatableCommittee,
 	findUpdatableConference
 } from './helpers/scopedLookups';
 
@@ -54,6 +57,12 @@ r.abilities.committee.allow('delete').when(({ context: ctx }) => {
 const ref = r.implementObject({
 	table: 'committee',
 	fields: (t) => ({
+		// cleaned on writing too, but stored ones may be older than that
+		whiteboardContent: t.field({
+			type: 'String',
+			nullable: true,
+			resolve: ({ parent }) => parent.whiteboardContent && cleanWhiteboard(parent.whiteboardContent)
+		}),
 		totalPresent: t.field({
 			type: 'Int',
 			resolve: ({ parent }) => countPresentDelegations(parent.id)
@@ -143,19 +152,6 @@ async function presentAmendment({
 		.where(and(eq(schema.amendment.id, amendmentId), isNull(schema.amendment.presentedAt)));
 }
 
-/** A committee debates its own agenda items only. */
-async function assertAgendaItemOf({
-	agendaItemId,
-	committeeId
-}: {
-	agendaItemId: string;
-	committeeId: string;
-}) {
-	await db.query.agendaItem
-		.findFirst({ where: { id: agendaItemId, committeeId }, columns: { id: true } })
-		.then(assertFindFirstExists);
-}
-
 r.mutationField('createCommittee', {
 	type: ref,
 	args: {
@@ -192,10 +188,7 @@ r.mutationField('deleteCommittee', {
 	resolve: async ({ args, guarded }) => {
 		const deleted = await guarded.committee.delete({ where: { id: args.id } });
 		if (deleted.length === 0) {
-			const row = await db.query.committee.findFirst({
-				where: { id: args.id },
-				columns: { managedByDelegator: true }
-			});
+			const row = await guarded.committee.findFirst({ where: { id: args.id } });
 			assertNotManagedByDelegator({ managed: row?.managedByDelegator });
 		}
 
@@ -228,12 +221,9 @@ r.mutationField('updateCommittee', {
 	},
 	resolve: async ({ args, guarded }) => {
 		// the name and abbreviation of a committee from DELEGATOR are changed there
-		const row = await db.query.committee.findFirst({
-			where: { id: args.id },
-			columns: { managedByDelegator: true }
-		});
+		const row = await findUpdatableCommittee(guarded, args.id);
 		assertNotManagedByDelegator({
-			managed: row?.managedByDelegator,
+			managed: row.managedByDelegator,
 			touchesDelegatorFields: args.name != null || args.abbreviation != null
 		});
 		const { id, statusUntil, ...fields } = mapNullFieldsToUndefined(args);
@@ -244,7 +234,14 @@ r.mutationField('updateCommittee', {
 		await db.transaction(async (tx) => {
 			const updated = await tx
 				.update(schema.committee)
-				.set({ ...fields, statusUntil: statusUntil ? new Date(statusUntil) : undefined })
+				.set({
+					...fields,
+					whiteboardContent:
+						fields.whiteboardContent === undefined
+							? undefined
+							: cleanWhiteboard(fields.whiteboardContent),
+					statusUntil: statusUntil ? new Date(statusUntil) : undefined
+				})
 				.where(and(eq(schema.committee.id, id), mayUpdate()))
 				.returning({ id: schema.committee.id });
 
@@ -271,6 +268,7 @@ r.mutationField('setActiveDraftResolution', {
 		paperId: { type: 'ID', nullable: true }
 	},
 	resolve: async ({ args, guarded }) => {
+		await findUpdatableCommittee(guarded, args.committeeId);
 		if (args.paperId) {
 			await assertMayPresentPaper({ paperId: args.paperId, committeeId: args.committeeId });
 		}
@@ -290,6 +288,7 @@ r.mutationField('setActiveAmendment', {
 		amendmentId: { type: 'ID', nullable: true }
 	},
 	resolve: async ({ args, guarded }) => {
+		await findUpdatableCommittee(guarded, args.committeeId);
 		if (args.amendmentId) {
 			await presentAmendment({ amendmentId: args.amendmentId, committeeId: args.committeeId });
 		}

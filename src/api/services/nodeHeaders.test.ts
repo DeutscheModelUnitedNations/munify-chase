@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { requestOrigin, toHeaders } from './nodeHeaders';
+import { isOwnOrigin, requestOrigin, toHeaders } from './nodeHeaders';
 
 describe('toHeaders', () => {
 	test('copies single headers and joins repeated ones', () => {
@@ -41,5 +41,27 @@ describe('requestOrigin', () => {
 			'https://a.example'
 		);
 		expect(requestOrigin({ headers: {} })).toBe('https://localhost');
+	});
+});
+
+describe('isOwnOrigin', () => {
+	const from = (origin: string | undefined, own = 'https://chase.example') =>
+		isOwnOrigin({ origin, own, trusted: ['tauri://localhost'] });
+
+	test('accepts our own pages, the trusted shell and what is no browser', () => {
+		expect(from('https://chase.example')).toBe(true);
+		expect(from('http://localhost:5173', 'https://localhost:5173')).toBe(true);
+		expect(from('tauri://localhost')).toBe(true);
+		expect(from(undefined)).toBe(true);
+	});
+
+	test.each([
+		'https://other.example',
+		'https://sub.chase.example',
+		'https://chase.example:8443',
+		'https://chase.example.evil.example',
+		'null'
+	])('refuses %s', (origin) => {
+		expect(from(origin)).toBe(false);
 	});
 });

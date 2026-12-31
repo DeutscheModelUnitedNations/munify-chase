@@ -30,6 +30,14 @@ describe('userRowOfClaims', () => {
 		});
 	});
 
+	test('refuses an address the provider says is not confirmed', () => {
+		const claims = { sub: 'u1', email: 'ada@example.org' };
+		const row = (email_verified: boolean) => () =>
+			userRowOfClaims({ claims: { ...claims, email_verified }, defaultLocale });
+		expect(row(false)).toThrow('not verified');
+		expect(row(true)).not.toThrow();
+	});
+
 	test("reads Logto's username and splits its name on the last space", () => {
 		const { fields, fullName } = userRowOfClaims({
 			claims: { sub: 'u1', email: 'a@b.c', username: 'grace', name: ' Grace Brewster Hopper ' },

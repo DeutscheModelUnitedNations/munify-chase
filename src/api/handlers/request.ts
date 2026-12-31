@@ -7,6 +7,8 @@ import { eq } from 'drizzle-orm';
 import { RumbleError } from '@m1212e/rumble/error';
 import { chosenId } from '#lib/helpers/nanoid';
 import {
+	assertConferenceMemberOf,
+	assertSeatIn,
 	findCommittee,
 	findOwnConferenceUser,
 	findUpdatableCommittee
@@ -119,14 +121,10 @@ async function assertManualSeat({
 	delegatesOnly: boolean;
 }) {
 	if ('committeeMemberId' in seat) {
-		await db.query.committeeMember
-			.findFirst({ where: { id: seat.committeeMemberId, committeeId: committee.id } })
-			.then(assertFindFirstExists);
+		await assertSeatIn({ ...seat, committeeId: committee.id });
 		return;
 	}
-	await db.query.conferenceMember
-		.findFirst({ where: { id: seat.conferenceMemberId, conferenceId: committee.conferenceId } })
-		.then(assertFindFirstExists);
+	await assertConferenceMemberOf({ ...seat, conferenceId: committee.conferenceId });
 	// Conference members are the NSAs, who never get delegates-only types
 	assertRequestTypeFor({ requestType: { delegatesOnly }, conferenceUserType: 'NON_STATE_ACTOR' });
 }
@@ -168,8 +166,10 @@ r.mutationField('createRequest', {
 		committeeId: 'ID',
 		requestTypeId: 'ID'
 	},
-	resolve: async ({ args, context: ctx }) => {
-		const committee = await findCommittee(args.committeeId);
+	resolve: async ({ args, context: ctx, guarded }) => {
+		const committee = await guarded.committee.findFirstOrThrow({
+			where: { id: args.committeeId }
+		});
 		if (!committee.allowRequests) {
 			throw new RumbleError('Requests are not enabled for this committee.');
 		}

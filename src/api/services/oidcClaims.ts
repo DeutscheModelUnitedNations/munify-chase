@@ -54,7 +54,8 @@ function normalizeOIDCClaims(claims: Record<string, unknown>): NormalizedOIDCCla
 
 /**
  * The user row a login writes (its id and the fields it refreshes), and the full name the person's conference users take over.
- * Throws when the provider sends no email, which every row needs.
+ * Throws when the provider sends no email, which every row needs, or says it is not confirmed: roles
+ * and seats go by it.
  */
 export function userRowOfClaims({
 	claims,
@@ -66,6 +67,9 @@ export function userRowOfClaims({
 	const normalized = normalizeOIDCClaims(claims);
 	if (!normalized.email) {
 		throw new Error('OIDC claim "email" is missing');
+	}
+	if (claims.email_verified === false) {
+		throw new Error('The email address is not verified');
 	}
 	const fields = {
 		locale: normalized.locale ?? defaultLocale,

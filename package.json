@@ -60,6 +60,7 @@
 		"@types/cookie": "^1.0.0",
 		"@types/pg": "^8.23.1",
 		"@types/qrcode": "^1.5.6",
+		"@types/sanitize-html": "^2.16.2",
 		"@types/ws": "^8.18.2",
 		"@urql/exchange-graphcache": "^9.0.3",
 		"@vitest/coverage-v8": "^5.1.2",
@@ -166,7 +167,8 @@
 	},
 	"type": "module",
 	"overrides": {
-		"wonka": "6.3.6"
+		"wonka": "6.3.6",
+		"zod": "^4.6.7"
 	},
 	"dependencies": {
 		"@m1212e/rumble": "^1.0.0",
@@ -188,6 +190,7 @@
 		"ioredis": "^6.2.0",
 		"pg": "^8.23.1",
 		"pino": "^10.4.0",
+		"sanitize-html": "^2.19.0",
 		"vanilla-cookieconsent": "^3.3.1",
 		"ws": "^8.23.4"
 	},

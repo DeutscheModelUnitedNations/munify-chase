@@ -1,4 +1,4 @@
-import { print, type DocumentNode } from 'graphql';
+import { parse, print, type DocumentNode } from 'graphql';
 import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import { command, getRequestEvent, query } from '$app/server';
@@ -19,17 +19,25 @@ const graphqlRequestSchema = z.object({
 type GraphqlRequest = z.infer<typeof graphqlRequestSchema>;
 
 /**
+ * The document of the text that would run. What the client sends is an object of its own making, and
+ * printing one that is no real syntax tree can give a text with other operations than it lists.
+ */
+function printedDocument(document: unknown): DocumentNode | undefined {
+	try {
+		return parse(print(document as DocumentNode));
+	} catch {
+		return undefined;
+	}
+}
+
+/**
  * Whether a document only reads. A remote `query` travels as a GET, whose origin SvelteKit does
  * not check (it does for a `command`), and the session cookie is `SameSite=Lax`: a link on any
  * other site would run a mutation sent this way as whoever follows it.
  */
-function readsOnly(document: unknown) {
-	const definitions = (document as Partial<DocumentNode> | null)?.definitions;
-	return (
-		Array.isArray(definitions) &&
-		definitions.every(
-			(definition) => definition.kind !== 'OperationDefinition' || definition.operation === 'query'
-		)
+function readsOnly({ definitions }: DocumentNode) {
+	return definitions.every(
+		(definition) => definition.kind !== 'OperationDefinition' || definition.operation === 'query'
 	);
 }
 
@@ -54,7 +62,8 @@ const performQuery = async (p: GraphqlRequest) => {
 };
 
 export const graphqlQuery = query(graphqlRequestSchema, (p) => {
-	if (!readsOnly(p.query)) error(405, 'Only queries can be sent as a query');
-	return performQuery(p);
+	const document = printedDocument(p.query);
+	if (!document || !readsOnly(document)) error(405, 'Only queries can be sent as a query');
+	return performQuery({ ...p, query: document });
 });
 export const graphqlMutation = command(graphqlRequestSchema, performQuery);

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { MAX_LOGO_LENGTH } from '#api/handlers/helpers/conferenceLogo';
 import { access, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unEmblemSvg } from '@deutschemodelunitednations/munify-resolution-editor';
@@ -76,6 +77,13 @@ describe('parsePdfBody', () => {
 		expect(() => parsePdfBody({ resolution: { committeeName: 1 } })).toThrow(
 			expect.objectContaining({ status: 400 })
 		);
+	});
+});
+
+test('takes the longest logo a conference can have, encoded', () => {
+	const conferenceEmblem = `data:image/svg+xml,${encodeURIComponent('€'.repeat(MAX_LOGO_LENGTH))}`;
+	expect(parsePdfBody({ resolution, header: { conferenceEmblem } }).header).toEqual({
+		conferenceEmblem
 	});
 });
 

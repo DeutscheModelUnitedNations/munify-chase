@@ -64,4 +64,8 @@ describe('isOwnOrigin', () => {
 	])('refuses %s', (origin) => {
 		expect(from(origin)).toBe(false);
 	});
+
+	test('refuses a request whose own host cannot be read', () => {
+		expect(from('https://chase.example', 'https://[')).toBe(false);
+	});
 });

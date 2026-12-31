@@ -61,6 +61,24 @@ describe('graphqlQuery', () => {
 		);
 	});
 
+	it.each([
+		['a definition', { kind: 'Name', value: 'mutation { deleteConference(id: "c") }' }],
+		[
+			'the name of a query',
+			{
+				kind: 'OperationDefinition',
+				operation: 'query',
+				name: { kind: 'Name', value: 'A { a } mutation B' },
+				selectionSet: gql('{ b }').definitions[0]
+			}
+		]
+	])('goes by the text that would run, not by %s made to hide a mutation', (_case, definition) => {
+		const run: unknown = graphqlQuery;
+		if (typeof run !== 'function') throw new Error('graphqlQuery is not a function');
+		const query = { kind: 'Document', definitions: [definition] };
+		expect(() => run({ query, variables: {} })).toThrow(expect.objectContaining({ status: 405 }));
+	});
+
 	it('refuses what is no document', () => {
 		const run: unknown = graphqlQuery;
 		if (typeof run !== 'function') throw new Error('graphqlQuery is not a function');

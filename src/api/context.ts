@@ -4,6 +4,7 @@ import { RumbleError } from '@m1212e/rumble/error';
 import { OidcProviderUnavailableError } from '@m1212e/oidc';
 import { OIDC } from './services/OIDC';
 import { LINK_TOKEN_HEADER } from './services/link/linkAuth';
+import { emailUnverified } from './services/oidcClaims';
 import { LINK_ROLE, rolesOfClaim, type OidcRole } from './services/oidcRoles';
 
 /** The roles the session's tokens claim. */
@@ -19,7 +20,9 @@ function claimedRoles(oidc: RequestEvent['locals']['oidc']): OidcRole[] {
  * provider says the address is not confirmed counts as none.
  */
 function verifiedSession(oidc: RequestEvent['locals']['oidc']) {
-	return oidc?.user?.email_verified === false ? undefined : oidc;
+	if (!oidc?.user) return oidc;
+	const { user, accessTokenClaims, idTokenClaims } = oidc;
+	return emailUnverified({ user, tokens: [accessTokenClaims, idTokenClaims] }) ? undefined : oidc;
 }
 
 export function context(event: RequestEvent) {

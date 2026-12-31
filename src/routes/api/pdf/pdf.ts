@@ -10,6 +10,7 @@ import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { MAX_LOGO_LENGTH } from '#api/handlers/helpers/conferenceLogo';
 import { logger } from '#lib/logger';
 
 const SVG_DATA_URL = /^data:image\/svg\+xml(;base64)?,(.*)$/s;
@@ -66,10 +67,10 @@ const headerSchema = z.object({
 	authoringDelegation: text,
 	sponsoringDelegations: z.array(z.string().max(500)).max(500).optional(),
 	lastEdited: text,
-	// a percent-encoded SVG data URL is up to three times as long as the logo it holds
+	// percent-encoding makes up to nine characters of one, and the data URL has a short prefix
 	conferenceEmblem: z
 		.string()
-		.max(3 * 512 * 1024)
+		.max(9 * MAX_LOGO_LENGTH + 100)
 		.nullish()
 		.transform((value) => value ?? undefined)
 });

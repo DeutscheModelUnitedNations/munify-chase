@@ -31,7 +31,9 @@ export function isOwnOrigin({
 	trusted: readonly string[];
 }): boolean {
 	if (origin === undefined || trusted.includes(origin)) return true;
-	return URL.canParse(origin) && new URL(origin).host === new URL(own).host;
+	// `own` can be unreadable too, as it may come from the request's Host header
+	if (!URL.canParse(origin) || !URL.canParse(own)) return false;
+	return new URL(origin).host === new URL(own).host;
 }
 
 /** A Node request's headers as WHATWG `Headers`, repeated ones joined. */

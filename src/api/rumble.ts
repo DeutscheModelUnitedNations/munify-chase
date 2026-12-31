@@ -62,9 +62,7 @@ export const r = await rumble({
 		// a thousand would refuse most of this app's queries. Only production enforces it.
 		maxRows: null,
 		// An imported conference is one message
-		maxBodyBytes: 8 * 1024 * 1024,
-		// `aiCall` waits for the model, which can take longer than the default 30 s
-		queryTimeoutMs: 120_000
+		maxBodyBytes: 8 * 1024 * 1024
 	},
 	// The Tauri desktop shell opens its WebSocket from its own origin (`services/tauriCors.ts`),
 	// which is an http one on Windows. rumble refuses the upgrade of any other site.

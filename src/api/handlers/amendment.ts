@@ -288,16 +288,17 @@ r.mutationField('acceptAmendment', {
 		// Gate accordingly on the caller's ability to update the paper.
 		await paperWithAbility({ guarded, paperId: amendment.paperId, action: 'update' });
 
-		await claimForAcceptance({ amendment, status: acceptedStatus(args.consensus) });
+		const status = acceptedStatus(args.consensus);
+		await claimForAcceptance({ amendment, status });
 		let oldContent: string | null;
 		try {
 			oldContent = await applyToPaper(amendment);
 		} catch (error) {
-			// not accepted unless the paper changed
+			// not accepted unless the paper changed; a decision made in the meantime stays
 			await db
 				.update(schema.amendment)
 				.set({ status: amendment.status })
-				.where(eq(schema.amendment.id, args.id));
+				.where(and(eq(schema.amendment.id, args.id), eq(schema.amendment.status, status)));
 			throw error;
 		}
 		const content = await readPaperJson(amendment.paperId);

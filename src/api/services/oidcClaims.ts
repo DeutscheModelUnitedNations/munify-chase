@@ -52,6 +52,24 @@ function normalizeOIDCClaims(claims: Record<string, unknown>): NormalizedOIDCCla
 	return normalized;
 }
 
+type ClaimSource = Record<string, unknown> | undefined;
+
+/**
+ * Whether the provider says the person's address is not confirmed. The tokens may name different
+ * addresses, so only what they say about the one we use counts.
+ */
+export function emailUnverified({
+	user,
+	tokens
+}: {
+	user: { email?: unknown; email_verified?: unknown };
+	tokens: ClaimSource[];
+}): boolean {
+	return [user, ...tokens].some(
+		(claims) => claims?.email_verified === false && claims.email === user.email
+	);
+}
+
 /**
  * The user row a login writes (its id and the fields it refreshes), and the full name the person's conference users take over.
  * Throws when the provider sends no email, which every row needs, or says it is not confirmed: roles

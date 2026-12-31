@@ -49,4 +49,11 @@ describe('limitRate', () => {
 		await hit('fallback');
 		await expect(hit('fallback')).rejects.toThrow('Too many');
 	});
+
+	it('counts in the process while Redis does not answer', async () => {
+		connection.redis = fakeRedis(() => new Promise(() => undefined));
+		const answered = expect(hit('silent')).resolves.toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1001);
+		await answered;
+	});
 });

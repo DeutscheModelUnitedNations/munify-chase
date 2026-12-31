@@ -1,7 +1,23 @@
 import { describe, expect, test } from 'vitest';
-import { userRowOfClaims } from './oidcClaims';
+import { emailUnverified, userRowOfClaims } from './oidcClaims';
 
 const defaultLocale = 'de';
+
+describe('emailUnverified', () => {
+	const email = 'ada@example.org';
+	const refused = { email_verified: false };
+
+	test('goes by what any token says about the address in use', () => {
+		expect(emailUnverified({ user: { email, ...refused }, tokens: [] })).toBe(true);
+		expect(emailUnverified({ user: { email }, tokens: [{ email, ...refused }] })).toBe(true);
+		expect(emailUnverified({ user: { email }, tokens: [{ email }, undefined] })).toBe(false);
+	});
+
+	test('ignores what a token says about another address', () => {
+		const other = { email: 'other@example.org', ...refused };
+		expect(emailUnverified({ user: { email }, tokens: [other] })).toBe(false);
+	});
+});
 
 describe('userRowOfClaims', () => {
 	test('takes the standard claims as they are', () => {

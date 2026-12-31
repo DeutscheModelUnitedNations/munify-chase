@@ -142,11 +142,7 @@ function refuseForeignOrigin({ headers }: UpgradeRequest, socket: Socket): boole
 	return true;
 }
 
-(globalThis as Record<string, unknown>).__wssUpgrade = async (
-	req: UpgradeRequest,
-	socket: Socket,
-	head: Buffer
-) => {
+async function upgrade(req: UpgradeRequest, socket: Socket, head: Buffer) {
 	const endpoint = upgradeEndpoint(req.url);
 
 	// In dev, vite.config.ts's wsPlugin forwards EVERY upgrade on this HTTP server here —
@@ -177,7 +173,19 @@ function refuseForeignOrigin({ headers }: UpgradeRequest, socket: Socket): boole
 			openYjsRoom(ws, req, Promise.resolve(ctx));
 		});
 	}
-};
+}
+
+// Nobody awaits this, and an unhandled rejection would end the server: a request that cannot be read
+// (a malformed Host header) only loses its own connection.
+(globalThis as Record<string, unknown>).__wssUpgrade = (
+	req: UpgradeRequest,
+	socket: Socket,
+	head: Buffer
+) =>
+	upgrade(req, socket, head).catch((err) => {
+		wsLogger.warn('Upgrading to a WebSocket failed', err);
+		socket.destroy();
+	});
 
 const SESSION_LIVENESS_CHECK_INTERVAL_MS = 5 * 60_000;
 

@@ -467,7 +467,6 @@ export type Committee = {
   abbreviation: String,
   managedByDelegator: Boolean,
   conferenceId: ID,
-  whiteboardContent: String | null,
   showWhiteboard: Boolean,
   status: CommitteeStatusEnum,
   statusHeadline: String,
@@ -597,6 +596,7 @@ export type Committee = {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined
   }) => Request[],
+  whiteboardContent: String | null,
   totalPresent: Int,
   simpleMajority: Int,
   twoThirdsMajority: Int,
@@ -1932,6 +1932,13 @@ export type Mutation = {
   withdrawRequest: (p: {
     id: ID
   }) => Request,
+  aiCall: (p: {
+    messages: AiMessageInput[],
+    temperature?: Float | null | undefined,
+    maxTokens?: Int | null | undefined,
+    responseType?: AiResponseType | null | undefined,
+    responseJSONSchema?: String | null | undefined
+  }) => String | null,
   /**
    * Makes the link worker ask the linked DELEGATOR for everything again now, as on a reconnect (global admins and the linked DELEGATOR). False while no DELEGATOR is linked.
    */
@@ -2748,13 +2755,6 @@ export type Query = {
   isGlobalAdmin: Boolean,
   currentUserClaims: () => UserClaims,
   identityKeys: () => IdentityKeys,
-  aiCall: (p: {
-    messages: AiMessageInput[],
-    temperature?: Float | null | undefined,
-    maxTokens?: Int | null | undefined,
-    responseType?: AiResponseType | null | undefined,
-    responseJSONSchema?: String | null | undefined
-  }) => String | null,
   hasAiProviders: Boolean,
   myStats: (p: {
     conferenceId: ID

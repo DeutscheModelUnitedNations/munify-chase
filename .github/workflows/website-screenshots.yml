@@ -37,7 +37,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - run: cp .env.example .env
       - run: bunx svelte-kit sync
@@ -58,7 +58,7 @@ jobs:
           fi
 
       - if: steps.token.outputs.present == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: DeutscheModelUnitedNations/munify-website
           token: ${{ secrets.WEBSITE_SCREENSHOTS_TOKEN }}
@@ -72,7 +72,7 @@ jobs:
           cp -r marketing-video/en marketing-video/de website/src/lib/assets/videos/chase/
 
       - if: steps.token.outputs.present == 'true'
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8
         with:
           path: website
           token: ${{ secrets.WEBSITE_SCREENSHOTS_TOKEN }}

@@ -59,7 +59,7 @@ bun run preview          # Preview production build
 - **`rumble.ts`**: Builds the Rumble instance `r` (abilities, tables, queries, mutations) with its limits, and announces changes over Redis (`redisPubSub`) when `REDIS_URL` is set. `NODE_ENV=development` lifts the query limits and logs a warning for a query production would refuse. graphql-yoga only carries the signals between instances (`instanceSignals`).
 - **`handlers/*.ts`**: GraphQL types, access control, queries, mutations, and subscriptions per entity using the Rumble DSL. `handlers/register.ts` imports every handler so they register before schema generation.
 - **`graphql.remote.ts`**: SvelteKit remote functions (`query`/`command`) that execute GraphQL in-process on the server — used by the client's SSR path instead of an HTTP round-trip.
-- **`websocket.ts`**: Standalone `ws` WebSocket server for GraphQL subscriptions (`graphql-ws`), handing its messages to `r.websocketHooks`. Authenticates on the upgrade or in `connection_init` (cookie or Bearer token). Origins other than the app's own and `cors.origins` in `rumble.ts` are refused.
+- **`websocket.ts`**: Standalone `ws` WebSocket server for GraphQL subscriptions (`graphql-ws`), handing its messages to `r.websocketHooks`. Authenticates on the upgrade or in `connection_init` (cookie or Bearer token). Origins other than the app's own and `cors.origins` in `rumble.ts` are refused, on the Yjs endpoint by the upgrade itself.
 - **`context.ts`**: Request context with auth and permissions
 - **`services/`**: Business logic (`OIDC.ts`, `authHelper.ts`, `emailValidation.ts`)
 
@@ -151,6 +151,14 @@ the high contrast variant, plus the keyboard paths. It needs no database rows or
   out as a stray character, also inside a button's name (`src/lib/icons.test.ts` fails otherwise).
   A control showing only an icon needs an `aria-label`; an icon that means something on its own
   (a warning badge) sits next to `sr-only` text.
+
+## Security conventions
+
+- **Ids in a mutation are checked against each other**, not only one by one: a seat, agenda item or voting session has to belong to the committee it is used in. Use the asserts in `handlers/helpers/scopedLookups.ts` and `paperAccess.ts`, and check the caller's right to the object first, so that the answer does not tell whether another id exists. `permissions.db.test.ts` runs GraphQL as different people; add a case for every new rule.
+- **The whiteboard is HTML** rendered with `{@html}`: `cleanWhiteboard` (`handlers/helpers/whiteboard.ts`) cleans it on write and on read. A new editor feature needs its tags and attributes in the allowlist there.
+- **Content-Security-Policy**: `csp` in `vite.config.ts`, the other headers in `services/securityHeaders.ts`. Inline scripts do not run, so what has to happen before the first paint is in `static/before-paint.js`. A new external host (script, font, frame) has to be added to the policy.
+- **`limitRate`** (`services/rateLimit.ts`) limits calls per user, across instances with Redis.
+- **GitHub Actions are pinned** to a commit SHA with the version as a comment, and workflows start from `permissions: contents: read`; a job that writes asks for it.
 
 ## Logging and tracing
 

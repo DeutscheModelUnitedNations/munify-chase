@@ -97,6 +97,8 @@ export default defineConfig({
 				warningFilter: (warning) => warning.code !== 'state_referenced_locally'
 			},
 			// No remote functions: they need a server runtime, which the static build has not
+			// Main's `csp` stays out too: the app's Content-Security-Policy is in src-tauri/tauri.conf.json,
+			// and a page with two policies has to satisfy both
 			adapter: adapter({ fallback: 'index.html' }),
 			router: { type: isTauri ? 'hash' : 'pathname' }
 		})

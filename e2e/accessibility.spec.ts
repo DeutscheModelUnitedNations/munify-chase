@@ -82,7 +82,7 @@ test('the high contrast toggle applies at once and stays chosen', async ({ page 
 	await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.locator('html')).toHaveAttribute('data-contrast', 'more');
 	await page.reload();
-	// Set before the first paint, by the script in app.html
+	// Set before the first paint, by static/before-paint.js
 	await expect(page.locator('html')).toHaveAttribute('data-contrast', 'more');
 });
 

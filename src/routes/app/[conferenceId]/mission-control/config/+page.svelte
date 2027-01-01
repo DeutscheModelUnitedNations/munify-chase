@@ -27,6 +27,7 @@
 			managedByDelegator: true,
 			name: true,
 			abbreviation: true,
+			observersVoteOnProcedure: true,
 			members: {
 				id: true,
 				managedByDelegator: true,

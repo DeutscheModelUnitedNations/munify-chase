@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Accessibility checks in a real browser (`bun run test:e2e`). They need no database rows and no
- * sign in: the public pages and the offline demo conference run without either. A dev server
+ * Browser checks (`bun run test:e2e`): accessibility and the offline demo conference need no
+ * database rows and no sign in. The import wizard tests sign in through the mock OIDC provider,
+ * so they need a migrated database (CI has one). A dev server
  * already on the port is reused outside CI. `E2E_PORT` moves it off ports other projects hold.
  */
 const PORT = Number(process.env.E2E_PORT ?? 4180);

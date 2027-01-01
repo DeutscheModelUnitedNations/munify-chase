@@ -2,7 +2,7 @@
 	import { m } from '#lib/paraglide/messages';
 	import { client } from '#lib/api/rumbleClient/client';
 	import { nanoid } from '#lib/helpers/nanoid';
-	import { isTeam, type ResolutionViewer } from './paperContext';
+	import { isTeam, type ResolutionViewer, authoringSeat } from './paperContext';
 	import { fetchCommitteeMembers, representationSelection } from './committeeMembers';
 	import { createSponsorActions } from './sponsorActions.svelte';
 	import { canSponsorAmendment, ownSponsorship } from './sponsors';
@@ -38,7 +38,7 @@
 	});
 
 	const team = $derived(isTeam(viewer));
-	const myMemberId = $derived(viewer.committeeMemberId ?? null);
+	const myMemberId = $derived(authoringSeat(viewer));
 	const canSelfSponsor = $derived(
 		canSponsorAmendment({
 			team,

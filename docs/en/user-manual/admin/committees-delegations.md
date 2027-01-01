@@ -12,6 +12,8 @@ The **Committees** tab lists every committee with its abbreviation, name, and me
 
 A new committee starts without any delegations. Agenda items aren't managed here. Chairs set them up in their committee, and the import wizard lets you add them per committee up front.
 
+The switch **Observers vote on procedure** belongs on the General Assembly. There observer states vote on procedure and file every motion. Leave it off everywhere else.
+
 ![The Committees tab, listing General Assembly and Security Council with their member counts](shot:admin/committees-tab)
 
 ## Delegations
@@ -30,10 +32,14 @@ New delegations are seated in **every existing committee** automatically. Remove
 
 Click the pencil icon on a delegation to open its edit dialog, a checklist of every committee in the conference. Check or uncheck committees to add or remove that delegation's seat, then **Save**.
 
+### Observer states
+
+Click **Add observer states** and paste their country codes like delegations. Observer states are listed with the delegations and marked **Observer state**. They get no seat on their own: open the pencil icon and check the committees they sit in. To turn an existing NSA into an observer state, see [NSA Management](./nsa-management#convert-to-observer-state).
+
 ### Removing a delegation
 
 The trash icon (**Remove Delegation**) deletes a delegation after a confirmation. Its committee seats are removed with it.
 
 :::tip
-For delegations created in the import wizard, the regional group (Africa, Asia-Pacific, Eastern Europe, Latin America & Caribbean, Western Europe & Others) is filled in automatically from each country's UN classification. There's no manual field to set it.
+For delegations and observer states, the regional group (Africa, Asia-Pacific, Eastern Europe, Latin America & Caribbean, Western Europe & Others) is filled in automatically from each country's UN classification. There's no manual field to set it.
 :::

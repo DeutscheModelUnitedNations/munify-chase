@@ -21,6 +21,7 @@ export async function launchClauseVote(opts: {
 			majority: 'SIMPLE',
 			majorityAmount: opts.majorityAmount,
 			withAbstentions: true,
+			substantive: true,
 			voteName: opts.voteName
 		},
 		id: true

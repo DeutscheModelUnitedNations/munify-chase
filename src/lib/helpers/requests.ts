@@ -1,3 +1,4 @@
+import { filesDelegateMotions } from '#lib/helpers/seatRights';
 type Representation = {
 	name?: string | null;
 	alpha2Code?: string | null;
@@ -74,12 +75,22 @@ export function isPendingForSeat(
 	return pending.some((req) => req.requestTypeId === requestTypeId && req[seatField] === seat.id);
 }
 
-/** NSAs never get delegates-only request types. Without a seat every type is open. */
+/**
+ * NSAs, and observer states outside the General Assembly, never get delegates-only request
+ * types. Without a seat every type is open.
+ */
 export function isRequestTypeAvailable(
-	seatKind: SeatKind | undefined,
-	requestType: { delegatesOnly: boolean }
+	seat: { kind: SeatKind; representation?: { type?: string | null } | null } | undefined,
+	requestType: { delegatesOnly: boolean },
+	observersVoteOnProcedure = false
 ): boolean {
-	return !(seatKind === 'conferenceMember' && requestType.delegatesOnly);
+	if (!seat || !requestType.delegatesOnly) return true;
+	if (seat.kind === 'conferenceMember') return false;
+	return filesDelegateMotions({
+		conferenceUserType: 'DELEGATE',
+		representationType: seat.representation?.type,
+		observersVoteOnProcedure
+	});
 }
 
 /** The seat arguments of createManualRequest, exactly one of which is set */

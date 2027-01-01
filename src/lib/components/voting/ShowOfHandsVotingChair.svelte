@@ -20,6 +20,7 @@
 		previousShowOfHandsStage,
 		resumedShowOfHands,
 		showOfHandsForwardAction,
+		majorityTotals,
 		showOfHandsMajority,
 		showOfHandsTotal
 	} from './votingMath';
@@ -32,10 +33,15 @@
 			totalPresent: number;
 			simpleMajority: number;
 			twoThirdsMajority: number;
+			proceduralPresent?: number | null;
+			proceduralSimpleMajority?: number | null;
+			proceduralTwoThirdsMajority?: number | null;
 		} | null;
 		voteName?: string;
 		majority: VotingMajority;
 		withAbstentions: boolean;
+		/** Substantive votes leave observer states out. */
+		substantive?: boolean;
 		oncomplete?: (result: VotingResult) => void;
 	}
 
@@ -45,6 +51,7 @@
 		majority,
 		withAbstentions,
 		committee,
+		substantive = true,
 		oncomplete
 	}: Props = $props();
 
@@ -58,7 +65,9 @@
 		showOfHandsTotal({ majority, pro: votesPro, con: votesCon, abstain: votesAbstain })
 	);
 	let majorityAmount = $derived(showOfHandsMajority({ majority, total: votesTotal }));
-	let presentDelegations = $derived(committee?.totalPresent ?? 0);
+	let presentDelegations = $derived(
+		committee ? majorityTotals(committee, substantive).totalPresent : 0
+	);
 	let votesCast = $derived(votesPro + votesCon + votesAbstain);
 	let votesProgress = $derived(handsProgress({ votesCast, presentDelegations }));
 	let countState = $derived(handsCountState({ votesCast, votesTotal, presentDelegations }));
@@ -166,6 +175,7 @@
 					majority,
 					majorityAmount: 0,
 					withAbstentions,
+					substantive,
 					voteName: voteName ?? null,
 					currentStage: 'PRO'
 				},

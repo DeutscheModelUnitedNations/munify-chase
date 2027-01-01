@@ -10,6 +10,11 @@ export interface VotingConfig {
 	voteType?: 'SHOW_OF_HANDS' | 'ROLL_CALL' | 'DEVICE_BASED';
 	withAbstentions?: boolean;
 	deviceVotingWindowSeconds?: number;
+	/**
+	 * Fixes the vote's kind: votes on a paper, an amendment or a clause are always substantive.
+	 * Left out, the chair picks it (when it changes who votes).
+	 */
+	substantive?: boolean;
 }
 
 export interface VotingResult {

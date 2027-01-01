@@ -16,6 +16,8 @@ A página **Votação** (Alt+4) é onde prepara e conduz qualquer votação. Tam
 4. **Título da Votação**: escolha uma opção predefinida ou escreva o seu. É mostrado a todos e, se ficar em branco, assume "Votação".
 5. Clique em **Iniciar Votação**.
 
+Numa Assembleia Geral com Estados observadores presentes, o formulário pergunta também o **Tipo de votação**. Ative **Votação substantiva** numa votação de mérito: os Estados observadores não votam e a maioria conta apenas as delegações. Deixe desligado numa votação processual: os Estados observadores votam e contam para a maioria. As votações de documentos, emendas e cláusulas são sempre substantivas. Nos outros comités os Estados observadores nunca votam.
+
 ![O formulário de preparação da votação, com o tipo de votação, as definições de maioria e o título da votação](shot:chair/voting-setup)
 
 :::live chair/voting

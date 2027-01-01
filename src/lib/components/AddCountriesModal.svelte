@@ -7,9 +7,11 @@
 	interface Props {
 		open: boolean;
 		onSubmit: (countries: ParsedCountry[]) => void;
+		/** Heading, "Add country" unless given */
+		title?: string;
 	}
 
-	let { open = $bindable(), onSubmit }: Props = $props();
+	let { open = $bindable(), onSubmit, title = m.addCountry() }: Props = $props();
 
 	let inputText = $state('');
 	let parsedCountries = $state<ParsedCountry[]>([]);
@@ -53,7 +55,7 @@
 </script>
 
 <Modal bind:open>
-	<h3 class="mb-4 text-lg font-bold">{m.addCountry()}</h3>
+	<h3 class="mb-4 text-lg font-bold">{title}</h3>
 
 	<fieldset class="fieldset bg-base-200 border-base-300 rounded-box mb-4 w-full border p-4">
 		<legend class="fieldset-legend">{m.enterCountryCodes()}</legend>

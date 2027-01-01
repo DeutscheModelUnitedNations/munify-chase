@@ -17,6 +17,13 @@ export interface ResolutionViewer {
 	conferenceUserId: string;
 	type: ConferenceUserType;
 	committeeMemberId?: string | null;
+	/** False for observer states: they may present and edit papers, never author or sponsor one. */
+	authorsPapers?: boolean;
+}
+
+/** The viewer's seat when it may author and sponsor, else null. */
+export function authoringSeat(viewer: ResolutionViewer): string | null {
+	return viewer.authorsPapers === false ? null : (viewer.committeeMemberId ?? null);
 }
 
 export function isTeam(viewer: ResolutionViewer): boolean {

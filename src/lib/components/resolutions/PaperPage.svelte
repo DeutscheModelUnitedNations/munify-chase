@@ -102,6 +102,7 @@
 		committeeMemberId: true,
 		committeeMember: {
 			representation: {
+				type: true,
 				name: true,
 				alpha2Code: true,
 				alpha3Code: true
@@ -113,7 +114,8 @@
 		userId: currentUser.id ?? '',
 		conferenceUserId: conferenceUsers?.[0]?.id ?? '',
 		type: (conferenceUsers?.[0]?.conferenceUserType ?? 'SPECTATOR') as ResolutionViewer['type'],
-		committeeMemberId: conferenceUsers?.[0]?.committeeMemberId ?? null
+		committeeMemberId: conferenceUsers?.[0]?.committeeMemberId ?? null,
+		authorsPapers: conferenceUsers?.[0]?.committeeMember?.representation?.type !== 'OBSERVER'
 	});
 
 	// ---- paper + committee --------------------------------------------------
@@ -152,6 +154,10 @@
 		totalPresent: true,
 		simpleMajority: true,
 		twoThirdsMajority: true,
+		proceduralPresent: true,
+		proceduralSimpleMajority: true,
+		proceduralTwoThirdsMajority: true,
+		observersVoteOnProcedure: true,
 		activeDraftResolutionId: true,
 		activeAgendaItemId: true,
 		activeAmendmentId: true,
@@ -165,6 +171,7 @@
 			mode: true,
 			voteName: true,
 			majority: true,
+			substantive: true,
 			withAbstentions: true
 		}
 	});
@@ -541,7 +548,8 @@
 			voteName: clauseLabel,
 			voteType: 'SHOW_OF_HANDS',
 			majority: 'SIMPLE',
-			withAbstentions: true
+			withAbstentions: true,
+			substantive: true
 		});
 		// Clear if vote was cancelled before starting (session never appeared).
 		pendingLinkClauseId = null;

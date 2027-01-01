@@ -17,7 +17,7 @@
 		committeeMajorityAmount,
 		finishVote,
 		voteSetupArgs,
-		presentDelegations,
+		presentVoters,
 		type VotingCommittee
 	} from './votingMath';
 	import type { VotingResult } from './votingModal';
@@ -29,6 +29,8 @@
 		majority?: VotingMajority;
 		withAbstentions?: boolean;
 		deviceVotingWindowSeconds?: number;
+		/** Substantive votes leave observer states out. */
+		substantive?: boolean;
 		oncomplete?: (result: VotingResult) => void;
 	}
 
@@ -39,6 +41,7 @@
 		majority,
 		withAbstentions,
 		deviceVotingWindowSeconds = 20,
+		substantive = true,
 		oncomplete
 	}: Props = $props();
 
@@ -62,6 +65,7 @@
 		id: true,
 		activeVotingSession: {
 			id: true,
+			substantive: true,
 			currentStage: true,
 			deviceVotingStartedAt: true,
 			deviceVotingWindowSeconds: true,
@@ -82,8 +86,11 @@
 	let deviceVotingStartedAt = $derived(liveSession?.deviceVotingStartedAt ?? null);
 	let windowSeconds = $derived(liveSession?.deviceVotingWindowSeconds ?? deviceVotingWindowSeconds);
 	let votes = $derived(liveSession?.votes ?? []);
+	// A session someone else started (and this chair resumed) keeps its own kind: the one asked
+	// for here only counts until the session is known
+	let sessionSubstantive = $derived(liveSession?.substantive ?? substantive);
 
-	let members = $derived(presentDelegations(committee?.members ?? []));
+	let members = $derived(presentVoters(committee?.members ?? [], committee, sessionSubstantive));
 
 	let votedIds = $derived(votes.map((v) => v.committeeMemberId));
 	let nonVoters = $derived(members.filter((member) => !votedIds.includes(member.id)));
@@ -92,7 +99,12 @@
 	let votesAbstain = $derived(votes.filter((v) => v.vote === 'ABSTAIN').length);
 
 	let majorityAmount = $derived(
-		committeeMajorityAmount({ majority, committee, abstainCount: votesAbstain })
+		committeeMajorityAmount({
+			majority,
+			committee,
+			substantive: sessionSubstantive,
+			abstainCount: votesAbstain
+		})
 	);
 	let evaluationDue = $derived(
 		timerExpired && !!sessionId && !serverEvaluationStage && !evaluationRequested
@@ -159,7 +171,7 @@
 							id,
 							committeeId: committee.id,
 							mode: 'DEVICE_BASED',
-							...voteSetupArgs({ majority, withAbstentions, voteName }),
+							...voteSetupArgs({ majority, withAbstentions, voteName, substantive }),
 							deviceVotingWindowSeconds
 						},
 						id: true,

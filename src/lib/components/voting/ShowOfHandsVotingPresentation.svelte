@@ -30,6 +30,7 @@
 			votesAbstain: true,
 			voteName: true,
 			majority: true,
+			substantive: true,
 			withAbstentions: true
 		}
 	});

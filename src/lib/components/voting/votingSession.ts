@@ -31,6 +31,7 @@ export function liveVoteWithBallots(committeeId: string) {
 			currentStage: true,
 			voteName: true,
 			majority: true,
+			substantive: true,
 			withAbstentions: true,
 			deviceVotingStartedAt: true,
 			deviceVotingWindowSeconds: true,

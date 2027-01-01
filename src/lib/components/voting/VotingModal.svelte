@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { VoteKind } from './voteKind.svelte';
 	import { type VotingMajority } from './votingModal';
 	import { m } from '#lib/paraglide/messages';
 	import { registerCommands } from '#lib/commands/registry.svelte';
@@ -34,6 +35,7 @@
 	let majority = $state<VotingMajority>('SIMPLE');
 	let withAbstentions = $state(false);
 	let deviceVotingWindowSeconds = $state(20);
+	const kind = new VoteKind(() => committee);
 
 	let currentOnComplete: ((result: VotingResult) => void) | undefined = $state(undefined);
 
@@ -44,6 +46,8 @@
 		majority = filled.majority;
 		withAbstentions = filled.withAbstentions;
 		deviceVotingWindowSeconds = filled.deviceVotingWindowSeconds;
+		kind.fixed = filled.substantive;
+		kind.chosen = false;
 	};
 
 	votingModalStore.subscribe((state) => {
@@ -93,6 +97,7 @@
 	};
 
 	const startVote = () => {
+		kind.freeze();
 		setupOpen = false;
 		phase = 'EXECUTING';
 		executingOpen = true;
@@ -122,6 +127,8 @@
 			bind:majority
 			bind:withAbstentions
 			bind:deviceVotingWindowSeconds
+			bind:substantive={kind.chosen}
+			asksSubstantive={kind.asked && kind.fixed === undefined}
 			onstart={startVote}
 		/>
 	</Modal>
@@ -135,6 +142,7 @@
 			{voteName}
 			{majority}
 			{withAbstentions}
+			substantive={kind.substantive}
 			oncomplete={handleComplete}
 		/>
 	{:else if voteType === 'ROLL_CALL'}
@@ -144,6 +152,7 @@
 			{voteName}
 			{majority}
 			{withAbstentions}
+			substantive={kind.substantive}
 			oncomplete={handleComplete}
 		/>
 	{:else}
@@ -154,6 +163,7 @@
 			{majority}
 			{withAbstentions}
 			{deviceVotingWindowSeconds}
+			substantive={kind.substantive}
 			oncomplete={handleComplete}
 		/>
 	{/if}

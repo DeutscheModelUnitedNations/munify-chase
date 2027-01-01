@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { VoteKind } from './voteKind.svelte';
 	import type { VotingMajority } from './votingModal';
 	import { m } from '#lib/paraglide/messages';
 	import { registerCommands } from '#lib/commands/registry.svelte';
@@ -17,6 +18,7 @@
 			majority?: string | null;
 			withAbstentions?: boolean | null;
 			deviceVotingWindowSeconds?: number | null;
+			substantive?: boolean | null;
 		} | null;
 	}
 
@@ -27,6 +29,7 @@
 	let majority: VotingMajority = $state('SIMPLE');
 	let withAbstentions: boolean = $state(false);
 	let deviceVotingWindowSeconds: number = $state(20);
+	const kind = new VoteKind(() => committee);
 
 	let showOfHandModalOpen: boolean = $state(false);
 	let rollCallModalOpen: boolean = $state(false);
@@ -39,6 +42,8 @@
 	};
 
 	function startVote() {
+		if (!activeVotingSession) kind.fixed = undefined;
+		kind.freeze();
 		openModal[voteType]();
 	}
 
@@ -69,7 +74,8 @@
 		majority = config.majority;
 		withAbstentions = config.withAbstentions;
 		deviceVotingWindowSeconds = config.deviceVotingWindowSeconds;
-		startVote();
+		kind.fixed = config.substantive;
+		openModal[voteType]();
 	}
 </script>
 
@@ -91,6 +97,8 @@
 		bind:majority
 		bind:withAbstentions
 		bind:deviceVotingWindowSeconds
+		bind:substantive={kind.chosen}
+		asksSubstantive={kind.asked}
 		tourAnchors
 		onstart={startVote}
 	/>
@@ -102,6 +110,7 @@
 	{voteName}
 	{majority}
 	{withAbstentions}
+	substantive={kind.substantive}
 />
 
 <RollCallVotingChair
@@ -110,6 +119,7 @@
 	{voteName}
 	{majority}
 	{withAbstentions}
+	substantive={kind.substantive}
 />
 
 <DeviceBasedVotingChair
@@ -119,4 +129,5 @@
 	{majority}
 	{withAbstentions}
 	{deviceVotingWindowSeconds}
+	substantive={kind.substantive}
 />

@@ -51,3 +51,5 @@ Die Karte **Mehrheiten** auf deinem Dashboard zeigt vier Zahlen, basierend darau
 - **Unterstützer für Änderungsanträge**: wie viele unterstützende Delegationen ein Änderungsantrag braucht, bevor er eingereicht werden kann (siehe [Änderungsanträge](./amendments)).
 
 Diese Zahlen aktualisieren sich automatisch, sobald Delegierte ein- oder auschecken, und spiegeln so immer den aktuellen Stand im Raum wider.
+
+Anwesende [Beobachterstaaten](../roles-overview#beobachterstaaten) stehen als kleine Zeile unter der Anzahl, etwa "+1 Beobachter", denn sie zählen nicht zu den Delegationen. In einer Generalversammlung, in der sie über Verfahrensfragen abstimmen, zeigen die Mehrheitskacheln zusätzlich die Mehrheit einer Verfahrensabstimmung, etwa "Verfahren 6". Die große Zahl gilt immer für eine inhaltliche Abstimmung.

@@ -70,11 +70,12 @@ export function positionAnnouncement({
 	return position === null ? '' : `${label}: ${positionText(position)}`;
 }
 
-/** The device vote dialog opens for present delegates while a timed device vote runs. */
+/** The device vote dialog opens for present seats that vote in it while a timed device vote runs. */
 export function showsDeviceVote({
 	session,
 	committeeMemberId,
-	present
+	present,
+	seatVotes = true
 }: {
 	session:
 		| {
@@ -86,8 +87,11 @@ export function showsDeviceVote({
 		| undefined;
 	committeeMemberId: string | null | undefined;
 	present: boolean;
+	/** Whether the seat votes in this vote at all: an observer has none in a substantive one. */
+	seatVotes?: boolean;
 }) {
 	return (
+		seatVotes &&
 		session?.mode === 'DEVICE_BASED' &&
 		!!session.deviceVotingStartedAt &&
 		!!session.deviceVotingWindowSeconds &&

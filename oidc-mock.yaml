@@ -55,6 +55,16 @@ users:
       preferred_username: gv.de
       locale: de
 
+  - sub: gv.va
+    label: Observer – Holy See
+    description: General Assembly
+    claims:
+      email: gv.va@observer.dev
+      family_name: Rossi
+      given_name: Luca
+      preferred_username: gv.va
+      locale: de
+
   - sub: gv.fr
     label: Delegate – France
     description: General Assembly

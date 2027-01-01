@@ -1,17 +1,10 @@
 import { db, schema } from '#api/db/db';
-import {
-	schemaBuilder,
-	pubsub as rumblePubsub,
-	abilityBuilder,
-	object,
-	query,
-	enum_
-} from '#api/rumble';
-import { eq } from 'drizzle-orm';
-import { assertFindFirstExists, mapNullFieldsToUndefined } from '@m1212e/rumble';
-import { GraphQLError } from 'graphql';
+import { r, pubsub as rumblePubsub, enumOf } from '#api/rumble';
+import { eq, and } from 'drizzle-orm';
+import { assertFindFirstExists, mapNullFieldsToUndefined } from '#api/services/rows';
+import { RumbleError } from '@m1212e/rumble/error';
 import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
-import type { HandlerContext, Transaction } from './helpers/scopedLookups';
+import type { Transaction } from './helpers/scopedLookups';
 import { endTurn, lockList, recordSpokenTime } from './helpers/speakerQueue';
 import {
 	derivePhase,
@@ -20,7 +13,7 @@ import {
 	type SpeakersListPhase
 } from './helpers/speakersListTimer';
 
-abilityBuilder.speakersList.allow('read').when((ctx) => {
+r.abilities.speakersList.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
 			agendaItem: {
@@ -30,7 +23,7 @@ abilityBuilder.speakersList.allow('read').when((ctx) => {
 	};
 });
 
-abilityBuilder.speakersList.allow(['update', 'delete']).when((ctx) => {
+r.abilities.speakersList.allow(['update', 'delete']).when(({ context: ctx }) => {
 	return {
 		where: {
 			agendaItem: {
@@ -40,61 +33,32 @@ abilityBuilder.speakersList.allow(['update', 'delete']).when((ctx) => {
 	};
 });
 
-const ref = object({
+const ref = r.implementObject({
 	table: 'speakersList'
 });
 
 export const SpeakersListRef = ref;
 
 const pubsub = rumblePubsub({ table: 'speakersList' });
-query({
+r.implementQuery({
 	table: 'speakersList'
 });
-
-async function readableList(ctx: HandlerContext, id: string) {
-	return (await ctx.abilities.speakersList.filter('read')).merge({ where: { id } }).query.single;
-}
-
-async function findUpdatableList({
-	tx,
-	ctx,
-	id
-}: {
-	tx: Transaction;
-	ctx: HandlerContext;
-	id: string;
-}) {
-	return tx.query.speakersList
-		.findFirst({
-			...(await ctx.abilities.speakersList.filter('update')).merge({ where: { id } }).query.single,
-			with: { speakers: { orderBy: { position: 'asc' }, limit: 1 } }
-		})
-		.then(assertFindFirstExists);
-}
 
 /**
  * Pausing a running timer: records the period the first speaker spoke, and computes the time left
  * from the server clock instead of trusting the client, so every client converges on one value.
  */
-async function stopRunningTimer({
-	tx,
-	ctx,
-	id,
-	now
-}: {
-	tx: Transaction;
-	ctx: HandlerContext;
-	id: string;
-	now: Date;
-}) {
-	await findUpdatableList({ tx, ctx, id });
+async function stopRunningTimer({ tx, id, now }: { tx: Transaction; id: string; now: Date }) {
 	// "Next speaker" removes the speaker and stops the timer at once: whichever comes second must
 	// see what the first one did, so both are read behind the lock
 	const list = await lockList(tx, id);
-	const { speakers } = await findUpdatableList({ tx, ctx, id });
 	if (!list.startTimestamp) return { currentPhase: list.phase, computedTimeLeft: undefined };
+	const speaker = await tx.query.speakerOnList.findFirst({
+		where: { speakersListId: id },
+		orderBy: { position: 'asc' }
+	});
 
-	await recordSpokenTime({ tx, list, speaker: speakers.at(0), now });
+	await recordSpokenTime({ tx, list, speaker, now });
 	return {
 		currentPhase: list.phase,
 		computedTimeLeft: remainingSeconds({
@@ -108,121 +72,102 @@ async function stopRunningTimer({
 /** The current phase, when starting the timer needs it to derive the next one. */
 async function phaseToResume({
 	tx,
-	ctx,
 	args
 }: {
 	tx: Transaction;
-	ctx: HandlerContext;
-	args: { id: string; phase?: SpeakersListPhase; startTimestamp?: Date };
+	args: { id: string; phase?: SpeakersListPhase; startTimestamp?: string };
 }) {
 	if (args.phase !== undefined || !args.startTimestamp) return undefined;
 	const record = await tx.query.speakersList
-		.findFirst(
-			(await ctx.abilities.speakersList.filter('update')).merge({ where: { id: args.id } }).query
-				.single
-		)
+		.findFirst({ where: { id: args.id }, columns: { phase: true } })
 		.then(assertFindFirstExists);
 	return record.phase ?? undefined;
 }
 
-schemaBuilder.mutationFields((t) => {
-	return {
-		updateSpeakersList: t.drizzleField({
-			type: ref,
-			args: {
-				id: t.arg.id({ required: true }),
-				speakingTime: t.arg.int(),
-				timeLeft: t.arg.int(),
-				startTimestamp: t.arg({
-					type: 'DateTime'
-				}),
-				stopTimer: t.arg({
-					type: 'Boolean',
-					defaultValue: false
-				}),
-				isClosed: t.arg.boolean(),
-				phase: t.arg({ type: enum_({ tsName: 'speakersListPhase' }) })
-			},
-			resolve: async (query, root, args, ctx) => {
-				if (args.startTimestamp && args.stopTimer) {
-					throw new GraphQLError('startTimestamp and stopTimer are mutually exclusive');
-				}
+r.mutationField('updateSpeakersList', {
+	type: ref,
+	args: {
+		id: 'ID',
+		speakingTime: { type: 'Int', nullable: true },
+		timeLeft: { type: 'Int', nullable: true },
+		startTimestamp: { type: 'DateTime', nullable: true },
+		stopTimer: { type: 'Boolean', nullable: true },
+		isClosed: { type: 'Boolean', nullable: true },
+		phase: { type: enumOf(schema.speakersListPhase), nullable: true }
+	},
+	resolve: async ({ args, guarded }) => {
+		if (args.startTimestamp && args.stopTimer) {
+			throw new RumbleError('startTimestamp and stopTimer are mutually exclusive');
+		}
 
-				// Single authoritative server timestamp for the whole mutation.
-				const now = new Date();
-				const mappedArgs = mapNullFieldsToUndefined(args);
-				const stopTimer = !!args.stopTimer;
-				const starting = !!mappedArgs.startTimestamp;
+		// Single authoritative server timestamp for the whole mutation.
+		const now = new Date();
+		const mappedArgs = mapNullFieldsToUndefined(args);
+		const stopTimer = !!args.stopTimer;
+		const starting = !!mappedArgs.startTimestamp;
 
-				await db.transaction(async (tx) => {
-					const { currentPhase, computedTimeLeft } = stopTimer
-						? await stopRunningTimer({ tx, ctx, id: args.id, now })
-						: { currentPhase: await phaseToResume({ tx, ctx, args: mappedArgs }) };
+		// the timer writes past the update below, so its own check comes first
+		if (stopTimer || starting) {
+			await guarded.speakersList.findFirstOrThrow({ where: { id: args.id }, action: 'update' });
+		}
+		const mayUpdate = await guarded.speakersList.sql('update');
 
-					await tx
-						.update(schema.speakersList)
-						.set({
-							speakingTime: mappedArgs.speakingTime,
-							// a given time is a fresh one (next speaker, reset); pausing leaves it to the server
-							timeLeft: mappedArgs.timeLeft ?? computedTimeLeft,
-							// server stamps the authoritative start time so all clients share one anchor
-							startTimestamp: timerStart({ stopTimer, starting, now }),
-							isClosed: mappedArgs.isClosed,
-							phase: derivePhase({
-								explicit: mappedArgs.phase,
-								current: currentPhase,
-								stopTimer,
-								timeLeftGiven: mappedArgs.timeLeft !== undefined,
-								starting
-							})
-						})
-						.where(
-							(await ctx.abilities.speakersList.filter('update')).merge({ where: { id: args.id } })
-								.sql.where
-						);
-				});
+		await db.transaction(async (tx) => {
+			const { currentPhase, computedTimeLeft } = stopTimer
+				? await stopRunningTimer({ tx, id: args.id, now })
+				: { currentPhase: await phaseToResume({ tx, args: mappedArgs }) };
 
-				pubsub.updated(args.id);
+			await tx
+				.update(schema.speakersList)
+				.set({
+					speakingTime: mappedArgs.speakingTime,
+					// a given time is a fresh one (next speaker, reset); pausing leaves it to the server
+					timeLeft: mappedArgs.timeLeft ?? computedTimeLeft,
+					// server stamps the authoritative start time so all clients share one anchor
+					startTimestamp: timerStart({ stopTimer, starting, now }),
+					isClosed: mappedArgs.isClosed,
+					phase: derivePhase({
+						explicit: mappedArgs.phase,
+						current: currentPhase,
+						stopTimer,
+						timeLeftGiven: mappedArgs.timeLeft !== undefined,
+						starting
+					})
+				})
+				.where(and(eq(schema.speakersList.id, args.id), mayUpdate()));
+		});
 
-				return db.query.speakersList
-					.findFirst(query(await readableList(ctx, args.id)))
-					.then(assertFindFirstExists);
-			}
-		}),
-		clearSpeakersList: t.drizzleField({
-			type: SpeakersListRef,
-			args: {
-				id: t.arg.id({ required: true })
-			},
-			resolve: async (query, root, args, ctx) => {
-				await db.query.speakersList
-					.findFirst(
-						(await ctx.abilities.speakersList.filter('delete')).merge({ where: { id: args.id } })
-							.query.single
-					)
-					.then(assertFindFirstExists);
+		pubsub.updated(args.id);
 
-				const deleted = await db.transaction(async (tx) => {
-					await lockList(tx, args.id);
-					const entries = await tx
-						.delete(schema.speakerOnList)
-						.where(eq(schema.speakerOnList.speakersListId, args.id))
-						.returning();
-					const speaker = entries.toSorted((a, b) => a.position - b.position).at(0);
-					await endTurn({ tx, speakersListId: args.id, speaker });
-					return entries;
-				});
+		return args.id;
+	}
+});
 
-				if (deleted.length > 0) {
-					rumblePubsub({ table: 'speakerOnList' }).removed();
-				}
+r.mutationField('clearSpeakersList', {
+	type: SpeakersListRef,
+	args: {
+		id: 'ID'
+	},
+	resolve: async ({ args, guarded }) => {
+		await guarded.speakersList.findFirstOrThrow({ where: { id: args.id }, action: 'delete' });
 
-				pubsub.updated(args.id);
+		const deleted = await db.transaction(async (tx) => {
+			await lockList(tx, args.id);
+			const entries = await tx
+				.delete(schema.speakerOnList)
+				.where(eq(schema.speakerOnList.speakersListId, args.id))
+				.returning();
+			const speaker = entries.toSorted((a, b) => a.position - b.position).at(0);
+			await endTurn({ tx, speakersListId: args.id, speaker });
+			return entries;
+		});
 
-				return db.query.speakersList
-					.findFirst(query(await readableList(ctx, args.id)))
-					.then(assertFindFirstExists);
-			}
-		})
-	};
+		if (deleted.length > 0) {
+			rumblePubsub({ table: 'speakerOnList' }).removed();
+		}
+
+		pubsub.updated(args.id);
+
+		return args.id;
+	}
 });

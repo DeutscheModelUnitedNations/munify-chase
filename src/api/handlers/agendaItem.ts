@@ -1,10 +1,10 @@
 import { db, schema } from '#api/db/db';
-import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
-import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
-import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
+import { r, pubsub as rumblePubsub } from '#api/rumble';
+import { chosenId } from '#lib/helpers/nanoid';
+import { assertFirstEntryExists } from '#api/services/rows';
 import { isParticipantInConference } from '#api/services/authHelper';
 
-abilityBuilder.agendaItem.allow('read').when((ctx) => {
+r.abilities.agendaItem.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
 			committee: isParticipantInConference(ctx)
@@ -12,12 +12,12 @@ abilityBuilder.agendaItem.allow('read').when((ctx) => {
 	};
 });
 
-const ref = object({
+const ref = r.implementObject({
 	table: 'agendaItem',
-	adjust: (t) => ({
+	fields: (t) => ({
 		isActive: t.field({
 			type: 'Boolean',
-			resolve: async (parent) => {
+			resolve: async ({ parent }) => {
 				const res = await db.query.committee
 					.findFirst({
 						where: { activeAgendaItemId: parent.id }
@@ -31,70 +31,56 @@ const ref = object({
 	})
 });
 const pubsub = rumblePubsub({ table: 'agendaItem' });
-query({
+r.implementQuery({
 	table: 'agendaItem'
 });
 
-schemaBuilder.mutationFields((t) => {
-	return {
-		createAgendaItem: t.drizzleField({
-			type: ref,
-			args: {
-				id: t.arg.id().validate(nanoidValidation),
-				speakersListId: t.arg.id().validate(nanoidValidation),
-				commentListId: t.arg.id().validate(nanoidValidation),
-				title: t.arg({ type: 'String', required: true }),
-				committeeId: t.arg({ type: 'ID', required: true })
-			},
-			resolve: async (query, root, args, ctx) => {
-				await db.query.committee
-					.findFirst(
-						(await ctx.abilities.committee.filter('update')).merge({
-							where: { id: args.committeeId }
-						}).query.single
-					)
-					.then(assertFindFirstExists);
+r.mutationField('createAgendaItem', {
+	type: ref,
+	args: {
+		id: { type: 'ID', nullable: true },
+		speakersListId: { type: 'ID', nullable: true },
+		commentListId: { type: 'ID', nullable: true },
+		title: 'String',
+		committeeId: 'ID'
+	},
+	resolve: async ({ args, guarded }) => {
+		await guarded.committee.findFirstOrThrow({
+			where: { id: args.committeeId },
+			action: 'update'
+		});
 
-				return await db.transaction(async (tx) => {
-					const res = await tx
-						.insert(schema.agendaItem)
-						.values({
-							title: args.title,
-							committeeId: args.committeeId,
-							id: args.id
-						})
-						.returning()
-						.then(assertFirstEntryExists);
+		const agendaItemId = await db.transaction(async (tx) => {
+			const res = await tx
+				.insert(schema.agendaItem)
+				.values({
+					title: args.title,
+					committeeId: args.committeeId,
+					id: chosenId(args.id)
+				})
+				.returning()
+				.then(assertFirstEntryExists);
 
-					pubsub.updated(res.id);
+			await tx.insert(schema.speakersList).values({
+				agendaItemId: res.id,
+				id: chosenId(args.speakersListId),
+				type: 'SPEAKERS_LIST',
+				speakingTime: 180,
+				timeLeft: 180
+			});
 
-					await tx.insert(schema.speakersList).values({
-						agendaItemId: res.id,
-						id: args.speakersListId ?? nanoid(),
-						type: 'SPEAKERS_LIST',
-						speakingTime: 180,
-						timeLeft: 180
-					});
+			await tx.insert(schema.speakersList).values({
+				agendaItemId: res.id,
+				id: chosenId(args.commentListId),
+				type: 'COMMENT_LIST',
+				speakingTime: 30,
+				timeLeft: 30
+			});
 
-					await tx.insert(schema.speakersList).values({
-						agendaItemId: res.id,
-						id: args.commentListId ?? nanoid(),
-						type: 'COMMENT_LIST',
-						speakingTime: 30,
-						timeLeft: 30
-					});
+			return res.id;
+		});
 
-					return await tx.query.agendaItem
-						.findFirst(
-							query(
-								(await ctx.abilities.agendaItem.filter('read')).merge({
-									where: { id: res.id }
-								}).query.single
-							)
-						)
-						.then(assertFindFirstExists);
-				});
-			}
-		})
-	};
+		pubsub.updated(agendaItemId);
+		return agendaItemId;
+	}
 });

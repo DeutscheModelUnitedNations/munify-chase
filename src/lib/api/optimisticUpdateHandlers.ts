@@ -79,7 +79,7 @@ const whereAmendmentId = (args: FieldArgs) => (args as WhereArgs)?.where?.amendm
 
 /**
  * Appends `key` to every root list `fieldName` whose arguments `matches` accepts, so lists a
- * page queries directly (liveQuery reads both Query and Subscription) update immediately.
+ * page queries directly (`client.subscribe` reads them through Query) update immediately.
  */
 function appendToRootLists({
 	cache,
@@ -225,7 +225,7 @@ const COMMITTEE_ACTIVE_VOTING_FRAGMENT = gql`
 // presentation popup reads. Written from the mutation args in `updates` so the
 // offline / cross-tab cache has them — see updates.startVotingSession.
 const VOTING_SESSION_DETAILS_FRAGMENT = gql`
-	fragment StartVotingSessionDetails on Votingsession {
+	fragment StartVotingSessionDetails on VotingSession {
 		id
 		committeeId
 		mode
@@ -242,7 +242,7 @@ const VOTING_SESSION_DETAILS_FRAGMENT = gql`
 // ---------------------------------------------------------------------------
 
 const SPEAKER_LIST_WITH_SPEAKERS = gql`
-	fragment SpeakersListWithSpeakers on Speakerslist {
+	fragment SpeakersListWithSpeakers on SpeakersList {
 		id
 		isClosed
 		phase
@@ -291,7 +291,7 @@ type SpeakersListSnapshot = {
 
 function readSpeakersList(cache: Cache, id: string): SpeakersListSnapshot | null {
 	return readEntity<SpeakersListSnapshot>(cache, SPEAKER_LIST_WITH_SPEAKERS, {
-		__typename: 'Speakerslist',
+		__typename: 'SpeakersList',
 		id
 	});
 }
@@ -334,7 +334,7 @@ function removeSpeakerFromList(
 	const list = readEntity<{ id: string; speakers: SpeakerEntry[] }>(
 		cache,
 		ADD_SPEAKER_LIST_FRAGMENT,
-		{ __typename: 'Speakerslist', id: speakersListId }
+		{ __typename: 'SpeakersList', id: speakersListId }
 	);
 	if (!list?.speakers) return null;
 
@@ -365,10 +365,10 @@ function findOwnSpeakerEntry(cache: Cache, speakersListId: string): SpeakerEntry
 /** A speakers list's entries as graphcache writes them, ids and positions only */
 function speakerListData(list: { id: string; speakers: SpeakerEntry[] }) {
 	return {
-		__typename: 'Speakerslist',
+		__typename: 'SpeakersList',
 		id: list.id,
 		speakers: list.speakers.map((s) => ({
-			__typename: 'Speakeronlist',
+			__typename: 'SpeakerOnList',
 			id: s.id,
 			position: s.position
 		}))
@@ -380,13 +380,13 @@ function readSpeakerSource(cache: Cache, id: string) {
 	return readEntity<{ id: string; speakersListId: string; position: number }>(
 		cache,
 		gql`
-			fragment SpeakerSource on Speakeronlist {
+			fragment SpeakerSource on SpeakerOnList {
 				id
 				speakersListId
 				position
 			}
 		`,
-		{ __typename: 'Speakeronlist', id }
+		{ __typename: 'SpeakerOnList', id }
 	);
 }
 
@@ -459,17 +459,17 @@ function insertSpeaker({
 			: speakers.map((s) => (s.position >= explicit ? { ...s, position: s.position + 1 } : s));
 	const updatedSpeakers = densifySpeakers([
 		...shifted,
-		{ __typename: 'Speakeronlist', id: newId, position, ...memberIds }
+		{ __typename: 'SpeakerOnList', id: newId, position, ...memberIds }
 	]);
 
 	// Write the parent list with the recomputed positions so the cache sees the new
 	// ordering immediately without waiting for `updates` to fire.
 	if (list) {
 		cache.writeFragment(SPEAKER_LIST_WITH_SPEAKERS, {
-			__typename: 'Speakerslist',
+			__typename: 'SpeakersList',
 			id: list.id,
 			speakers: updatedSpeakers.map((s) => ({
-				__typename: 'Speakeronlist',
+				__typename: 'SpeakerOnList',
 				id: s.id,
 				position: s.position,
 				committeeMemberId: s.committeeMemberId ?? null,
@@ -481,14 +481,14 @@ function insertSpeaker({
 }
 
 const COMMITTEE_MEMBER_REPRESENTATION = gql`
-	fragment SpeakerCommitteeMember on Committeemember {
+	fragment SpeakerCommitteeMember on CommitteeMember {
 		id
 		${REPRESENTATION_FIELDS}
 	}
 `;
 
 const CONFERENCE_MEMBER_REPRESENTATION = gql`
-	fragment SpeakerConferenceMember on Conferencemember {
+	fragment SpeakerConferenceMember on ConferenceMember {
 		id
 		${REPRESENTATION_FIELDS}
 	}
@@ -508,19 +508,19 @@ function writeSpeakerMemberLink({
 }: { cache: Cache; id: string } & MemberIds) {
 	const committeeMember = committeeMemberId
 		? readEntity(cache, COMMITTEE_MEMBER_REPRESENTATION, {
-				__typename: 'Committeemember',
+				__typename: 'CommitteeMember',
 				id: committeeMemberId
 			})
 		: null;
 	const conferenceMember = conferenceMemberId
 		? readEntity(cache, CONFERENCE_MEMBER_REPRESENTATION, {
-				__typename: 'Conferencemember',
+				__typename: 'ConferenceMember',
 				id: conferenceMemberId
 			})
 		: null;
 	cache.writeFragment(
 		gql`
-			fragment AddedSpeakerLink on Speakeronlist {
+			fragment AddedSpeakerLink on SpeakerOnList {
 				id
 				committeeMember {
 					id
@@ -533,7 +533,7 @@ function writeSpeakerMemberLink({
 			}
 		`,
 		{
-			__typename: 'Speakeronlist',
+			__typename: 'SpeakerOnList',
 			id,
 			committeeMember,
 			conferenceMember
@@ -573,7 +573,7 @@ export const optimistic: OptimisticMutationConfig = {
 		const id = ensureId(args);
 		const speakersListId = (args.speakersListId as string | undefined) ?? nanoid();
 		const commentListId = (args.commentListId as string | undefined) ?? nanoid();
-		const agendaItem = { __typename: 'Agendaitem' as const, id };
+		const agendaItem = { __typename: 'AgendaItem' as const, id };
 		const baseSpeakersList = {
 			agendaItemId: id,
 			agendaItem,
@@ -585,15 +585,16 @@ export const optimistic: OptimisticMutationConfig = {
 			updatedAt: null
 		};
 		return {
-			__typename: 'Agendaitem',
+			__typename: 'AgendaItem',
 			id,
 			title: args.title as string,
 			committeeId: args.committeeId as string,
 			committee: { __typename: 'Committee', id: args.committeeId as string },
+			managedByDelegator: false,
 			isActive: false,
 			speakersList: [
 				{
-					__typename: 'Speakerslist',
+					__typename: 'SpeakersList',
 					id: speakersListId,
 					type: 'SPEAKERS_LIST',
 					speakingTime: 180,
@@ -601,7 +602,7 @@ export const optimistic: OptimisticMutationConfig = {
 					...baseSpeakersList
 				},
 				{
-					__typename: 'Speakerslist',
+					__typename: 'SpeakersList',
 					id: commentListId,
 					type: 'COMMENT_LIST',
 					speakingTime: 30,
@@ -649,6 +650,7 @@ export const optimistic: OptimisticMutationConfig = {
 			members: [],
 			agendaItems: [],
 			presenceEvents: [],
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -660,7 +662,7 @@ export const optimistic: OptimisticMutationConfig = {
 			...definedFields(args, COMMITTEE_UPDATE_FIELDS)
 		};
 		if (args.activeAgendaItemId !== undefined) {
-			result.activeAgendaItem = refOrNull('Agendaitem', args.activeAgendaItemId);
+			result.activeAgendaItem = refOrNull('AgendaItem', args.activeAgendaItemId);
 		}
 		return result;
 	},
@@ -692,7 +694,7 @@ export const optimistic: OptimisticMutationConfig = {
 	createCommitteeMember: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Committeemember',
+			__typename: 'CommitteeMember',
 			id,
 			committeeId: args.committeeId as string,
 			committee: { __typename: 'Committee', id: args.committeeId as string },
@@ -701,6 +703,7 @@ export const optimistic: OptimisticMutationConfig = {
 			present: false,
 			users: [],
 			votingVotes: [],
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -711,7 +714,7 @@ export const optimistic: OptimisticMutationConfig = {
 		const present = args.present as boolean;
 		recomputeCommitteeMajoritiesForMembers(cache, ids, present);
 		return ids.map((id) => ({
-			__typename: 'Committeemember',
+			__typename: 'CommitteeMember',
 			id,
 			present
 		}));
@@ -748,12 +751,13 @@ export const optimistic: OptimisticMutationConfig = {
 	createConferenceMember: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Conferencemember',
+			__typename: 'ConferenceMember',
 			id,
 			conferenceId: args.conferenceId as string,
 			conference: { __typename: 'Conference', id: args.conferenceId as string },
 			representationId: args.representationId as string,
 			representation: { __typename: 'Representation', id: args.representationId as string },
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -769,7 +773,7 @@ export const optimistic: OptimisticMutationConfig = {
 		const name =
 			typeof args.name === 'string' && args.name.trim().length > 0 ? args.name.trim() : null;
 		return {
-			__typename: 'Conferenceuser',
+			__typename: 'ConferenceUser',
 			id,
 			conferenceId: args.conferenceId as string,
 			conference: { __typename: 'Conference', id: args.conferenceId as string },
@@ -786,13 +790,14 @@ export const optimistic: OptimisticMutationConfig = {
 			currentCheckedInSince: null,
 			user: null,
 			presenceEvents: [],
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};
 	},
 	updateConferenceUser: (args) => {
 		const result: Record<string, unknown> = {
-			__typename: 'Conferenceuser',
+			__typename: 'ConferenceUser',
 			id: args.id,
 			conferenceUserType: args.conferenceUserType
 		};
@@ -805,8 +810,8 @@ export const optimistic: OptimisticMutationConfig = {
 		// Mirror server auto-clear semantics for role transitions.
 		return {
 			...result,
-			...roleMemberLink(args, 'DELEGATE', 'committeeMember', 'Committeemember'),
-			...roleMemberLink(args, 'NON_STATE_ACTOR', 'conferenceMember', 'Conferencemember')
+			...roleMemberLink(args, 'DELEGATE', 'committeeMember', 'CommitteeMember'),
+			...roleMemberLink(args, 'NON_STATE_ACTOR', 'conferenceMember', 'ConferenceMember')
 		};
 	},
 	deleteConferenceUser: () => true,
@@ -827,16 +832,16 @@ export const optimistic: OptimisticMutationConfig = {
 		}>(
 			cache,
 			gql`
-				fragment LatestPresenceEvent on Conferenceuser {
+				fragment LatestPresenceEvent on ConferenceUser {
 					id
 				}
 			`,
-			{ __typename: 'Conferenceuser', id: targetId }
+			{ __typename: 'ConferenceUser', id: targetId }
 		);
 		if (latest) {
 			cache.writeFragment(
 				gql`
-					fragment ApplyInsertPresence on Conferenceuser {
+					fragment ApplyInsertPresence on ConferenceUser {
 						id
 						isCheckedIn
 						currentCommitteeId
@@ -844,7 +849,7 @@ export const optimistic: OptimisticMutationConfig = {
 					}
 				`,
 				{
-					__typename: 'Conferenceuser',
+					__typename: 'ConferenceUser',
 					id: targetId,
 					isCheckedIn: !!args.present,
 					currentCommitteeId: args.present ? (args.committeeId as string) : null,
@@ -854,10 +859,10 @@ export const optimistic: OptimisticMutationConfig = {
 		}
 
 		return {
-			__typename: 'Presenceevent',
+			__typename: 'PresenceEvent',
 			id,
 			conferenceUserId: targetId,
-			conferenceUser: { __typename: 'Conferenceuser', id: targetId },
+			conferenceUser: { __typename: 'ConferenceUser', id: targetId },
 			committeeId: args.committeeId,
 			committee: { __typename: 'Committee', id: args.committeeId as string },
 			present: args.present,
@@ -871,7 +876,7 @@ export const optimistic: OptimisticMutationConfig = {
 	},
 	updatePresenceEvent: (args) => {
 		const result: Record<string, unknown> = {
-			__typename: 'Presenceevent',
+			__typename: 'PresenceEvent',
 			id: args.id,
 			...nonNullFields(args, ['present', 'committeeId'])
 		};
@@ -887,13 +892,13 @@ export const optimistic: OptimisticMutationConfig = {
 		// happens in `updates.Mutation.deletePresenceEvent`.
 		const snapshot = deletedPresenceEventSnapshot(cache, args.id as string);
 		return {
-			__typename: 'Presenceevent',
+			__typename: 'PresenceEvent',
 			id: args.id,
 			...snapshot,
 			rollCallSessionId: null,
 			rollCallSession: null,
 			triggeredBy: null,
-			conferenceUser: { __typename: 'Conferenceuser', id: snapshot.conferenceUserId },
+			conferenceUser: { __typename: 'ConferenceUser', id: snapshot.conferenceUserId },
 			committee: { __typename: 'Committee', id: snapshot.committeeId }
 		};
 	},
@@ -916,6 +921,7 @@ export const optimistic: OptimisticMutationConfig = {
 			regionalGroup: null,
 			committeeMembers: [],
 			conferenceMembers: [],
+			managedByDelegator: false,
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -935,7 +941,7 @@ export const optimistic: OptimisticMutationConfig = {
 		// resuming, and a fresh start always supplies a fresh nanoid.
 		const id = ensureId(args);
 		return {
-			__typename: 'Rollcallsession',
+			__typename: 'RollCallSession',
 			id,
 			committeeId: args.committeeId as string,
 			committee: { __typename: 'Committee', id: args.committeeId as string },
@@ -949,7 +955,7 @@ export const optimistic: OptimisticMutationConfig = {
 		};
 	},
 	setRollCallSessionIndex: (args) => ({
-		__typename: 'Rollcallsession',
+		__typename: 'RollCallSession',
 		id: args.id,
 		currentMemberIndex: args.currentMemberIndex
 	}),
@@ -961,15 +967,15 @@ export const optimistic: OptimisticMutationConfig = {
 	createResolutionPaper: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Resolutionpaper',
+			__typename: 'ResolutionPaper',
 			id,
 			committeeId: args.committeeId as string,
 			committee: { __typename: 'Committee', id: args.committeeId as string },
 			agendaItemId: args.agendaItemId as string,
-			agendaItem: { __typename: 'Agendaitem', id: args.agendaItemId as string },
+			agendaItem: { __typename: 'AgendaItem', id: args.agendaItemId as string },
 			creatorCommitteeMemberId: (args.creatorCommitteeMemberId as string | undefined) ?? null,
 			creatorCommitteeMember: args.creatorCommitteeMemberId
-				? { __typename: 'Committeemember', id: args.creatorCommitteeMemberId as string }
+				? { __typename: 'CommitteeMember', id: args.creatorCommitteeMemberId as string }
 				: null,
 			status: (args.status as string | undefined) ?? 'WORKING_PAPER',
 			title: (args.title as string | undefined) ?? null,
@@ -988,13 +994,13 @@ export const optimistic: OptimisticMutationConfig = {
 		};
 	},
 	updateResolutionPaper: (args) => ({
-		__typename: 'Resolutionpaper',
+		__typename: 'ResolutionPaper',
 		id: args.id,
 		...nonNullFields(args, ['title', 'status', 'documentNumber'])
 	}),
 	deleteResolutionPaper: () => true,
 	concludeResolutionPaperVote: (args) => ({
-		__typename: 'Resolutionpaper',
+		__typename: 'ResolutionPaper',
 		id: args.paperId,
 		status: 'FINAL',
 		voteVotingSessionId: args.votingSessionId ?? null
@@ -1005,7 +1011,7 @@ export const optimistic: OptimisticMutationConfig = {
 			__typename: 'Committee',
 			id: args.committeeId as string,
 			activeDraftResolutionId: paperId,
-			activeDraftResolution: paperId ? { __typename: 'Resolutionpaper', id: paperId } : null
+			activeDraftResolution: paperId ? { __typename: 'ResolutionPaper', id: paperId } : null
 		};
 	},
 
@@ -1015,10 +1021,10 @@ export const optimistic: OptimisticMutationConfig = {
 	createResolutionComment: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Resolutioncomment',
+			__typename: 'ResolutionComment',
 			id,
 			paperId: args.paperId as string,
-			paper: { __typename: 'Resolutionpaper', id: args.paperId as string },
+			paper: { __typename: 'ResolutionPaper', id: args.paperId as string },
 			clauseId: (args.clauseId as string | undefined) ?? null,
 			authorConferenceUserId: null,
 			author: null,
@@ -1026,7 +1032,7 @@ export const optimistic: OptimisticMutationConfig = {
 			visibility: (args.visibility as string | undefined) ?? 'PUBLIC',
 			parentCommentId: (args.parentCommentId as string | undefined) ?? null,
 			parent: args.parentCommentId
-				? { __typename: 'Resolutioncomment', id: args.parentCommentId as string }
+				? { __typename: 'ResolutionComment', id: args.parentCommentId as string }
 				: null,
 			replies: [],
 			createdAt: new Date(),
@@ -1034,7 +1040,7 @@ export const optimistic: OptimisticMutationConfig = {
 		};
 	},
 	updateResolutionComment: (args) => ({
-		__typename: 'Resolutioncomment',
+		__typename: 'ResolutionComment',
 		id: args.id,
 		content: args.content
 	}),
@@ -1067,13 +1073,13 @@ export const optimistic: OptimisticMutationConfig = {
 			__typename: 'Amendment',
 			id,
 			paperId,
-			paper: { __typename: 'Resolutionpaper', id: paperId },
+			paper: { __typename: 'ResolutionPaper', id: paperId },
 			proposerCommitteeMemberId,
-			proposer: refOrNull('Committeemember', proposerCommitteeMemberId),
+			proposer: refOrNull('CommitteeMember', proposerCommitteeMemberId),
 			...amendmentFieldsFromArgs(args),
 			documentNumber: null,
 			sponsors: proposerCommitteeMemberId
-				? [{ __typename: 'Amendmentsponsor', id: sponsorId }]
+				? [{ __typename: 'AmendmentSponsor', id: sponsorId }]
 				: [],
 			createdAt: new Date(),
 			updatedAt: null
@@ -1103,12 +1109,12 @@ export const optimistic: OptimisticMutationConfig = {
 	addPaperEditor: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Papereditor',
+			__typename: 'PaperEditor',
 			id,
 			paperId: args.paperId as string,
-			paper: { __typename: 'Resolutionpaper', id: args.paperId as string },
+			paper: { __typename: 'ResolutionPaper', id: args.paperId as string },
 			conferenceUserId: args.conferenceUserId as string,
-			conferenceUser: { __typename: 'Conferenceuser', id: args.conferenceUserId as string },
+			conferenceUser: { __typename: 'ConferenceUser', id: args.conferenceUserId as string },
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -1127,13 +1133,13 @@ export const optimistic: OptimisticMutationConfig = {
 	linkOperativeClauseVote: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Operativeclausevote',
+			__typename: 'OperativeClauseVote',
 			id,
 			paperId: args.paperId as string,
-			paper: { __typename: 'Resolutionpaper', id: args.paperId as string },
+			paper: { __typename: 'ResolutionPaper', id: args.paperId as string },
 			clauseId: args.clauseId as string,
 			votingSessionId: args.votingSessionId as string,
-			vote: { __typename: 'Votingsession', id: args.votingSessionId as string },
+			vote: { __typename: 'VotingSession', id: args.votingSessionId as string },
 			createdAt: new Date(),
 			updatedAt: null
 		};
@@ -1144,7 +1150,7 @@ export const optimistic: OptimisticMutationConfig = {
 	// speakerOnList.ts
 	// -------------------------------------------------------------------------
 	updateSpeakerOnList: (args) => ({
-		__typename: 'Speakeronlist',
+		__typename: 'SpeakerOnList',
 		id: args.id,
 		overwriteName: args.overwriteName ?? null
 	}),
@@ -1156,7 +1162,7 @@ export const optimistic: OptimisticMutationConfig = {
 		const list = readEntity<{ id: string; speakers: SpeakerEntry[] }>(
 			cache,
 			ADD_SPEAKER_LIST_FRAGMENT,
-			{ __typename: 'Speakerslist', id: args.speakersListId as string }
+			{ __typename: 'SpeakersList', id: args.speakersListId as string }
 		);
 		const newId = ensureId(args);
 		const memberIds = {
@@ -1176,11 +1182,11 @@ export const optimistic: OptimisticMutationConfig = {
 			insertSpeaker({ cache, list, newId, memberIds, position: args.position });
 
 		return {
-			__typename: 'Speakeronlist',
+			__typename: 'SpeakerOnList',
 			id: newId,
 			position,
 			speakersListId: args.speakersListId,
-			speakersList: { __typename: 'Speakerslist', id: args.speakersListId as string },
+			speakersList: { __typename: 'SpeakersList', id: args.speakersListId as string },
 			overwriteName: null,
 			...memberIds,
 			...writeSpeakerMemberLink({ cache, id: newId, ...memberIds })
@@ -1201,11 +1207,11 @@ export const optimistic: OptimisticMutationConfig = {
 
 		const newId = ensureId(args);
 		return {
-			__typename: 'Speakeronlist',
+			__typename: 'SpeakerOnList',
 			id: newId,
 			position: speakers.length,
 			speakersListId: args.speakersListId,
-			speakersList: { __typename: 'Speakerslist', id: args.speakersListId as string },
+			speakersList: { __typename: 'SpeakersList', id: args.speakersListId as string },
 			overwriteName: null,
 			...memberIds,
 			...writeSpeakerMemberLink({ cache, id: newId, ...memberIds })
@@ -1224,7 +1230,7 @@ export const optimistic: OptimisticMutationConfig = {
 		const list = readEntity<{ id: string; speakers: SpeakerEntry[] }>(
 			cache,
 			ADD_SPEAKER_LIST_FRAGMENT,
-			{ __typename: 'Speakerslist', id: target.speakersListId }
+			{ __typename: 'SpeakersList', id: target.speakersListId }
 		);
 		if (!list?.speakers) return null;
 
@@ -1256,7 +1262,7 @@ export const optimistic: OptimisticMutationConfig = {
 		);
 
 		return {
-			__typename: 'Speakeronlist',
+			__typename: 'SpeakerOnList',
 			id: args.id,
 			position: densified.find((s) => s.id === args.id)?.position ?? targetPos,
 			speakersListId: target.speakersListId
@@ -1272,17 +1278,17 @@ export const optimistic: OptimisticMutationConfig = {
 		const current = readEntity<SpeakersListTimer>(
 			cache,
 			gql`
-				fragment UpdateSpeakersListCurrent on Speakerslist {
+				fragment UpdateSpeakersListCurrent on SpeakersList {
 					id
 					phase
 					timeLeft
 					startTimestamp
 				}
 			`,
-			{ __typename: 'Speakerslist', id: args.id as string }
+			{ __typename: 'SpeakersList', id: args.id as string }
 		);
 		const result: Record<string, unknown> = {
-			__typename: 'Speakerslist',
+			__typename: 'SpeakersList',
 			id: args.id,
 			...nonNullFields(args, ['isClosed', 'speakingTime']),
 			...speakersListTimerFields(args, current)
@@ -1292,7 +1298,7 @@ export const optimistic: OptimisticMutationConfig = {
 		return result;
 	},
 	clearSpeakersList: (args) => ({
-		__typename: 'Speakerslist',
+		__typename: 'SpeakersList',
 		id: args.id,
 		speakers: []
 	}),
@@ -1309,7 +1315,7 @@ export const optimistic: OptimisticMutationConfig = {
 		const id = ensureId(args);
 		const mode = args.mode as string;
 		return {
-			__typename: 'Votingsession',
+			__typename: 'VotingSession',
 			id,
 			committeeId: args.committeeId as string,
 			committee: { __typename: 'Committee', id: args.committeeId as string },
@@ -1340,7 +1346,7 @@ export const optimistic: OptimisticMutationConfig = {
 		};
 	},
 	updateVotingSession: (args) => ({
-		__typename: 'Votingsession',
+		__typename: 'VotingSession',
 		id: args.id,
 		...nonNullFields(args, [
 			'currentStage',
@@ -1393,10 +1399,10 @@ export const optimistic: OptimisticMutationConfig = {
 	createPaperShareCode: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Papersharecode',
+			__typename: 'PaperShareCode',
 			id,
 			paperId: args.paperId as string,
-			paper: { __typename: 'Resolutionpaper', id: args.paperId as string },
+			paper: { __typename: 'ResolutionPaper', id: args.paperId as string },
 			code: '',
 			permission: args.permission,
 			createdAt: new Date(),
@@ -1407,10 +1413,10 @@ export const optimistic: OptimisticMutationConfig = {
 	addPaperSponsor: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Papersponsor',
+			__typename: 'PaperSponsor',
 			id,
 			paperId: args.paperId as string,
-			paper: { __typename: 'Resolutionpaper', id: args.paperId as string },
+			paper: { __typename: 'ResolutionPaper', id: args.paperId as string },
 			committeeMemberId: (args.committeeMemberId as string | null) ?? null,
 			createdAt: new Date()
 		};
@@ -1419,7 +1425,7 @@ export const optimistic: OptimisticMutationConfig = {
 	addAmendmentSponsor: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Amendmentsponsor',
+			__typename: 'AmendmentSponsor',
 			id,
 			amendmentId: args.amendmentId as string,
 			amendment: { __typename: 'Amendment', id: args.amendmentId as string },
@@ -1432,10 +1438,10 @@ export const optimistic: OptimisticMutationConfig = {
 	createManualSnapshot: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Papercontentsnapshot',
+			__typename: 'PaperContentSnapshot',
 			id,
 			paperId: args.paperId as string,
-			paper: { __typename: 'Resolutionpaper', id: args.paperId as string },
+			paper: { __typename: 'ResolutionPaper', id: args.paperId as string },
 			content: '',
 			trigger: 'MANUAL',
 			createdAt: new Date(),
@@ -1448,7 +1454,7 @@ export const optimistic: OptimisticMutationConfig = {
 	// (enough to gate the offline queue) and never overwrite those fields with
 	// a guessed placeholder.
 	restorePaperFromSnapshot: (args) => ({
-		__typename: 'Papercontentsnapshot',
+		__typename: 'PaperContentSnapshot',
 		id: args.snapshotId
 	}),
 
@@ -1458,7 +1464,7 @@ export const optimistic: OptimisticMutationConfig = {
 	createRequestType: (args) => {
 		const id = ensureId(args);
 		return {
-			__typename: 'Requesttype',
+			__typename: 'RequestType',
 			id,
 			conferenceId: args.conferenceId as string,
 			conference: { __typename: 'Conference', id: args.conferenceId as string },
@@ -1474,7 +1480,7 @@ export const optimistic: OptimisticMutationConfig = {
 		};
 	},
 	updateRequestType: (args) => ({
-		__typename: 'Requesttype',
+		__typename: 'RequestType',
 		id: args.id,
 		...definedFields(args, [
 			'name',
@@ -1561,7 +1567,7 @@ function deletedPresenceEventSnapshot(cache: Cache, id: string) {
 	const existing = readEntity<PresenceEventSnapshot & { id: string; timestamp: Date | string }>(
 		cache,
 		gql`
-			fragment DeletePresenceEventSnapshot on Presenceevent {
+			fragment DeletePresenceEventSnapshot on PresenceEvent {
 				id
 				conferenceUserId
 				committeeId
@@ -1571,7 +1577,7 @@ function deletedPresenceEventSnapshot(cache: Cache, id: string) {
 				note
 			}
 		`,
-		{ __typename: 'Presenceevent', id }
+		{ __typename: 'PresenceEvent', id }
 	);
 	const known = Object.fromEntries(
 		Object.entries(UNKNOWN_PRESENCE_EVENT).map(([field, fallback]) => [
@@ -1609,12 +1615,12 @@ function upsertedVote(args: Record<string, unknown>, cache: Cache) {
 	const sessionId = args.sessionId as string;
 	const committeeMemberId = args.committeeMemberId as string;
 	return {
-		__typename: 'Votingvote',
+		__typename: 'VotingVote',
 		id: findExistingVoteId(cache, sessionId, committeeMemberId) ?? ensureId(args),
 		votingSessionId: sessionId,
-		votingSession: { __typename: 'Votingsession', id: sessionId },
+		votingSession: { __typename: 'VotingSession', id: sessionId },
 		committeeMemberId,
-		committeeMember: { __typename: 'Committeemember', id: committeeMemberId },
+		committeeMember: { __typename: 'CommitteeMember', id: committeeMemberId },
 		vote: args.vote,
 		createdAt: new Date(),
 		updatedAt: null
@@ -1641,7 +1647,7 @@ function amendmentProposerId(args: Record<string, unknown>, cache: Cache): strin
 	const given = args.proposerCommitteeMemberId as string | undefined;
 	if (given) return given;
 	const committeeId = cache.resolve(
-		{ __typename: 'Resolutionpaper', id: args.paperId as string },
+		{ __typename: 'ResolutionPaper', id: args.paperId as string },
 		'committeeId'
 	) as string | null | undefined;
 	if (!committeeId) return null;
@@ -1651,7 +1657,7 @@ function amendmentProposerId(args: Record<string, unknown>, cache: Cache): strin
 }
 
 /**
- * Mirrors the server's auto-sponsor: writes an Amendmentsponsor for the proposer so the
+ * Mirrors the server's auto-sponsor: writes an AmendmentSponsor for the proposer so the
  * AmendmentList shows the correct sponsor count immediately, and links it into any
  * already-open Query.amendmentSponsors of the amendment.
  */
@@ -1669,16 +1675,16 @@ function writeProposerSponsor({
 	const proposerMember = readEntity(
 		cache,
 		gql`
-			fragment CreateAmendmentProposer on Committeemember {
+			fragment CreateAmendmentProposer on CommitteeMember {
 				id
 				${REPRESENTATION_FIELDS}
 			}
 		`,
-		{ __typename: 'Committeemember', id: proposerCommitteeMemberId }
+		{ __typename: 'CommitteeMember', id: proposerCommitteeMemberId }
 	);
 	cache.writeFragment(
 		gql`
-			fragment CreateAmendmentSponsorEntry on Amendmentsponsor {
+			fragment CreateAmendmentSponsorEntry on AmendmentSponsor {
 				id
 				amendmentId
 				committeeMember {
@@ -1688,13 +1694,13 @@ function writeProposerSponsor({
 			}
 		`,
 		{
-			__typename: 'Amendmentsponsor',
+			__typename: 'AmendmentSponsor',
 			id: sponsorId,
 			amendmentId,
 			committeeMember: proposerMember
 		} as Record<string, unknown>
 	);
-	const sponsorKey = cache.keyOfEntity({ __typename: 'Amendmentsponsor', id: sponsorId });
+	const sponsorKey = cache.keyOfEntity({ __typename: 'AmendmentSponsor', id: sponsorId });
 	if (!sponsorKey) return;
 	appendToRootLists({
 		cache,
@@ -1736,10 +1742,10 @@ function optimisticNsaScan({
 		);
 	}
 	return {
-		__typename: 'Presenceevent',
+		__typename: 'PresenceEvent',
 		id,
 		conferenceUserId,
-		conferenceUser: { __typename: 'Conferenceuser', id: conferenceUserId },
+		conferenceUser: { __typename: 'ConferenceUser', id: conferenceUserId },
 		committeeId,
 		committee: { __typename: 'Committee', id: committeeId },
 		present: checkIn,
@@ -1766,7 +1772,7 @@ function writeNsaPresence({
 }) {
 	cache.writeFragment(
 		gql`
-			fragment NsaPresence on Conferenceuser {
+			fragment NsaPresence on ConferenceUser {
 				id
 				isCheckedIn
 				currentCommitteeId
@@ -1774,7 +1780,7 @@ function writeNsaPresence({
 			}
 		`,
 		{
-			__typename: 'Conferenceuser',
+			__typename: 'ConferenceUser',
 			id,
 			isCheckedIn: committeeId !== null,
 			currentCommitteeId: committeeId,
@@ -1795,13 +1801,13 @@ function nsaTargetInCache(
 	}>(
 		cache,
 		gql`
-			fragment NsaTargetSnapshot on Conferenceuser {
+			fragment NsaTargetSnapshot on ConferenceUser {
 				id
 				isCheckedIn
 				currentCommitteeId
 			}
 		`,
-		{ __typename: 'Conferenceuser', id: conferenceUserId }
+		{ __typename: 'ConferenceUser', id: conferenceUserId }
 	);
 	if (!data) return null;
 	return {
@@ -1830,10 +1836,10 @@ function recomputeCommitteeMajoritiesForMembers(
 		const memberKeys = committeeMemberKeys(cache, committeeId);
 		if (memberKeys.size === 0) continue;
 
-		const totalPresent = idsOfType(memberKeys, 'Committeemember').filter((id) => {
+		const totalPresent = idsOfType(memberKeys, 'CommitteeMember').filter((id) => {
 			if (memberRepresentationType(cache, id) !== 'DELEGATION') return false;
 			if (affected.has(id)) return present;
-			return !!cache.resolve({ __typename: 'Committeemember', id }, 'present');
+			return !!cache.resolve({ __typename: 'CommitteeMember', id }, 'present');
 		}).length;
 		writeCommitteeMajorities({ cache, committeeId, totalPresent });
 	}
@@ -1850,7 +1856,7 @@ function committeeMemberKeys(cache: Cache, committeeId: string): Set<string> {
  * selection set, so committees are found through the root Query fields instead.
  */
 function committeesWithMembers(cache: Cache, memberIds: string[]): string[] {
-	const memberKeys = new Set(memberIds.map((id) => `Committeemember:${id}`));
+	const memberKeys = new Set(memberIds.map((id) => `CommitteeMember:${id}`));
 	return idsOfType(rootEntityKeys(cache, 'Committee'), 'Committee').filter((committeeId) =>
 		listVariants(cache, { __typename: 'Committee', id: committeeId }, 'members').some(({ keys }) =>
 			keys.some((k) => memberKeys.has(k))
@@ -1860,7 +1866,7 @@ function committeesWithMembers(cache: Cache, memberIds: string[]): string[] {
 
 function memberRepresentationType(cache: Cache, memberId: string) {
 	const representationKey = cache.resolve(
-		{ __typename: 'Committeemember', id: memberId },
+		{ __typename: 'CommitteeMember', id: memberId },
 		'representation'
 	);
 	if (typeof representationKey !== 'string') return null;
@@ -1910,19 +1916,19 @@ function findExistingVoteId(
 	sessionId: string,
 	committeeMemberId: string
 ): string | null {
-	const votes = cache.resolve({ __typename: 'Votingsession', id: sessionId }, 'votes');
+	const votes = cache.resolve({ __typename: 'VotingSession', id: sessionId }, 'votes');
 	if (!Array.isArray(votes)) return null;
-	const existing = idsOfType(votes, 'Votingvote')
+	const existing = idsOfType(votes, 'VotingVote')
 		.map((id) =>
 			readEntity<{ id: string; committeeMemberId?: string }>(
 				cache,
 				gql`
-					fragment ExistingVoteSnapshot on Votingvote {
+					fragment ExistingVoteSnapshot on VotingVote {
 						id
 						committeeMemberId
 					}
 				`,
-				{ __typename: 'Votingvote', id }
+				{ __typename: 'VotingVote', id }
 			)
 		)
 		.find((vote) => vote?.committeeMemberId === committeeMemberId);
@@ -1937,7 +1943,7 @@ type SelfConferenceUser = {
 };
 
 /**
- * The caller's own Conferenceuser in `conferenceId` (any conference without one), as a
+ * The caller's own ConferenceUser in `conferenceId` (any conference without one), as a
  * DELEGATE or NON_STATE_ACTOR. Participants read only their own row's email, so the cached
  * row whose email is readable is the caller's.
  */
@@ -1945,13 +1951,13 @@ function findSelfConferenceUser(
 	cache: Cache,
 	conferenceId: string | null
 ): SelfConferenceUser | null {
-	for (const id of idsOfType(rootEntityKeys(cache, 'Conferenceuser'), 'Conferenceuser')) {
+	for (const id of idsOfType(rootEntityKeys(cache, 'ConferenceUser'), 'ConferenceUser')) {
 		const data = readEntity<
 			SelfConferenceUser & { conferenceId?: string; userEmail?: string | null }
 		>(
 			cache,
 			gql`
-				fragment SelfConferenceUserSnapshot on Conferenceuser {
+				fragment SelfConferenceUserSnapshot on ConferenceUser {
 					id
 					conferenceId
 					conferenceUserType
@@ -1960,7 +1966,7 @@ function findSelfConferenceUser(
 					userEmail
 				}
 			`,
-			{ __typename: 'Conferenceuser', id }
+			{ __typename: 'ConferenceUser', id }
 		);
 		if (data && isOwnParticipantRow(data, conferenceId)) {
 			return {
@@ -1988,7 +1994,7 @@ function isOwnParticipantRow(
 // ---------------------------------------------------------------------------
 
 const ADD_SPEAKER_LIST_FRAGMENT = gql`
-	fragment AddSpeakerUpdateList on Speakerslist {
+	fragment AddSpeakerUpdateList on SpeakersList {
 		id
 		speakers {
 			id
@@ -2014,7 +2020,7 @@ function appendSpeakerToList({
 }) {
 	if (!newSpeaker?.id) return;
 	const list = readEntity<{ speakers: SpeakerEntry[] }>(cache, ADD_SPEAKER_LIST_FRAGMENT, {
-		__typename: 'Speakerslist',
+		__typename: 'SpeakersList',
 		id: speakersListId as string
 	});
 	if (!list || list.speakers.some((s) => s.id === newSpeaker.id)) return;
@@ -2028,11 +2034,11 @@ function appendSpeakerToList({
 			? list.speakers
 			: list.speakers.map((s) => (s.position >= explicit ? { ...s, position: s.position + 1 } : s));
 	cache.writeFragment(ADD_SPEAKER_LIST_FRAGMENT, {
-		__typename: 'Speakerslist',
+		__typename: 'SpeakersList',
 		id: speakersListId,
 		speakers: densifySpeakers([
 			...shifted,
-			{ __typename: 'Speakeronlist', id: newSpeaker.id as string, position }
+			{ __typename: 'SpeakerOnList', id: newSpeaker.id as string, position }
 		])
 	} as Record<string, unknown>);
 }
@@ -2046,7 +2052,7 @@ function dropRepresentationMembers({
 }: {
 	cache: Cache;
 	keys: unknown;
-	typename: 'Committeemember' | 'Conferencemember';
+	typename: 'CommitteeMember' | 'ConferenceMember';
 	parentOf: (member: Entity) => { parent: Entity; fieldName: string } | null;
 }) {
 	for (const id of idsOfType(Array.isArray(keys) ? keys : [], typename)) {
@@ -2072,12 +2078,12 @@ function dropClauseVotes({
 	clauseId: unknown;
 	keepId?: string;
 }) {
-	const paper = { __typename: 'Resolutionpaper', id: paperId };
+	const paper = { __typename: 'ResolutionPaper', id: paperId };
 	for (const { keys } of listVariants(cache, paper, 'operativeClauseVotes')) {
-		for (const id of idsOfType(keys, 'Operativeclausevote')) {
-			const vote = { __typename: 'Operativeclausevote', id };
+		for (const id of idsOfType(keys, 'OperativeClauseVote')) {
+			const vote = { __typename: 'OperativeClauseVote', id };
 			if (id === keepId || cache.resolve(vote, 'clauseId') !== clauseId) continue;
-			removeFromList(cache, paper, 'operativeClauseVotes', `Operativeclausevote:${id}`);
+			removeFromList(cache, paper, 'operativeClauseVotes', `OperativeClauseVote:${id}`);
 			cache.invalidate(vote);
 		}
 	}
@@ -2092,7 +2098,7 @@ export const updates: UpdatesConfig = {
 			const created = (result as Record<string, Record<string, unknown>>).createAgendaItem;
 			if (!created?.id) return;
 			addToList(cache, { __typename: 'Committee', id: args.committeeId as string }, 'agendaItems', {
-				__typename: 'Agendaitem',
+				__typename: 'AgendaItem',
 				id: created.id as string
 			});
 		},
@@ -2127,18 +2133,18 @@ export const updates: UpdatesConfig = {
 			const created = (result as Record<string, Record<string, unknown>>).createCommitteeMember;
 			if (!created?.id) return;
 			addToList(cache, { __typename: 'Committee', id: args.committeeId as string }, 'members', {
-				__typename: 'Committeemember',
+				__typename: 'CommitteeMember',
 				id: created.id as string
 			});
 			addToList(
 				cache,
 				{ __typename: 'Representation', id: args.representationId as string },
 				'committeeMembers',
-				{ __typename: 'Committeemember', id: created.id as string }
+				{ __typename: 'CommitteeMember', id: created.id as string }
 			);
 		},
 		deleteCommitteeMember: (_result, args, cache) => {
-			const member = { __typename: 'Committeemember', id: args.id as string };
+			const member = { __typename: 'CommitteeMember', id: args.id as string };
 			const key = cache.keyOfEntity(member);
 			const committeeId = cache.resolve(member, 'committeeId') as string | undefined;
 			const representationId = cache.resolve(member, 'representationId') as string | undefined;
@@ -2174,18 +2180,18 @@ export const updates: UpdatesConfig = {
 			const created = (result as Record<string, Record<string, unknown>>).createConferenceMember;
 			if (!created?.id) return;
 			addToList(cache, { __typename: 'Conference', id: args.conferenceId as string }, 'members', {
-				__typename: 'Conferencemember',
+				__typename: 'ConferenceMember',
 				id: created.id as string
 			});
 			addToList(
 				cache,
 				{ __typename: 'Representation', id: args.representationId as string },
 				'conferenceMembers',
-				{ __typename: 'Conferencemember', id: created.id as string }
+				{ __typename: 'ConferenceMember', id: created.id as string }
 			);
 		},
 		deleteConferenceMember: (_result, args, cache) => {
-			const member = { __typename: 'Conferencemember', id: args.id as string };
+			const member = { __typename: 'ConferenceMember', id: args.id as string };
 			const key = cache.keyOfEntity(member);
 			const conferenceId = cache.resolve(member, 'conferenceId') as string | undefined;
 			const representationId = cache.resolve(member, 'representationId') as string | undefined;
@@ -2217,7 +2223,7 @@ export const updates: UpdatesConfig = {
 			void args;
 		},
 		deleteConferenceUser: (_result, args, cache) => {
-			cache.invalidate({ __typename: 'Conferenceuser', id: args.id as string });
+			cache.invalidate({ __typename: 'ConferenceUser', id: args.id as string });
 		},
 
 		// ---------------------------------------------------------------
@@ -2253,7 +2259,7 @@ export const updates: UpdatesConfig = {
 				dropRepresentationMembers({
 					cache,
 					keys: cache.resolve(rep, 'committeeMembers'),
-					typename: 'Committeemember',
+					typename: 'CommitteeMember',
 					parentOf: (member) => {
 						const committeeId = cache.resolve(member, 'committeeId') as string | undefined;
 						return committeeId
@@ -2264,7 +2270,7 @@ export const updates: UpdatesConfig = {
 				dropRepresentationMembers({
 					cache,
 					keys: cache.resolve(rep, 'conferenceMembers'),
-					typename: 'Conferencemember',
+					typename: 'ConferenceMember',
 					parentOf: () => conference && { parent: conference, fieldName: 'members' }
 				});
 				if (conference) removeFromList(cache, conference, 'representations', repKey);
@@ -2285,7 +2291,7 @@ export const updates: UpdatesConfig = {
 				__typename: 'Committee',
 				id: args.committeeId as string,
 				activeRollCallSessionId: created.id as string,
-				activeRollCallSession: { __typename: 'Rollcallsession', id: created.id as string }
+				activeRollCallSession: { __typename: 'RollCallSession', id: created.id as string }
 			} as Record<string, unknown>);
 			// Record committeeId on the session itself so completeRollCallSession can
 			// resolve which committee to clear without the close mutation needing to carry
@@ -2295,13 +2301,13 @@ export const updates: UpdatesConfig = {
 			// already propagates via args.committeeId.
 			cache.writeFragment(
 				gql`
-					fragment StartRollCallSessionCommittee on Rollcallsession {
+					fragment StartRollCallSessionCommittee on RollCallSession {
 						id
 						committeeId
 					}
 				`,
 				{
-					__typename: 'Rollcallsession',
+					__typename: 'RollCallSession',
 					id: created.id as string,
 					committeeId: args.committeeId as string
 				} as Record<string, unknown>
@@ -2311,13 +2317,13 @@ export const updates: UpdatesConfig = {
 			// Stamp completion on the session row for history queries…
 			cache.writeFragment(
 				gql`
-					fragment CompleteRollCallSession on Rollcallsession {
+					fragment CompleteRollCallSession on RollCallSession {
 						id
 						completedAt
 					}
 				`,
 				{
-					__typename: 'Rollcallsession',
+					__typename: 'RollCallSession',
 					id: args.id as string,
 					completedAt: getServerTime().toDate()
 				} as Record<string, unknown>
@@ -2325,7 +2331,7 @@ export const updates: UpdatesConfig = {
 			// …and clear the committee's FK so every modal closes. Resolve the
 			// committee id from the cached session so we don't need it in the args.
 			const committeeId = cache.resolve(
-				{ __typename: 'Rollcallsession', id: args.id as string },
+				{ __typename: 'RollCallSession', id: args.id as string },
 				'committeeId'
 			) as string | undefined | null;
 			if (committeeId) {
@@ -2358,7 +2364,7 @@ export const updates: UpdatesConfig = {
 				explicit: null
 			});
 		},
-		// For a real backend, the mutation returns the updated parent Speakerslist
+		// For a real backend, the mutation returns the updated parent SpeakersList
 		// (speakers array already renumbered), so the automatic mutation-result write
 		// alone used to be enough — no explicit handler needed. Local demo mode breaks
 		// that assumption: its generic result echo only has the mutation's own args
@@ -2368,7 +2374,7 @@ export const updates: UpdatesConfig = {
 		// silently reappears at the head of the queue. Recomputing from cache directly
 		// (like addSpeakerOnList's handler already does) works for both cases and
 		// doesn't depend on `result` at all. This does NOT call cache.invalidate() on the
-		// removed entity — an earlier version did, to clean up the deleted Speakeronlist,
+		// removed entity — an earlier version did, to clean up the deleted SpeakerOnList,
 		// but that caused a double refcount-decrement (invalidate() nulled its
 		// committeeMember link in the write layer, then gc() re-read the still-linked
 		// BASE layer and decremented the committee member's refcount a second time,
@@ -2394,7 +2400,7 @@ export const updates: UpdatesConfig = {
 				__typename: 'Committee',
 				id: args.committeeId as string,
 				activeVotingSessionId: created.id as string,
-				activeVotingSession: { __typename: 'Votingsession', id: created.id as string }
+				activeVotingSession: { __typename: 'VotingSession', id: created.id as string }
 			} as Record<string, unknown>);
 			// The chair's startVotingSession selection only carries the vote-tally fields
 			// it needs for its own UI, so the presentation popup — which gates its modal on
@@ -2405,7 +2411,7 @@ export const updates: UpdatesConfig = {
 			// completeVotingSession can resolve which committee FK to clear on the offline /
 			// cross-tab close replay (mirrors startRollCallSession).
 			cache.writeFragment(VOTING_SESSION_DETAILS_FRAGMENT, {
-				__typename: 'Votingsession',
+				__typename: 'VotingSession',
 				id: created.id as string,
 				committeeId: args.committeeId as string,
 				mode: args.mode,
@@ -2423,21 +2429,21 @@ export const updates: UpdatesConfig = {
 		completeVotingSession: (_result, args, cache) => {
 			cache.writeFragment(
 				gql`
-					fragment CompleteVotingSession on Votingsession {
+					fragment CompleteVotingSession on VotingSession {
 						id
 						completedAt
 						outcome
 					}
 				`,
 				{
-					__typename: 'Votingsession',
+					__typename: 'VotingSession',
 					id: args.id as string,
 					completedAt: getServerTime().toDate(),
 					outcome: (args.outcome as string | null | undefined) ?? null
 				} as Record<string, unknown>
 			);
 			const committeeId = cache.resolve(
-				{ __typename: 'Votingsession', id: args.id as string },
+				{ __typename: 'VotingSession', id: args.id as string },
 				'committeeId'
 			) as string | undefined | null;
 			if (committeeId) {
@@ -2461,38 +2467,38 @@ export const updates: UpdatesConfig = {
 				args.committeeMemberId as string
 			);
 			if (previousId && previousId !== vote.id) {
-				const previousKey = cache.keyOfEntity({ __typename: 'Votingvote', id: previousId });
+				const previousKey = cache.keyOfEntity({ __typename: 'VotingVote', id: previousId });
 				if (previousKey) {
 					removeFromList(
 						cache,
-						{ __typename: 'Votingsession', id: args.sessionId as string },
+						{ __typename: 'VotingSession', id: args.sessionId as string },
 						'votes',
 						previousKey
 					);
 					removeFromList(
 						cache,
-						{ __typename: 'Committeemember', id: args.committeeMemberId as string },
+						{ __typename: 'CommitteeMember', id: args.committeeMemberId as string },
 						'votingVotes',
 						previousKey
 					);
 				}
 			}
-			addToList(cache, { __typename: 'Votingsession', id: args.sessionId as string }, 'votes', {
-				__typename: 'Votingvote',
+			addToList(cache, { __typename: 'VotingSession', id: args.sessionId as string }, 'votes', {
+				__typename: 'VotingVote',
 				id: vote.id as string
 			});
 			addToList(
 				cache,
-				{ __typename: 'Committeemember', id: args.committeeMemberId as string },
+				{ __typename: 'CommitteeMember', id: args.committeeMemberId as string },
 				'votingVotes',
-				{ __typename: 'Votingvote', id: vote.id as string }
+				{ __typename: 'VotingVote', id: vote.id as string }
 			);
 		},
 		castDeviceVote: (result, args, cache) => {
 			const vote = (result as Record<string, Record<string, unknown>>).castDeviceVote;
 			if (!vote?.id) return;
-			addToList(cache, { __typename: 'Votingsession', id: args.sessionId as string }, 'votes', {
-				__typename: 'Votingvote',
+			addToList(cache, { __typename: 'VotingSession', id: args.sessionId as string }, 'votes', {
+				__typename: 'VotingVote',
 				id: vote.id as string
 			});
 			// The real committeeMemberId only becomes known once the mutation resolves
@@ -2501,9 +2507,9 @@ export const updates: UpdatesConfig = {
 			if (vote.committeeMemberId) {
 				addToList(
 					cache,
-					{ __typename: 'Committeemember', id: vote.committeeMemberId as string },
+					{ __typename: 'CommitteeMember', id: vote.committeeMemberId as string },
 					'votingVotes',
-					{ __typename: 'Votingvote', id: vote.id as string }
+					{ __typename: 'VotingVote', id: vote.id as string }
 				);
 			}
 		},
@@ -2528,21 +2534,21 @@ export const updates: UpdatesConfig = {
 			if (!event?.id) return;
 			addToList(
 				cache,
-				{ __typename: 'Conferenceuser', id: args.conferenceUserId as string },
+				{ __typename: 'ConferenceUser', id: args.conferenceUserId as string },
 				'presenceEvents',
-				{ __typename: 'Presenceevent', id: event.id as string }
+				{ __typename: 'PresenceEvent', id: event.id as string }
 			);
 			addToList(
 				cache,
 				{ __typename: 'Committee', id: args.committeeId as string },
 				'presenceEvents',
-				{ __typename: 'Presenceevent', id: event.id as string }
+				{ __typename: 'PresenceEvent', id: event.id as string }
 			);
 		},
 		deletePresenceEvent: (result, _args, cache) => {
 			const deleted = (result as Record<string, Record<string, unknown>>).deletePresenceEvent;
 			if (!deleted?.id) return;
-			const event = { __typename: 'Presenceevent', id: deleted.id as string };
+			const event = { __typename: 'PresenceEvent', id: deleted.id as string };
 			const key = cache.keyOfEntity(event);
 			// The result's ids, else the cached event's
 			const idOf = (field: string) =>
@@ -2553,7 +2559,7 @@ export const updates: UpdatesConfig = {
 			if (key && conferenceUserId) {
 				removeFromList(
 					cache,
-					{ __typename: 'Conferenceuser', id: conferenceUserId },
+					{ __typename: 'ConferenceUser', id: conferenceUserId },
 					'presenceEvents',
 					key
 				);
@@ -2575,13 +2581,13 @@ export const updates: UpdatesConfig = {
 				{ __typename: 'Committee', id: args.committeeId as string },
 				'resolutionPapers',
 				{
-					__typename: 'Resolutionpaper',
+					__typename: 'ResolutionPaper',
 					id: created.id as string
 				}
 			);
 		},
 		deleteResolutionPaper: (_result, args, cache) => {
-			const paper = { __typename: 'Resolutionpaper', id: args.id as string };
+			const paper = { __typename: 'ResolutionPaper', id: args.id as string };
 			const key = cache.keyOfEntity(paper);
 			const committeeId = cache.resolve(paper, 'committeeId') as string | undefined;
 			if (key && committeeId) {
@@ -2601,35 +2607,35 @@ export const updates: UpdatesConfig = {
 		createResolutionComment: (result, args, cache) => {
 			const created = (result as Record<string, Record<string, unknown>>).createResolutionComment;
 			if (!created?.id) return;
-			const child = { __typename: 'Resolutioncomment', id: created.id as string };
+			const child = { __typename: 'ResolutionComment', id: created.id as string };
 			addToList(
 				cache,
-				{ __typename: 'Resolutionpaper', id: args.paperId as string },
+				{ __typename: 'ResolutionPaper', id: args.paperId as string },
 				'comments',
 				child
 			);
 			if (args.parentCommentId) {
 				addToList(
 					cache,
-					{ __typename: 'Resolutioncomment', id: args.parentCommentId as string },
+					{ __typename: 'ResolutionComment', id: args.parentCommentId as string },
 					'replies',
 					child
 				);
 			}
 		},
 		deleteResolutionComment: (_result, args, cache) => {
-			const comment = { __typename: 'Resolutioncomment', id: args.id as string };
+			const comment = { __typename: 'ResolutionComment', id: args.id as string };
 			const key = cache.keyOfEntity(comment);
 			const paperId = cache.resolve(comment, 'paperId') as string | undefined;
 			const parentCommentId = cache.resolve(comment, 'parentCommentId') as string | undefined;
 			if (key) {
 				if (paperId) {
-					removeFromList(cache, { __typename: 'Resolutionpaper', id: paperId }, 'comments', key);
+					removeFromList(cache, { __typename: 'ResolutionPaper', id: paperId }, 'comments', key);
 				}
 				if (parentCommentId) {
 					removeFromList(
 						cache,
-						{ __typename: 'Resolutioncomment', id: parentCommentId },
+						{ __typename: 'ResolutionComment', id: parentCommentId },
 						'replies',
 						key
 					);
@@ -2670,7 +2676,7 @@ export const updates: UpdatesConfig = {
 				>
 			);
 
-			addToList(cache, { __typename: 'Resolutionpaper', id: paperId }, 'amendments', {
+			addToList(cache, { __typename: 'ResolutionPaper', id: paperId }, 'amendments', {
 				__typename: 'Amendment',
 				id
 			});
@@ -2699,7 +2705,7 @@ export const updates: UpdatesConfig = {
 			const key = cache.keyOfEntity(amendment);
 			const paperId = cache.resolve(amendment, 'paperId') as string | undefined;
 			if (key && paperId) {
-				removeFromList(cache, { __typename: 'Resolutionpaper', id: paperId }, 'amendments', key);
+				removeFromList(cache, { __typename: 'ResolutionPaper', id: paperId }, 'amendments', key);
 			}
 			cache.invalidate(amendment);
 		},
@@ -2726,12 +2732,12 @@ export const updates: UpdatesConfig = {
 
 			cache.writeFragment(
 				gql`
-					fragment AmendmentReviewItemAiUpdate on Amendmentreviewitem {
+					fragment AmendmentReviewItemAiUpdate on AmendmentReviewItem {
 						id
 						${Object.keys(fields).join('\n\t\t\t\t\t\t')}
 					}
 				`,
-				{ __typename: 'Amendmentreviewitem', id: args.reviewItemId as string, ...fields }
+				{ __typename: 'AmendmentReviewItem', id: args.reviewItemId as string, ...fields }
 			);
 		},
 
@@ -2741,17 +2747,17 @@ export const updates: UpdatesConfig = {
 		addPaperEditor: (result, args, cache) => {
 			const created = (result as Record<string, Record<string, unknown>>).addPaperEditor;
 			if (!created?.id) return;
-			addToList(cache, { __typename: 'Resolutionpaper', id: args.paperId as string }, 'editors', {
-				__typename: 'Papereditor',
+			addToList(cache, { __typename: 'ResolutionPaper', id: args.paperId as string }, 'editors', {
+				__typename: 'PaperEditor',
 				id: created.id as string
 			});
 		},
 		removePaperEditor: (_result, args, cache) => {
-			const editor = { __typename: 'Papereditor', id: args.id as string };
+			const editor = { __typename: 'PaperEditor', id: args.id as string };
 			const key = cache.keyOfEntity(editor);
 			const paperId = cache.resolve(editor, 'paperId') as string | undefined;
 			if (key && paperId) {
-				removeFromList(cache, { __typename: 'Resolutionpaper', id: paperId }, 'editors', key);
+				removeFromList(cache, { __typename: 'ResolutionPaper', id: paperId }, 'editors', key);
 			}
 			cache.invalidate(editor);
 		},
@@ -2764,17 +2770,17 @@ export const updates: UpdatesConfig = {
 			if (!created?.id) return;
 			addToList(
 				cache,
-				{ __typename: 'Resolutionpaper', id: args.paperId as string },
+				{ __typename: 'ResolutionPaper', id: args.paperId as string },
 				'shareCodes',
-				{ __typename: 'Papersharecode', id: created.id as string }
+				{ __typename: 'PaperShareCode', id: created.id as string }
 			);
 		},
 		deletePaperShareCode: (_result, args, cache) => {
-			const shareCode = { __typename: 'Papersharecode', id: args.id as string };
+			const shareCode = { __typename: 'PaperShareCode', id: args.id as string };
 			const key = cache.keyOfEntity(shareCode);
 			const paperId = cache.resolve(shareCode, 'paperId') as string | undefined;
 			if (key && paperId) {
-				removeFromList(cache, { __typename: 'Resolutionpaper', id: paperId }, 'shareCodes', key);
+				removeFromList(cache, { __typename: 'ResolutionPaper', id: paperId }, 'shareCodes', key);
 			}
 			cache.invalidate(shareCode);
 		},
@@ -2789,8 +2795,8 @@ export const updates: UpdatesConfig = {
 			// deduplicated and the old entity is GC'd.
 			const paperId = args.paperId as string;
 			dropClauseVotes({ cache, paperId, clauseId: args.clauseId, keepId: created.id as string });
-			addToList(cache, { __typename: 'Resolutionpaper', id: paperId }, 'operativeClauseVotes', {
-				__typename: 'Operativeclausevote',
+			addToList(cache, { __typename: 'ResolutionPaper', id: paperId }, 'operativeClauseVotes', {
+				__typename: 'OperativeClauseVote',
 				id: created.id as string
 			});
 		},
@@ -2805,11 +2811,11 @@ export const updates: UpdatesConfig = {
 			const created = (result as Record<string, Record<string, unknown>>).addAmendmentSponsor;
 			if (!created?.id) return;
 			const amendmentId = args.amendmentId as string;
-			const child = { __typename: 'Amendmentsponsor', id: created.id as string };
+			const child = { __typename: 'AmendmentSponsor', id: created.id as string };
 
 			// Amendment.sponsors, which AmendmentList counts
 			addToList(cache, { __typename: 'Amendment', id: amendmentId }, 'sponsors', child);
-			// Query.amendmentSponsors, which the AmendmentSponsorPanel liveQuery reads
+			// Query.amendmentSponsors, which the AmendmentSponsorPanel live query reads
 			const childKey = cache.keyOfEntity(child);
 			if (!childKey) return;
 			appendToRootLists({
@@ -2821,7 +2827,7 @@ export const updates: UpdatesConfig = {
 		},
 
 		removeAmendmentSponsor: (_result, args, cache) => {
-			const sponsor = { __typename: 'Amendmentsponsor', id: args.id as string };
+			const sponsor = { __typename: 'AmendmentSponsor', id: args.id as string };
 			const amendmentId = cache.resolve(sponsor, 'amendmentId') as string | undefined;
 			const key = cache.keyOfEntity(sponsor);
 			if (amendmentId && key) {
@@ -2846,19 +2852,19 @@ export const updates: UpdatesConfig = {
 		addPaperSponsor: (result, args, cache) => {
 			const created = (result as Record<string, Record<string, unknown>>).addPaperSponsor;
 			if (!created?.id) return;
-			addToList(cache, { __typename: 'Resolutionpaper', id: args.paperId as string }, 'sponsors', {
-				__typename: 'Papersponsor',
+			addToList(cache, { __typename: 'ResolutionPaper', id: args.paperId as string }, 'sponsors', {
+				__typename: 'PaperSponsor',
 				id: created.id as string
 			});
 		},
 
 		removePaperSponsor: (_result, args, cache) => {
-			const sponsor = { __typename: 'Papersponsor', id: args.id as string };
+			const sponsor = { __typename: 'PaperSponsor', id: args.id as string };
 			const paperId = cache.resolve(sponsor, 'paperId') as string | undefined;
 			if (paperId) {
 				const key = cache.keyOfEntity(sponsor);
 				if (key)
-					removeFromList(cache, { __typename: 'Resolutionpaper', id: paperId }, 'sponsors', key);
+					removeFromList(cache, { __typename: 'ResolutionPaper', id: paperId }, 'sponsors', key);
 			}
 			cache.invalidate(sponsor);
 		},
@@ -2878,7 +2884,7 @@ export const updates: UpdatesConfig = {
 				cache,
 				{ __typename: 'Conference', id: args.conferenceId as string },
 				'requestTypes',
-				{ __typename: 'Requesttype', id: created.id as string }
+				{ __typename: 'RequestType', id: created.id as string }
 			);
 			for (const f of cache.inspectFields('Query').filter((x) => x.fieldName === 'requestTypes')) {
 				cache.invalidate('Query', 'requestTypes', f.arguments);
@@ -2888,10 +2894,10 @@ export const updates: UpdatesConfig = {
 			for (const f of cache.inspectFields('Query').filter((x) => x.fieldName === 'requestTypes')) {
 				cache.invalidate('Query', 'requestTypes', f.arguments);
 			}
-			cache.invalidate({ __typename: 'Requesttype', id: args.id as string });
+			cache.invalidate({ __typename: 'RequestType', id: args.id as string });
 		},
 		deleteRequestType: (_result, args, cache) => {
-			const requestType = { __typename: 'Requesttype', id: args.id as string };
+			const requestType = { __typename: 'RequestType', id: args.id as string };
 			const key = cache.keyOfEntity(requestType);
 			const conferenceId = cache.resolve(requestType, 'conferenceId') as string | undefined;
 			if (key && conferenceId) {

@@ -1,5 +1,5 @@
 import { schema } from '#api/db/db';
-import { assertFirstEntryExists } from '@m1212e/rumble';
+import { assertFirstEntryExists } from '#api/services/rows';
 import { eq, max, sql, type SQL } from 'drizzle-orm';
 import type { Transaction } from './scopedLookups';
 

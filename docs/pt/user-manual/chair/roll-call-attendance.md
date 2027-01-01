@@ -50,6 +50,6 @@ Uma página **Presença** separada (menu do avatar, fora de qualquer comité) d�
 - **Não presente**: ANE sem entrada registada em lado nenhum e delegados ausentes agrupados por comité. Este separador abre primeiro.
 - **Por comissão**: contagem de presenças e entradas de ANE em tempo real por comité, assinalando quem tem entrada registada há mais de 4 horas sem saída (provavelmente uma leitura de saída esquecida).
 - **Por ANE**: todos os ANE com o seu estado e cartão QR, mais **Imprimir todos os cartões** e **Exportar CSV**.
-- **Histórico e correções de ANEs**: o registo completo de presenças dos ANE, com filtros, um botão **Adicionar registo** e um botão de edição por linha para correções.
+- **Histórico e correções de ANEs**: o registo completo de presenças dos ANE, com filtros. Os administradores da conferência veem também um botão **Adicionar registo** e um botão de edição por linha para correções.
 
 Os administradores exportam as presenças para o MUNify DELEGATOR com **Baixar para o MUNify Delegator** na página Estatísticas.

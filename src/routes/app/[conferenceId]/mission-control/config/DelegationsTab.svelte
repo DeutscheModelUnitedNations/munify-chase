@@ -105,6 +105,8 @@
 									onEdit={() => openEditModal(delegation)}
 									onDelete={() => deleteDelegation(delegation.id)}
 									deleteLabel={m.deleteRepresentation()}
+									lockedReason={delegation.managedByDelegator ? m.lockedByDelegator() : null}
+									editUnlocked
 								/>
 							</td>
 						</tr>

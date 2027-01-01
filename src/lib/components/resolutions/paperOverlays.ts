@@ -2,7 +2,7 @@ import { client } from '#lib/api/rumbleClient/client';
 
 /** A paper's amendments, as the amendment overlays (`toAmendmentOverlays`) need them. */
 export function fetchOverlayAmendments(paperId: string) {
-	return client.liveQuery.amendments({
+	return client.subscribe.amendments({
 		__args: { where: { paper: { id: { eq: paperId } } } },
 		id: true,
 		type: true,
@@ -18,7 +18,7 @@ export function fetchOverlayAmendments(paperId: string) {
 
 /** A paper's clause votes with their outcome. */
 export function fetchClauseVoteOutcomes(paperId: string) {
-	return client.liveQuery.operativeClauseVotes({
+	return client.subscribe.operativeClauseVotes({
 		__args: { where: { paper: { id: { eq: paperId } } } },
 		id: true,
 		clauseId: true,

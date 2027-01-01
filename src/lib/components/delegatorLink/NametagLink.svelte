@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages';
-	import { client } from '#lib/api/rumbleClient/client';
-	import { delegatorUrl, fetchActiveDelegatorLink } from '#lib/api/delegatorLink';
+	import { fetchConferenceLink } from '#lib/api/delegatorLink';
+	import { delegatorUrl } from '#lib/helpers/delegatorUrl';
 
 	/**
 	 * For an NSA of a conference from the linked MUNify DELEGATOR: the way to the digital nametag
@@ -9,12 +9,7 @@
 	 */
 	let { conferenceId }: { conferenceId: string } = $props();
 
-	const [link, conference] = $derived(
-		await Promise.all([
-			fetchActiveDelegatorLink(),
-			client.liveQuery.conference({ __args: { id: conferenceId }, managedByDelegator: true })
-		])
-	);
+	const { link, conference } = $derived(await fetchConferenceLink(conferenceId));
 </script>
 
 {#if link && conference?.managedByDelegator}

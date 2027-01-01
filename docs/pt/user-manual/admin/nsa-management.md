@@ -24,6 +24,6 @@ Os cartões imprimem-se em **Presença**, no separador **Por ANE**. Este lista c
 
 Se alguém perder o cartão, abra o seu **Cartão QR** e escolha **Novo cartão**. O novo cartão recebe o número seguinte e os leitores recusam os anteriores.
 
-Numa conferência vinda de um MUNify DELEGATOR ligado, é o DELEGATOR que imprime os cartões (na sua página de transferências e no cartão de cada pessoa), e o separador indica-o em vez de oferecer a impressão.
+Numa conferência vinda de um MUNify DELEGATOR ligado, é o DELEGATOR que imprime os cartões (na sua página de transferências e no cartão de cada pessoa), e o separador indica-o. As pessoas que acrescentou aqui continuam a receber o cartão aqui.
 
 ![O separador de presença Por ANE com os botões de Cartão QR e Imprimir todos os cartões](shot:admin/attendance-by-nsa)

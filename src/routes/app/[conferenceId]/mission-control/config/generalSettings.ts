@@ -41,15 +41,31 @@ export function settingsForm(conference: ConferenceSettings): GeneralSettingsFor
 	};
 }
 
-/** The update's arguments: empty fields clear their column. */
-export function settingsUpdate({ id, form }: { id: string; form: GeneralSettingsForm }) {
+/**
+ * The update's arguments: empty fields clear their column. Title, place and dates of a conference
+ * from DELEGATOR are left out, as the server refuses an update naming them.
+ */
+export function settingsUpdate({
+	id,
+	form,
+	managed
+}: {
+	id: string;
+	form: GeneralSettingsForm;
+	/** Whether the conference is synced from a linked DELEGATOR. */
+	managed: boolean;
+}) {
 	return {
 		id,
-		title: form.title,
+		...(managed
+			? {}
+			: {
+					title: form.title,
+					location: form.location || null,
+					startDate: form.startDate ? new Date(form.startDate) : null,
+					endDate: form.endDate ? new Date(form.endDate) : null
+				}),
 		pressWebsite: form.pressWebsite || null,
-		location: form.location || null,
-		startDate: form.startDate ? new Date(form.startDate) : null,
-		endDate: form.endDate ? new Date(form.endDate) : null,
 		hasModeratedCaucus: form.hasModeratedCaucus,
 		logoSvg: form.logoSvg
 	};

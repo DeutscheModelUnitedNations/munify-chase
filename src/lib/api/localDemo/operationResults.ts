@@ -30,7 +30,7 @@ export function makeOfflineErrorResult(operation: Operation) {
 
 /**
  * A handful of mutations return something shaped nothing like their own args — most notably
- * bulk-by-id mutations, e.g. `setPresenceForCommitteeMembers(ids, present) -> [Committeemember]`.
+ * bulk-by-id mutations, e.g. `setPresenceForCommitteeMembers(ids, present) -> [CommitteeMember]`.
  * Echoing the raw `{ ids, present }` args back as that field's "result" would hand graphcache a
  * shape it fundamentally can't reinterpret as a list, no matter what `__typename` is attached —
  * this is the one case needing bespoke reshaping. Everything else just needs a `__typename`
@@ -42,20 +42,20 @@ const LOCAL_DEMO_MUTATION_RESULT_SHAPES: Record<
 > = {
 	setPresenceForCommitteeMembers: (variables) =>
 		(variables.ids as string[]).map((id) => ({
-			__typename: 'Committeemember',
+			__typename: 'CommitteeMember',
 			id,
 			present: variables.present
 		})),
 	// `currentMemberIndex` isn't one of this mutation's own args — every new session starts
 	// at 0, matching what its `optimistic` handler already assumes.
 	startRollCallSession: (variables) => ({
-		__typename: 'Rollcallsession',
+		__typename: 'RollCallSession',
 		id: variables.id,
 		currentMemberIndex: 0
 	}),
 	// The echo would write the target position onto the speaker before the commit re-runs
 	// the optimistic handler, which then sees "already there" and skips shifting the others
-	moveSpeakerToPosition: (variables) => ({ __typename: 'Speakeronlist', id: variables.id })
+	moveSpeakerToPosition: (variables) => ({ __typename: 'SpeakerOnList', id: variables.id })
 };
 
 type TypeRef = { kind: string; name?: string; ofType?: unknown };

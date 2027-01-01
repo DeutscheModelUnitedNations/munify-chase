@@ -2,8 +2,8 @@ import { getEngine, loadedModelSupportsThinking, resetIdleTimer } from './model'
 import type { client } from '#lib/api/rumbleClient/client';
 import { urqlClient } from '#lib/api/client';
 
-const AI_CALL_QUERY = `
-	query AiCall(
+const AI_CALL = `
+	mutation AiCall(
 		$messages: [AiMessageInput!]!
 		$temperature: Float
 		$maxTokens: Int
@@ -22,7 +22,7 @@ const AI_CALL_QUERY = `
 
 export type AiMode = 'offline' | 'online';
 
-type ServerArgs = Parameters<typeof client.query.aiCall>[0]['__args'];
+type ServerArgs = Parameters<typeof client.mutate.aiCall>[0]['__args'];
 
 /** 'boolean' is a local-only, grammar-constrained format — never sent to the server. */
 type CallAIArgs = Omit<ServerArgs, 'responseType'> & {
@@ -75,19 +75,14 @@ async function callServer({
 	responseType,
 	temperature
 }: Omit<CallAIArgs, 'mode' | 'enableThinking'>): Promise<string> {
-	// TODO: this needs no cache set. Make this suppoerted in rumble client
 	const { data, error } = await urqlClient
-		.query(
-			AI_CALL_QUERY,
-			{
-				messages,
-				temperature,
-				maxTokens,
-				responseType: responseType as ServerArgs['responseType'],
-				responseJSONSchema
-			},
-			{ requestPolicy: 'network-only' }
-		)
+		.mutation(AI_CALL, {
+			messages,
+			temperature,
+			maxTokens,
+			responseType: responseType as ServerArgs['responseType'],
+			responseJSONSchema
+		})
 		.toPromise();
 
 	if (error) throw error;

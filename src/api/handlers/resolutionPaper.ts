@@ -1,36 +1,31 @@
 import { db, schema } from '#api/db/db';
+import { r, enumOf, pubsub as rumblePubsub, type Guarded } from '#api/rumble';
 import {
-	abilityBuilder,
-	enum_,
-	object,
-	query,
-	pubsub as rumblePubsub,
-	schemaBuilder
-} from '#api/rumble';
-import {
+	isPaperAuthor,
 	isParticipantInConference,
 	isTeamInConference,
-	isPaperAuthor,
 	sessionUserId,
 	linkedDelegator,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
-import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
-import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
-import { GraphQLError } from 'graphql';
+import { assertFindFirstExists, assertFirstEntryExists } from '#api/services/rows';
+import { nanoid, chosenId } from '#lib/helpers/nanoid';
+import { RumbleError } from '@m1212e/rumble/error';
 import { readPaperJson } from '#api/yjs/server';
 import { detachFromDelegator } from '#api/services/link/detach';
 import { and, count, eq, inArray } from 'drizzle-orm';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
-import * as Y from 'yjs';
 import { jsonToYDoc } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
-import { assertChairsPaper, chairsPaper, type ResolverContext } from './helpers/paperAccess';
+import { assertAgendaItemOf, assertVotingSessionOf, findCommittee } from './helpers/scopedLookups';
+import { assertChairsPaper, chairsPaper } from './helpers/paperAccess';
 import {
 	assertSubmittable,
 	draftResolutionNumber,
 	needsChairCheck,
 	paperMetaUpdate
 } from './helpers/paperRules';
+import type { Context } from '#api/context';
+import * as Y from 'yjs';
 
 function createInitialYjsState(): Buffer {
 	const doc = new Y.Doc();
@@ -40,7 +35,7 @@ function createInitialYjsState(): Buffer {
 
 // The linked DELEGATOR takes the adopted resolutions of its conferences back
 // (`docs/plans/delegator-link.md`).
-abilityBuilder.resolutionPaper.allow('read').when(
+r.abilities.resolutionPaper.allow('read').when(
 	linkedDelegator({
 		where: { status: 'FINAL' as const, committee: { conference: SYNCED_CONFERENCE } },
 		columns: {
@@ -55,15 +50,15 @@ abilityBuilder.resolutionPaper.allow('read').when(
 	})
 );
 
-abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
+r.abilities.resolutionPaper.allow('read').when(({ context: ctx }) => {
 	return { where: { committee: isTeamInConference(ctx) } };
 });
 
-abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
+r.abilities.resolutionPaper.allow('read').when(({ context: ctx }) => {
 	return { where: { ...isPaperAuthor(ctx) } };
 });
 
-abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
+r.abilities.resolutionPaper.allow('read').when(({ context: ctx }) => {
 	const userId = sessionUserId(ctx);
 	if (!userId) return undefined;
 	return {
@@ -73,7 +68,7 @@ abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
 	};
 });
 
-abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
+r.abilities.resolutionPaper.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
 			OR: [
@@ -87,7 +82,7 @@ abilityBuilder.resolutionPaper.allow('read').when((ctx) => {
 	};
 });
 
-abilityBuilder.resolutionPaper.allow('delete').when((ctx) => {
+r.abilities.resolutionPaper.allow('delete').when(({ context: ctx }) => {
 	return {
 		where: {
 			committee: isTeamInConference(ctx)
@@ -95,7 +90,7 @@ abilityBuilder.resolutionPaper.allow('delete').when((ctx) => {
 	};
 });
 
-abilityBuilder.resolutionPaper.allow('update').when((ctx) => {
+r.abilities.resolutionPaper.allow('update').when(({ context: ctx }) => {
 	return {
 		where: {
 			OR: [
@@ -106,28 +101,27 @@ abilityBuilder.resolutionPaper.allow('update').when((ctx) => {
 	};
 });
 
-const ref = object({ table: 'resolutionPaper' });
+const ref = r.implementObject({ table: 'resolutionPaper' });
 
-const statusEnum = enum_({ tsName: 'paperStatus' });
+const statusEnum = enumOf(schema.paperStatus);
 
 const pubsub = rumblePubsub({ table: 'resolutionPaper' });
 const snapshotPubsub = rumblePubsub({ table: 'paperContentSnapshot' });
 
-query({ table: 'resolutionPaper' });
+r.implementQuery({ table: 'resolutionPaper' });
 
 type PaperStatus = typeof schema.resolutionPaper.$inferSelect.status;
 
-/** The paper as the caller may read it, for a resolver to hand back. */
-async function readablePaper(ctx: ResolverContext, id: string) {
-	return (await ctx.abilities.resolutionPaper.filter('read')).merge({ where: { id } }).query.single;
+/** The paper as far as the caller may update it, for writes and reads past `guarded`. */
+async function updatablePaper(guarded: Guarded, id: string) {
+	const mayUpdate = await guarded.resolutionPaper.sql('update');
+	return {
+		where: and(eq(schema.resolutionPaper.id, id), mayUpdate()),
+		find: () => guarded.resolutionPaper.findFirst({ where: { id }, action: 'update' })
+	};
 }
 
-/** The caller's ability to update the paper, as a filter. */
-async function paperUpdateFilter(ctx: ResolverContext, id: string) {
-	return (await ctx.abilities.resolutionPaper.filter('update')).merge({ where: { id } });
-}
-
-type PaperUpdateFilter = Awaited<ReturnType<typeof paperUpdateFilter>>;
+type UpdatablePaper = Awaited<ReturnType<typeof updatablePaper>>;
 
 interface PaperCreator {
 	creatorCommitteeMemberId: string;
@@ -142,7 +136,7 @@ async function chairCreator(args: {
 	status?: PaperStatus | null;
 }): Promise<PaperCreator> {
 	if (!args.creatorCommitteeMemberId) {
-		throw new GraphQLError('creatorCommitteeMemberId is required when creating as chair');
+		throw new RumbleError('creatorCommitteeMemberId is required when creating as chair');
 	}
 	const creator = await db.query.committeeMember
 		.findFirst({
@@ -162,11 +156,11 @@ async function memberCreator({
 	ctx,
 	committeeId
 }: {
-	ctx: ResolverContext;
+	ctx: Context;
 	committeeId: string;
 }): Promise<PaperCreator> {
 	const user = ctx.mustBeLoggedIn();
-	if (!user.email) throw new GraphQLError('User email is required');
+	if (!user.email) throw new RumbleError('User email is required');
 
 	const conferenceUser = await db.query.conferenceUser
 		.findFirst({
@@ -176,7 +170,7 @@ async function memberCreator({
 		.then(assertFindFirstExists);
 
 	if (!conferenceUser.committeeMember) {
-		throw new GraphQLError('You are not assigned as a committee member');
+		throw new RumbleError('You are not assigned as a committee member');
 	}
 	return {
 		creatorCommitteeMemberId: conferenceUser.committeeMember.id,
@@ -186,7 +180,7 @@ async function memberCreator({
 }
 
 /** Only the paper's creator or a chair may submit it. */
-async function assertMaySubmit({ ctx, paperId }: { ctx: ResolverContext; paperId: string }) {
+async function assertMaySubmit({ ctx, paperId }: { ctx: Context; paperId: string }) {
 	if (await chairsPaper({ ctx, paperId })) return;
 	const submitter = ctx.mustBeLoggedIn();
 	const isCreator = !!(await db.query.resolutionPaper.findFirst({
@@ -194,7 +188,7 @@ async function assertMaySubmit({ ctx, paperId }: { ctx: ResolverContext; paperId
 		columns: { id: true }
 	}));
 	if (!isCreator) {
-		throw new GraphQLError('Only the paper creator or a chair may submit this paper');
+		throw new RumbleError('Only the paper creator or a chair may submit this paper');
 	}
 }
 
@@ -205,21 +199,16 @@ async function assertMaySubmit({ ctx, paperId }: { ctx: ResolverContext; paperId
 async function submitPaper({
 	ctx,
 	paperId,
-	updateFilter
+	updatable
 }: {
-	ctx: ResolverContext;
+	ctx: Context;
 	paperId: string;
-	updateFilter: PaperUpdateFilter;
+	updatable: UpdatablePaper;
 }) {
-	const paper = await db.query.resolutionPaper
-		.findFirst(updateFilter.query.single)
-		.then(assertFindFirstExists);
+	const paper = assertFindFirstExists(await updatable.find());
 
 	if (paper.status !== 'WORKING_PAPER') {
-		await db
-			.update(schema.resolutionPaper)
-			.set({ status: 'SUBMITTED' })
-			.where(updateFilter.sql.where);
+		await db.update(schema.resolutionPaper).set({ status: 'SUBMITTED' }).where(updatable.where);
 		return;
 	}
 
@@ -227,7 +216,7 @@ async function submitPaper({
 
 	const sponsors = await db.query.paperSponsor.findMany({ where: { paperId } });
 	if (sponsors.length === 0) {
-		throw new GraphQLError('Paper needs at least one sponsor to submit');
+		throw new RumbleError('Paper needs at least one sponsor to submit');
 	}
 
 	const content = await readPaperJson(paperId);
@@ -240,10 +229,7 @@ async function submitPaper({
 			content,
 			trigger: 'SUBMITTED'
 		});
-		await tx
-			.update(schema.resolutionPaper)
-			.set({ status: 'SUBMITTED' })
-			.where(updateFilter.sql.where);
+		await tx.update(schema.resolutionPaper).set({ status: 'SUBMITTED' }).where(updatable.where);
 	});
 }
 
@@ -279,15 +265,13 @@ async function nextDraftNumber(paper: { committeeId: string; agendaItemId: strin
 }
 
 /** Promotes a paper to draft resolution, numbering it unless it has a number already. */
-async function promoteToDraft(updateFilter: PaperUpdateFilter) {
-	const paper = await db.query.resolutionPaper
-		.findFirst(updateFilter.query.single)
-		.then(assertFindFirstExists);
+async function promoteToDraft(updatable: UpdatablePaper) {
+	const paper = assertFindFirstExists(await updatable.find());
 	const documentNumber = paper.documentNumber ? undefined : await nextDraftNumber(paper);
 	await db
 		.update(schema.resolutionPaper)
 		.set({ status: 'DRAFT_RESOLUTION', ...(documentNumber ? { documentNumber } : {}) })
-		.where(updateFilter.sql.where);
+		.where(updatable.where);
 }
 
 /** Sets any later status; adopting with confetti marks the committee's adoption date. */
@@ -295,14 +279,14 @@ async function setChairStatus({
 	paperId,
 	status,
 	deployConfetti,
-	updateFilter
+	updatable
 }: {
 	paperId: string;
 	status: PaperStatus;
 	deployConfetti: boolean | null | undefined;
-	updateFilter: PaperUpdateFilter;
+	updatable: UpdatablePaper;
 }) {
-	await db.update(schema.resolutionPaper).set({ status }).where(updateFilter.sql.where);
+	await db.update(schema.resolutionPaper).set({ status }).where(updatable.where);
 	if (status !== 'FINAL' || !deployConfetti) return;
 	const paper = await db.query.resolutionPaper
 		.findFirst({ where: { id: paperId }, columns: { committeeId: true } })
@@ -314,7 +298,7 @@ async function setChairStatus({
 }
 
 function assertChair(isChair: boolean, message: string) {
-	if (!isChair) throw new GraphQLError(message);
+	if (!isChair) throw new RumbleError(message);
 }
 
 /** The status change an update asks for, each with its own flow. */
@@ -322,27 +306,27 @@ async function changeStatus({
 	ctx,
 	args,
 	isChair,
-	updateFilter
+	updatable
 }: {
-	ctx: ResolverContext;
+	ctx: Context;
 	args: { id: string; status?: PaperStatus | null; deployConfetti?: boolean | null };
 	isChair: boolean;
-	updateFilter: PaperUpdateFilter;
+	updatable: UpdatablePaper;
 }) {
 	const { status } = args;
 	if (status == null) return;
 	if (status === 'SUBMITTED') {
-		await submitPaper({ ctx, paperId: args.id, updateFilter });
+		await submitPaper({ ctx, paperId: args.id, updatable });
 	} else if (status === 'DRAFT_RESOLUTION') {
 		assertChair(isChair, 'Only chairs may promote a paper to draft resolution');
-		await promoteToDraft(updateFilter);
+		await promoteToDraft(updatable);
 	} else {
 		assertChair(isChair, 'Only chairs may change the paper status');
 		await setChairStatus({
 			paperId: args.id,
 			status,
 			deployConfetti: args.deployConfetti,
-			updateFilter
+			updatable
 		});
 	}
 }
@@ -353,24 +337,25 @@ async function changeStatus({
  */
 async function concludeVote({
 	ctx,
+	guarded,
 	paperId,
 	votingSessionId
 }: {
-	ctx: ResolverContext;
+	ctx: Context;
+	guarded: Guarded;
 	paperId: string;
 	votingSessionId: string;
 }) {
-	await assertChairsPaper({ ctx, paperId });
+	const { committeeId } = await assertChairsPaper({ ctx, paperId });
+	await assertVotingSessionOf({ votingSessionId, committeeId });
+	const updatable = await updatablePaper(guarded, paperId);
 
 	const content = await readPaperJson(paperId);
-	const paperForCommittee = await db.query.resolutionPaper
-		.findFirst({ where: { id: paperId }, columns: { committeeId: true } })
-		.then(assertFindFirstExists);
 	await db.transaction(async (tx) => {
 		await tx
 			.update(schema.resolutionPaper)
 			.set({ status: 'FINAL', voteVotingSessionId: votingSessionId })
-			.where((await paperUpdateFilter(ctx, paperId)).sql.where);
+			.where(updatable.where);
 		await tx.insert(schema.paperContentSnapshot).values({
 			id: nanoid(),
 			paperId,
@@ -380,139 +365,143 @@ async function concludeVote({
 		await tx
 			.update(schema.committee)
 			.set({ lastResolutionAdoptionDate: new Date() })
-			.where(eq(schema.committee.id, paperForCommittee.committeeId));
+			.where(eq(schema.committee.id, committeeId));
 	});
 }
 
-schemaBuilder.mutationFields((t) => ({
-	createResolutionPaper: t.drizzleField({
-		type: ref,
-		args: {
-			id: t.arg.id().validate(nanoidValidation),
-			committeeId: t.arg.id({ required: true }),
-			agendaItemId: t.arg.id({ required: true }),
-			// Chairs must specify the creator; for committee-member callers this
-			// arg is ignored and the caller's own committeeMember is used.
-			creatorCommitteeMemberId: t.arg.id(),
-			// Only honored on the chair path. Committee members always create
-			// papers in WORKING_PAPER.
-			status: t.arg({ type: statusEnum }),
-			title: t.arg.string()
-		},
-		resolve: async (query, _root, args, ctx) => {
-			const chair = !!(await db.query.committee.findFirst({
-				where: { id: args.committeeId, ...isTeamInConference(ctx) }
-			}));
-			const { creatorCommitteeMemberId, status, editorConferenceUserIds } = chair
-				? await chairCreator(args)
-				: await memberCreator({ ctx, committeeId: args.committeeId });
+r.mutationField('createResolutionPaper', {
+	type: ref,
+	args: {
+		id: { type: 'ID', nullable: true },
+		committeeId: 'ID',
+		agendaItemId: 'ID',
+		// Chairs must specify the creator; for committee-member callers this
+		// arg is ignored and the caller's own committeeMember is used.
+		creatorCommitteeMemberId: { type: 'ID', nullable: true },
+		// Only honored on the chair path. Committee members always create
+		// papers in WORKING_PAPER.
+		status: { type: statusEnum, nullable: true },
+		title: { type: 'String', nullable: true }
+	},
+	resolve: async ({ args, context: ctx }) => {
+		const id = chosenId(args.id);
+		const chair = !!(await db.query.committee.findFirst({
+			where: { id: args.committeeId, ...isTeamInConference(ctx) }
+		}));
+		const { creatorCommitteeMemberId, status, editorConferenceUserIds } = chair
+			? await chairCreator(args)
+			: await memberCreator({ ctx, committeeId: args.committeeId });
+		await assertAgendaItemOf(args);
 
-			await db.transaction(async (tx) => {
-				await tx.insert(schema.resolutionPaper).values({
-					id: args.id,
-					committeeId: args.committeeId,
-					agendaItemId: args.agendaItemId,
-					creatorCommitteeMemberId,
-					status,
-					title: args.title ?? null
-				});
-				await tx.insert(schema.paperSponsor).values({
-					paperId: args.id,
-					committeeMemberId: creatorCommitteeMemberId
-				});
-				for (const cuId of editorConferenceUserIds) {
-					await tx.insert(schema.paperEditor).values({
-						paperId: args.id,
-						conferenceUserId: cuId
-					});
-				}
-				// Pre-initialize the Y.Doc with empty preamble/operative arrays so
-				// delegates can immediately add clauses without the store's operativeArr()
-				// returning null for a fresh document.
-				await tx.insert(schema.paperYjsDoc).values({
-					paperId: args.id,
-					state: createInitialYjsState()
-				});
+		await db.transaction(async (tx) => {
+			await tx.insert(schema.resolutionPaper).values({
+				id,
+				committeeId: args.committeeId,
+				agendaItemId: args.agendaItemId,
+				creatorCommitteeMemberId,
+				status,
+				title: args.title ?? null
 			});
-
-			pubsub.created();
-
-			return db.query.resolutionPaper
-				.findFirst(query(await readablePaper(ctx, args.id)))
-				.then(assertFindFirstExists);
-		}
-	}),
-	updateResolutionPaper: t.drizzleField({
-		type: ref,
-		args: {
-			id: t.arg.id({ required: true }),
-			title: t.arg.string(),
-			status: t.arg({ type: statusEnum }),
-			documentNumber: t.arg.string(),
-			deployConfetti: t.arg.boolean()
-		},
-		resolve: async (query, _root, args, ctx) => {
-			const updateFilter = await paperUpdateFilter(ctx, args.id);
-
-			const isChair = needsChairCheck(args) && (await chairsPaper({ ctx, paperId: args.id }));
-			if (args.documentNumber != null) {
-				assertChair(isChair, 'Only chairs may set the document number');
-			}
-
-			// Persist plain metadata first, so it is set before any submission flow
-			const metaUpdate = paperMetaUpdate(args);
-			if (metaUpdate) {
-				await db.update(schema.resolutionPaper).set(metaUpdate).where(updateFilter.sql.where);
-			}
-			// any change here makes a draft taken over from DELEGATOR CHASE's own
-			const mayUpdate = await db.query.resolutionPaper.findFirst({
-				...updateFilter.query.single,
-				columns: { id: true }
+			await tx.insert(schema.paperSponsor).values({
+				paperId: id,
+				committeeMemberId: creatorCommitteeMemberId
 			});
-			if (mayUpdate) await detachFromDelegator(args.id);
+			for (const cuId of editorConferenceUserIds) {
+				await tx.insert(schema.paperEditor).values({
+					paperId: id,
+					conferenceUserId: cuId
+				});
+			}
+			// Pre-initialize the Y.Doc with empty preamble/operative arrays so
+			// delegates can immediately add clauses without the store's operativeArr()
+			// returning null for a fresh document.
+			await tx.insert(schema.paperYjsDoc).values({
+				paperId: id,
+				state: createInitialYjsState()
+			});
+		});
 
-			await changeStatus({ ctx, args, isChair, updateFilter });
+		pubsub.created();
 
-			pubsub.updated(args.id);
+		return id;
+	}
+});
 
-			return db.query.resolutionPaper
-				.findFirst(query(await readablePaper(ctx, args.id)))
-				.then(assertFindFirstExists);
+r.mutationField('updateResolutionPaper', {
+	type: ref,
+	args: {
+		id: 'ID',
+		title: { type: 'String', nullable: true },
+		status: { type: statusEnum, nullable: true },
+		documentNumber: { type: 'String', nullable: true },
+		deployConfetti: { type: 'Boolean', nullable: true }
+	},
+	resolve: async ({ args, context: ctx, guarded }) => {
+		const updatable = await updatablePaper(guarded, args.id);
+
+		const isChair = needsChairCheck(args) && (await chairsPaper({ ctx, paperId: args.id }));
+		if (args.documentNumber != null) {
+			assertChair(isChair, 'Only chairs may set the document number');
 		}
-	}),
 
-	deleteResolutionPaper: t.field({
-		type: 'Boolean',
-		args: { id: t.arg.id({ required: true }) },
-		resolve: async (_root, args, ctx) => {
-			await db
+		// Persist plain metadata first, so it is set before any submission flow
+		const metaUpdate = paperMetaUpdate(args);
+		if (metaUpdate) {
+			await db.update(schema.resolutionPaper).set(metaUpdate).where(updatable.where);
+		}
+		// any change here makes a draft taken over from DELEGATOR CHASE's own
+		if (await updatable.find()) await detachFromDelegator(args.id);
+
+		await changeStatus({ ctx, args, isChair, updatable });
+
+		pubsub.updated(args.id);
+
+		return args.id;
+	}
+});
+
+r.mutationField('deleteResolutionPaper', {
+	type: 'Boolean',
+	args: {
+		id: 'ID'
+	},
+	resolve: async ({ args, guarded }) => {
+		const mayDelete = await guarded.resolutionPaper.sql('delete');
+		await db.transaction(async (tx) => {
+			const [deleted] = await tx
 				.delete(schema.resolutionPaper)
-				.where(
-					(await ctx.abilities.resolutionPaper.filter('delete')).merge({ where: { id: args.id } })
-						.sql.where
-				);
-			pubsub.removed();
-			// the paper's snapshots went with it
-			snapshotPubsub.removed();
-			return true;
-		}
-	}),
+				.where(and(eq(schema.resolutionPaper.id, args.id), mayDelete()))
+				.returning({
+					delegatorPaperId: schema.resolutionPaper.delegatorPaperId,
+					committeeId: schema.resolutionPaper.committeeId
+				});
+			if (!deleted?.delegatorPaperId) return;
+			// or the next sync would bring it back
+			const { conferenceId } = await findCommittee(deleted.committeeId);
+			await tx
+				.insert(schema.dismissedDelegatorPaper)
+				.values({ delegatorPaperId: deleted.delegatorPaperId, conferenceId })
+				.onConflictDoNothing();
+		});
+		pubsub.removed();
+		// the paper's snapshots went with it
+		snapshotPubsub.removed();
+		return true;
+	}
+});
 
-	concludeResolutionPaperVote: t.drizzleField({
-		type: ref,
-		args: {
-			paperId: t.arg.id({ required: true }),
-			votingSessionId: t.arg.id({ required: true })
-		},
-		resolve: async (query, _root, args, ctx) => {
-			await concludeVote({ ctx, ...args });
+r.mutationField('concludeResolutionPaperVote', {
+	type: ref,
+	args: {
+		paperId: 'ID',
+		votingSessionId: 'ID'
+	},
+	resolve: async ({ args, context: ctx, guarded }) => {
+		await concludeVote({ ctx, guarded, ...args });
 
-			pubsub.updated(args.paperId);
-			snapshotPubsub.created();
+		pubsub.updated(args.paperId);
+		snapshotPubsub.created();
 
-			return db.query.resolutionPaper
-				.findFirst(query(await readablePaper(ctx, args.paperId)))
-				.then(assertFindFirstExists);
-		}
-	})
-}));
+		return args.paperId;
+	}
+});

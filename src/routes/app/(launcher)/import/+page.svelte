@@ -7,6 +7,7 @@
 	import { client } from '#lib/api/rumbleClient/client';
 	import toast from 'svelte-french-toast';
 	import { withBackendMessage } from '#lib/utils/toast';
+	import { fetchActiveDelegatorLink } from '#lib/api/delegatorLink';
 	import { importDataSchema } from '#lib/utils/import';
 	import AddCountriesModal from '#lib/components/AddCountriesModal.svelte';
 	import { nanoid } from '#lib/helpers/nanoid';
@@ -29,6 +30,7 @@
 	} from './importWizard';
 
 	const isAdmin = await getIsGlobalAdmin();
+	const delegatorLink = await fetchActiveDelegatorLink();
 
 	let step = $state(0);
 	let loading = $state(false);
@@ -158,6 +160,7 @@
 				onCreateFresh={handleCreateFresh}
 				{loading}
 				{isAdmin}
+				isLinked={!!delegatorLink}
 			/>
 		{:else if importData}
 			<ImportWizardStep

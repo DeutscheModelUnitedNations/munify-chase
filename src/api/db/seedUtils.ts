@@ -1,9 +1,9 @@
-import type { RegionalgroupEnum, RepresentationtypeEnum } from '#lib/api/rumbleClient/client';
+import type { RegionalGroupEnum, RepresentationTypeEnum } from '#lib/api/rumbleClient/client';
 import worldCountries from '@deutschemodelunitednations/world-countries';
 
 const regionalGroupMapping: Record<
 	(typeof worldCountries)[0]['unRegionalGroup'],
-	RegionalgroupEnum | undefined
+	RegionalGroupEnum | undefined
 > = {
 	'African Group': 'AFRICA',
 	'Asia and the Pacific Group': 'ASIA_PACIFIC',
@@ -23,7 +23,7 @@ export function getCountryData(alpha2Code: string) {
 	return {
 		alpha3Code: country.cca3.toLowerCase(),
 		alpha2Code: country.cca2.toLowerCase(),
-		type: 'DELEGATION' as RepresentationtypeEnum,
+		type: 'DELEGATION' as RepresentationTypeEnum,
 		regionalGroup: regionalGroupMapping[country.unRegionalGroup]
 	};
 }

@@ -25,7 +25,7 @@
 	// Drive the modal from `committee.activeRollCallSession` — the single source of
 	// truth defined in the schema. Open iff the committee references a session;
 	// close when that reference goes null.
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: committeeId },
 		id: true,
 		activeRollCallSession: {

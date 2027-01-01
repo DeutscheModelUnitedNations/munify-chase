@@ -6,7 +6,7 @@ import { chosenId } from '#lib/helpers/nanoid';
 import { RumbleError } from '@m1212e/rumble/error';
 import { chairsCommittee } from './helpers/paperAccess';
 import { chairNamedMember } from './helpers/paperRules';
-import { assertSeatIn } from './helpers/scopedLookups';
+import { assertSeatAuthorsPapers, assertSeatIn } from './helpers/scopedLookups';
 import type { Context } from '#api/context';
 
 r.abilities.amendmentSponsor.allow('read').when(({ context: ctx }) => {
@@ -81,6 +81,7 @@ r.mutationField('addAmendmentSponsor', {
 				})
 			: await ownSponsoringMember({ ctx, paperId });
 		await assertSeatIn({ committeeMemberId, committeeId });
+		await assertSeatAuthorsPapers(committeeMemberId);
 
 		const createdId = await db
 			.insert(schema.amendmentSponsor)

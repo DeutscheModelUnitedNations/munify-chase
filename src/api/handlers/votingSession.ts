@@ -17,6 +17,7 @@ import {
 	votingSessionStart,
 	assertActiveSession,
 	assertDeviceWindowOpen,
+	assertVotesIn,
 	deviceVoterSeat
 } from './helpers/votingRules';
 
@@ -101,20 +102,33 @@ async function assertMayVoteFor({
 		.then(assertFindFirstExists);
 }
 
-/** Records a seat's vote, replacing the one it cast before. Returns the vote's id. */
+/**
+ * Records a seat's vote, replacing the one it cast before. Returns the vote's id. Every vote goes
+ * through here, so this is where a seat without a vote in this kind of vote (an observer state in a
+ * substantive one) is refused.
+ */
 async function upsertVote({
 	tx,
 	id,
 	sessionId,
+	substantive,
 	committeeMemberId,
 	vote
 }: {
 	tx: Transaction;
 	id: string;
 	sessionId: string;
+	substantive: boolean;
 	committeeMemberId: string;
 	vote: typeof schema.votingVote.$inferInsert.vote;
 }) {
+	const seat = await tx.query.committeeMember
+		.findFirst({
+			where: { id: committeeMemberId },
+			with: { representation: true, committee: true }
+		})
+		.then(assertFindFirstExists);
+	assertVotesIn({ seat, substantive });
 	const existing = await tx.query.votingVote.findFirst({
 		where: { votingSessionId: sessionId, committeeMemberId }
 	});
@@ -161,6 +175,8 @@ r.mutationField('startVotingSession', {
 		majority: majorityEnum,
 		majorityAmount: 'Int',
 		withAbstentions: 'Boolean',
+		// Observer states vote only in procedural votes; omitted means substantive.
+		substantive: { type: 'Boolean', nullable: true },
 		voteName: { type: 'String', nullable: true },
 		currentStage: { type: stageEnum, nullable: true },
 		deviceVotingWindowSeconds: { type: 'Int', nullable: true }
@@ -185,6 +201,7 @@ r.mutationField('startVotingSession', {
 					majority: args.majority,
 					majorityAmount: args.majorityAmount,
 					withAbstentions: args.withAbstentions,
+					substantive: args.substantive ?? true,
 					voteName: args.voteName ?? null,
 					...votingSessionStart({ ...args, now: new Date() })
 				})
@@ -249,8 +266,13 @@ r.mutationField('setVoteForMember', {
 		const resultId = await db.transaction(async (tx) => {
 			// Defense in depth: only accept votes for the session the committee is currently
 			// running, so stale clients cannot write votes into a superseded session.
-			await findActiveSession(tx, args.sessionId);
-			return upsertVote({ tx, ...args, id: chosenId(args.id) });
+			const session = await findActiveSession(tx, args.sessionId);
+			return upsertVote({
+				tx,
+				...args,
+				id: chosenId(args.id),
+				substantive: session.substantive
+			});
 		});
 
 		announceVote({ sessionId: args.sessionId, voteId: resultId });
@@ -290,6 +312,7 @@ r.mutationField('castDeviceVote', {
 				tx,
 				id: chosenId(args.id),
 				sessionId: args.sessionId,
+				substantive: session.substantive,
 				committeeMemberId,
 				vote: args.vote
 			});

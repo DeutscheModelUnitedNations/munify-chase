@@ -16,7 +16,12 @@ import { detachFromDelegator } from '#api/services/link/detach';
 import { and, count, eq, inArray } from 'drizzle-orm';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
 import { jsonToYDoc } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
-import { assertAgendaItemOf, assertVotingSessionOf, findCommittee } from './helpers/scopedLookups';
+import {
+	assertAgendaItemOf,
+	assertSeatAuthorsPapers,
+	assertVotingSessionOf,
+	findCommittee
+} from './helpers/scopedLookups';
 import { assertChairsPaper, chairsPaper } from './helpers/paperAccess';
 import {
 	assertSubmittable,
@@ -392,6 +397,7 @@ r.mutationField('createResolutionPaper', {
 			? await chairCreator(args)
 			: await memberCreator({ ctx, committeeId: args.committeeId });
 		await assertAgendaItemOf(args);
+		await assertSeatAuthorsPapers(creatorCommitteeMemberId);
 
 		await db.transaction(async (tx) => {
 			await tx.insert(schema.resolutionPaper).values({

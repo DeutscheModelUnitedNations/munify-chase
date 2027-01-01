@@ -33,7 +33,8 @@ const DataCommittee = r.inputType('ImportDataCommittee', {
 	fields: {
 		id: 'ID',
 		name: 'String',
-		abbreviation: 'String'
+		abbreviation: 'String',
+		observersVoteOnProcedure: { type: 'Boolean', nullable: true }
 	}
 });
 

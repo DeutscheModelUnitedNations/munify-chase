@@ -2,6 +2,7 @@ import { db, schema } from '#api/db/db';
 import { r, enumOf, pubsub as rumblePubsub } from '#api/rumble';
 import { assertFindFirstExists } from '#api/services/rows';
 import { nanoid, chosenId } from '#lib/helpers/nanoid';
+import { seatRights } from '#lib/helpers/seatRights';
 import { RumbleError } from '@m1212e/rumble/error';
 import { customAlphabet } from 'nanoid';
 import { limitRate } from '#api/services/rateLimit';
@@ -102,15 +103,23 @@ r.mutationField('redeemPaperShareCode', {
 					user: { id: user.sub },
 					conference: { committees: { id: shareCode.paper.committeeId } }
 				},
-				with: { committeeMember: true }
+				with: { committeeMember: { with: { representation: true } } }
 			})
 			.then(assertFindFirstExists);
 
 		// a paper is sponsored by the delegations of its own committee
 		const seat = conferenceUser.committeeMember;
-		const sponsorSeat = seat?.committeeId === shareCode.paper.committeeId ? seat : undefined;
+		const seatHere = seat?.committeeId === shareCode.paper.committeeId ? seat : undefined;
+		// Observer states may edit with a code, but never count as sponsors
+		const sponsors =
+			!!seatHere && seatRights({ representationType: seatHere.representation.type }).sponsors;
+		const sponsorSeat = sponsors ? seatHere : undefined;
 		if (shareCode.permission === 'SPONSOR' && !sponsorSeat) {
-			throw new RumbleError('Only delegations of the committee can sponsor this paper');
+			throw new RumbleError(
+				seatHere
+					? 'Observer states cannot sponsor papers'
+					: 'Only delegations of the committee can sponsor this paper'
+			);
 		}
 
 		await db.transaction(async (tx) => {

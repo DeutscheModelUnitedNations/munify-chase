@@ -23,7 +23,8 @@ import {
 } from '#api/services/link/managedRows';
 import {
 	assertAgendaItemOf,
-	countPresentDelegations,
+	countPresentSeats,
+	countPresentVoters,
 	findCommittee,
 	findUpdatableCommittee,
 	findUpdatableConference
@@ -54,6 +55,10 @@ r.abilities.committee.allow('delete').when(({ context: ctx }) => {
 	return { where: { ...isAdminInConference(ctx), ...NOT_MANAGED_BY_DELEGATOR } };
 });
 
+/** The present voters of a procedural vote: observer states count only in the General Assembly. */
+const countProceduralVoters = (committee: { id: string; observersVoteOnProcedure: boolean }) =>
+	countPresentVoters(committee.id, { observers: committee.observersVoteOnProcedure });
+
 const ref = r.implementObject({
 	table: 'committee',
 	fields: (t) => ({
@@ -65,14 +70,14 @@ const ref = r.implementObject({
 		}),
 		totalPresent: t.field({
 			type: 'Int',
-			resolve: ({ parent }) => countPresentDelegations(parent.id)
+			resolve: ({ parent }) => countPresentVoters(parent.id)
 		}),
 		simpleMajority: t.field({
 			type: 'Int',
 			resolve: async ({ parent }) => {
 				const custom = parent.customSimpleMajority;
 				if (custom) return custom;
-				const total = await countPresentDelegations(parent.id);
+				const total = await countPresentVoters(parent.id);
 				return calculateMajority(total, 'simple');
 			}
 		}),
@@ -81,14 +86,41 @@ const ref = r.implementObject({
 			resolve: async ({ parent }) => {
 				const custom = parent.customTwoThirdsMajority;
 				if (custom) return custom;
-				const total = await countPresentDelegations(parent.id);
+				const total = await countPresentVoters(parent.id);
 				return calculateMajority(total, 'twoThirds');
 			}
+		}),
+		// Procedural votes: the same as above, plus the present observer states in the General
+		// Assembly. The custom majorities a committee sets apply to both kinds.
+		proceduralPresent: t.field({
+			type: 'Int',
+			resolve: ({ parent }) => countProceduralVoters(parent)
+		}),
+		proceduralSimpleMajority: t.field({
+			type: 'Int',
+			resolve: async ({ parent }) => {
+				const custom = parent.customSimpleMajority;
+				if (custom) return custom;
+				return calculateMajority(await countProceduralVoters(parent), 'simple');
+			}
+		}),
+		proceduralTwoThirdsMajority: t.field({
+			type: 'Int',
+			resolve: async ({ parent }) => {
+				const custom = parent.customTwoThirdsMajority;
+				if (custom) return custom;
+				return calculateMajority(await countProceduralVoters(parent), 'twoThirds');
+			}
+		}),
+		// Present observer states, in any committee: the cards show them next to the delegations
+		observersPresent: t.field({
+			type: 'Int',
+			resolve: ({ parent }) => countPresentSeats(parent.id, ['OBSERVER'])
 		}),
 		paperSupportThreshold: t.field({
 			type: 'Int',
 			resolve: async ({ parent }) => {
-				const total = await countPresentDelegations(parent.id);
+				const total = await countPresentVoters(parent.id);
 				return Math.ceil(total * (parent.paperSupportThreshold / 100));
 			}
 		})
@@ -217,6 +249,7 @@ r.mutationField('updateCommittee', {
 		presentationRootFontSize: { type: 'Int', nullable: true },
 		presentationResolutionFontSize: { type: 'Int', nullable: true },
 		displayRegionalGroups: { type: 'Boolean', nullable: true },
+		observersVoteOnProcedure: { type: 'Boolean', nullable: true },
 		presentationShowRequests: { type: 'Boolean', nullable: true }
 	},
 	resolve: async ({ args, guarded }) => {

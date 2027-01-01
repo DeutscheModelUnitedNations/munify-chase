@@ -3356,6 +3356,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "observersVoteOnProcedure",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "conference",
             "type": {
               "kind": "OBJECT",
@@ -3903,6 +3915,54 @@ export const schema = {
           },
           {
             "name": "twoThirdsMajority",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "proceduralPresent",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "proceduralSimpleMajority",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "proceduralTwoThirdsMajority",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "observersPresent",
             "type": {
               "kind": "NON_NULL",
               "ofType": {
@@ -4960,6 +5020,14 @@ export const schema = {
             }
           },
           {
+            "name": "observersVoteOnProcedure",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "THEN",
             "type": {
               "kind": "INPUT_OBJECT",
@@ -5412,6 +5480,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "DateTimeWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "observersVoteOnProcedure",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
               "ofType": null
             }
           },
@@ -9068,6 +9144,14 @@ export const schema = {
                 "ofType": null
               }
             }
+          },
+          {
+            "name": "observersVoteOnProcedure",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            }
           }
         ]
       },
@@ -10575,6 +10659,14 @@ export const schema = {
                 }
               },
               {
+                "name": "observersVoteOnProcedure",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "presentationShowRequests",
                 "type": {
                   "kind": "SCALAR",
@@ -11213,6 +11305,69 @@ export const schema = {
                   "kind": "SCALAR",
                   "name": "String",
                   "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "convertNsaToObserver",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "representationId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "alpha2Code",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "String",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "alpha3Code",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "String",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "seats",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "kind": "LIST",
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "ofType": {
+                        "name": "ObserverSeatInput",
+                        "kind": "INPUT_OBJECT",
+                        "ofType": null
+                      }
+                    }
+                  }
                 }
               }
             ]
@@ -12060,6 +12215,14 @@ export const schema = {
                     "kind": "SCALAR",
                     "ofType": null
                   }
+                }
+              },
+              {
+                "name": "substantive",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
                 }
               },
               {
@@ -13774,6 +13937,34 @@ export const schema = {
           }
         ],
         "interfaces": []
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "ObserverSeatInput",
+        "inputFields": [
+          {
+            "name": "conferenceUserId",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "ID",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            }
+          },
+          {
+            "name": "committeeId",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "ID",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            }
+          }
+        ]
       },
       {
         "kind": "OBJECT",
@@ -18974,6 +19165,9 @@ export const schema = {
           },
           {
             "name": "UN"
+          },
+          {
+            "name": "OBSERVER"
           }
         ]
       },
@@ -26901,6 +27095,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "substantive",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "withAbstentions",
             "type": {
               "kind": "NON_NULL",
@@ -27195,6 +27401,14 @@ export const schema = {
             }
           },
           {
+            "name": "substantive",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "withAbstentions",
             "type": {
               "kind": "ENUM",
@@ -27357,6 +27571,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "VotingMajorityTypeEnumWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "substantive",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
               "ofType": null
             }
           },

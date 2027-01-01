@@ -34,6 +34,14 @@ export interface SeedData {
 			 */
 			countries: string[];
 			/**
+			 * Items: Observer states seated in this committee by their ISO 3166-1 alpha-2 codes
+			 */
+			observers?: string[];
+			/**
+			 * Observer states vote on procedure here (the General Assembly)
+			 */
+			observersVoteOnProcedure?: boolean;
+			/**
 			 * Name of the committee
 			 */
 			name: string;

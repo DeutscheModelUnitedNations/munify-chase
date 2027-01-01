@@ -23,7 +23,7 @@ import {
 	isUndecided
 } from './helpers/amendmentRules';
 import { requiredSponsors } from './helpers/paperRules';
-import { assertSeatIn, countPresentDelegations } from './helpers/scopedLookups';
+import { assertSeatAuthorsPapers, assertSeatIn, countPresentVoters } from './helpers/scopedLookups';
 import type { Context } from '#api/context';
 
 r.abilities.amendment.allow('read').when(({ context: ctx }) => {
@@ -123,7 +123,7 @@ async function assertEnoughSponsors({ id, committeeId }: { id: string; committee
 	const committee = await db.query.committee
 		.findFirst({ where: { id: committeeId } })
 		.then(assertFindFirstExists);
-	const presentDelegations = await countPresentDelegations(committeeId);
+	const presentDelegations = await countPresentVoters(committeeId);
 	const required = requiredSponsors({
 		presentDelegations,
 		thresholdPercent: committee.paperSupportThreshold
@@ -228,6 +228,7 @@ r.mutationField('createAmendment', {
 			guarded,
 			args
 		});
+		await assertSeatAuthorsPapers(proposerCommitteeMemberId);
 
 		await db.transaction(async (tx) => {
 			await tx.insert(schema.amendment).values({

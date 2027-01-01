@@ -491,6 +491,7 @@ export type Committee = {
   displayRegionalGroups: Boolean,
   presentationShowRequests: Boolean,
   lastResolutionAdoptionDate: DateTime | null,
+  observersVoteOnProcedure: Boolean,
   /**
    * Get the conference related to this committee
    */
@@ -600,6 +601,10 @@ export type Committee = {
   totalPresent: Int,
   simpleMajority: Int,
   twoThirdsMajority: Int,
+  proceduralPresent: Int,
+  proceduralSimpleMajority: Int,
+  proceduralTwoThirdsMajority: Int,
+  observersPresent: Int,
   paperSupportThreshold: Int
 };
 
@@ -759,6 +764,7 @@ export type CommitteeOrderInputArgument = {
   displayRegionalGroups?: SortingParameter | null | undefined,
   presentationShowRequests?: SortingParameter | null | undefined,
   lastResolutionAdoptionDate?: SortingParameter | null | undefined,
+  observersVoteOnProcedure?: SortingParameter | null | undefined,
   /**
    * Sorts what the other fields leave equal. Says the order where keys may lose theirs
    */
@@ -820,6 +826,7 @@ export type CommitteeWhereInputArgument = {
   displayRegionalGroups?: BooleanWhereInputArgument | null | undefined,
   presentationShowRequests?: BooleanWhereInputArgument | null | undefined,
   lastResolutionAdoptionDate?: DateTimeWhereInputArgument | null | undefined,
+  observersVoteOnProcedure?: BooleanWhereInputArgument | null | undefined,
   conference?: ConferenceWhereInputArgument | null | undefined,
   activeAgendaItem?: AgendaItemWhereInputArgument | null | undefined,
   activeRollCallSession?: RollCallSessionWhereInputArgument | null | undefined,
@@ -1353,7 +1360,8 @@ export type ImportDataAgendaItem = {
 export type ImportDataCommittee = {
   id: ID,
   name: String,
-  abbreviation: String
+  abbreviation: String,
+  observersVoteOnProcedure?: Boolean | null | undefined
 };
 
 export type ImportDataCommitteeMember = {
@@ -1548,6 +1556,7 @@ export type Mutation = {
     presentationRootFontSize?: Int | null | undefined,
     presentationResolutionFontSize?: Int | null | undefined,
     displayRegionalGroups?: Boolean | null | undefined,
+    observersVoteOnProcedure?: Boolean | null | undefined,
     presentationShowRequests?: Boolean | null | undefined
   }) => Committee,
   setActiveDraftResolution: (p: {
@@ -1625,6 +1634,12 @@ export type Mutation = {
     alpha3Code?: String | null | undefined,
     icon?: String | null | undefined
   }) => Representation,
+  convertNsaToObserver: (p: {
+    representationId: ID,
+    alpha2Code: String,
+    alpha3Code: String,
+    seats: ObserverSeatInput[]
+  }) => Boolean,
   deleteRepresentation: (p: {
     id: ID
   }) => Boolean,
@@ -1743,6 +1758,7 @@ export type Mutation = {
     majority: VotingMajorityTypeEnum,
     majorityAmount: Int,
     withAbstentions: Boolean,
+    substantive?: Boolean | null | undefined,
     voteName?: String | null | undefined,
     currentStage?: VotingStageEnum | null | undefined,
     deviceVotingWindowSeconds?: Int | null | undefined
@@ -1959,6 +1975,11 @@ export type NsaCard = {
    * The signed card code (kind `nsaCard`), for the QR code.
    */
   code: String
+};
+
+export type ObserverSeatInput = {
+  conferenceUserId: ID,
+  committeeId: ID
 };
 
 export type OperativeClauseVote = {
@@ -2855,7 +2876,7 @@ export type RepresentationOrderInputArgument = {
   THEN?: RepresentationOrderInputArgument | null | undefined
 };
 
-export type RepresentationTypeEnum = "DELEGATION" | "NSA" | "UN";
+export type RepresentationTypeEnum = "DELEGATION" | "NSA" | "UN" | "OBSERVER";
 
 export type RepresentationTypeEnumWhereInputArgument = {
   eq?: RepresentationTypeEnum | null | undefined,
@@ -4150,6 +4171,7 @@ export type VotingSession = {
   mode: VotingModeEnum,
   voteName: String | null,
   majority: VotingMajorityTypeEnum,
+  substantive: Boolean,
   withAbstentions: Boolean,
   majorityAmount: Int,
   currentStage: VotingStageEnum | null,
@@ -4195,6 +4217,7 @@ export type VotingSessionOrderInputArgument = {
   mode?: SortingParameter | null | undefined,
   voteName?: SortingParameter | null | undefined,
   majority?: SortingParameter | null | undefined,
+  substantive?: SortingParameter | null | undefined,
   withAbstentions?: SortingParameter | null | undefined,
   majorityAmount?: SortingParameter | null | undefined,
   currentStage?: SortingParameter | null | undefined,
@@ -4221,6 +4244,7 @@ export type VotingSessionWhereInputArgument = {
   mode?: VotingModeEnumWhereInputArgument | null | undefined,
   voteName?: StringWhereInputArgument | null | undefined,
   majority?: VotingMajorityTypeEnumWhereInputArgument | null | undefined,
+  substantive?: BooleanWhereInputArgument | null | undefined,
   withAbstentions?: BooleanWhereInputArgument | null | undefined,
   majorityAmount?: IntWhereInputArgument | null | undefined,
   currentStage?: VotingStageEnumWhereInputArgument | null | undefined,

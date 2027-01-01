@@ -1,8 +1,11 @@
 import { db, schema } from '#api/db/db';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import type { Context } from '#api/context';
 import type { Guarded } from '#api/rumble';
 import { assertFindFirstExists } from '#api/services/rows';
+import { assertAuthorsPapers } from './paperRules';
+
+export type RepresentationType = typeof schema.representation.$inferSelect.type;
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -99,8 +102,16 @@ export function findOwnConferenceUser(ctx: Context, conferenceId: string) {
 	});
 }
 
-/** How many delegations (not NSAs or observers) are present in a committee. */
-export function countPresentDelegations(committeeId: string) {
+/**
+ * How many present seats vote in a committee: the delegations, plus in a procedural vote of the
+ * General Assembly (`observersVoteOnProcedure`) the observer states.
+ */
+export function countPresentVoters(committeeId: string, { observers = false } = {}) {
+	return countPresentSeats(committeeId, observers ? ['DELEGATION', 'OBSERVER'] : ['DELEGATION']);
+}
+
+/** How many seats of these representation types are present in a committee, in one query. */
+export function countPresentSeats(committeeId: string, types: RepresentationType[]) {
 	return db
 		.select({ count: count() })
 		.from(schema.committeeMember)
@@ -112,8 +123,16 @@ export function countPresentDelegations(committeeId: string) {
 			and(
 				eq(schema.committeeMember.committeeId, committeeId),
 				eq(schema.committeeMember.present, true),
-				eq(schema.representation.type, 'DELEGATION')
+				inArray(schema.representation.type, types)
 			)
 		)
 		.then(([r]) => r?.count ?? 0);
+}
+
+/** Refuses a seat that may not author or sponsor papers and amendments: observer states. */
+export async function assertSeatAuthorsPapers(committeeMemberId: string) {
+	const member = await db.query.committeeMember
+		.findFirst({ where: { id: committeeMemberId }, with: { representation: true } })
+		.then(assertFindFirstExists);
+	assertAuthorsPapers(member.representation.type);
 }

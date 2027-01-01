@@ -1,0 +1,13 @@
+# CodeRabbit reviews at most 100 files a pull request on our plan, counted after these filters.
+# Left out: generated files and the German and Portuguese translations of English sources.
+reviews:
+  path_filters:
+    - '!schema.graphql'
+    - '!drizzle/**/snapshot.json'
+    - '!src/lib/api/rumbleClient/**'
+    - '!src/lib/paraglide/**'
+    - '!src/api/db/seed-data/schema.d.ts'
+    - '!docs/de/**'
+    - '!docs/pt/**'
+    - '!messages/de.json'
+    - '!messages/pt.json'

@@ -128,6 +128,22 @@ try {
 		}
 		console.info(`   Delegations: ${Object.keys(delegations).length}`);
 
+		// One observer state per country, seated in every committee that lists it
+		const observers: Record<string, InferSelectModel<typeof schema.representation>> = {};
+		for (const alpha2Code of conference.committees.flatMap((committee) =>
+			(committee.observers ?? []).map((country) => country.toLowerCase())
+		)) {
+			observers[alpha2Code] ??= await db
+				.insert(schema.representation)
+				.values({
+					...getCountryData(alpha2Code),
+					type: 'OBSERVER',
+					conferenceId: conferenceEntry.id
+				})
+				.returning()
+				.then(assertFirstEntryExists);
+		}
+
 		console.info('   Custom representations:');
 		const customRepresentations = [];
 		for (const representation of conference.customRepresentations ?? []) {
@@ -223,6 +239,24 @@ try {
 				});
 			}
 			console.info(`      Countries: ${committee.countries.length}`);
+
+			for (const country of committee.observers ?? []) {
+				const alpha2Code = country.toLowerCase();
+				const observer = observers[alpha2Code];
+				if (!observer) throw new Error(`Observer state ${alpha2Code} not found`);
+				const cm = await db
+					.insert(schema.committeeMember)
+					.values({ committeeId: committeeEntry.id, representationId: observer.id })
+					.returning()
+					.then(assertFirstEntryExists);
+				await db.insert(schema.conferenceUser).values({
+					userEmail: `${committee.abbreviation.toLowerCase()}.${alpha2Code}@observer.dev`,
+					conferenceId: conferenceEntry.id,
+					conferenceUserType: 'DELEGATE',
+					committeeMemberId: cm.id
+				});
+			}
+			console.info(`      Observer states: ${committee.observers?.length ?? 0}`);
 
 			for (const customRepresentation of customRepresentations) {
 				if (customRepresentation.representationId === committeeEntry.id) {

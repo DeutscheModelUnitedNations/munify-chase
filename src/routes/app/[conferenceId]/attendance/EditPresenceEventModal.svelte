@@ -23,16 +23,16 @@
 
 	let { open = $bindable(), conferenceId, event, onClose }: Props = $props();
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: conferenceId },
 		committees: { id: true, name: true, abbreviation: true }
 	});
 
-	const nsaUsers = await client.liveQuery.conferenceUsers({
+	const nsaUsers = await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				conference: { id: { eq: conferenceId } },
-				conferenceUserType: 'NON_STATE_ACTOR'
+				conferenceUserType: { eq: 'NON_STATE_ACTOR' }
 			}
 		},
 		id: true,

@@ -1,9 +1,9 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 import {
 	toRoman,
-	isClauseEmpty
+	isClauseEmpty,
+	type Resolution
 } from '@deutschemodelunitednations/munify-resolution-editor/schema';
-import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
 import type { schema } from '#api/db/db';
 
 type PaperStatus = typeof schema.resolutionPaper.$inferSelect.status;
@@ -14,7 +14,7 @@ const SPONSORING_OPEN: readonly PaperStatus[] = ['WORKING_PAPER', 'SUBMITTED', '
 /** Refuses sponsoring changes once a paper is past the draft resolution stage. */
 export function assertSponsoringOpen(status: PaperStatus) {
 	if (!SPONSORING_OPEN.includes(status)) {
-		throw new GraphQLError('Sponsoring is not open for this paper');
+		throw new RumbleError('Sponsoring is not open for this paper');
 	}
 }
 
@@ -27,7 +27,7 @@ export function assertMayCommentWith({
 	authorType: ConferenceUserType;
 }) {
 	if (visibility === 'TEAM_ONLY' && authorType !== 'ADMIN' && authorType !== 'TEAM') {
-		throw new GraphQLError('Only chairs can create team-only comments');
+		throw new RumbleError('Only chairs can create team-only comments');
 	}
 }
 
@@ -53,12 +53,12 @@ export function paperMetaUpdate(args: PaperUpdateArgs) {
 /** Refuses a submission whose text has no preamble or no operative clause with content. */
 export function assertSubmittable(resolution: Resolution) {
 	if (!resolution.preamble.some((c) => c.content.trim().length > 0)) {
-		throw new GraphQLError(
+		throw new RumbleError(
 			'Paper must have at least one preamble clause with content before submitting'
 		);
 	}
 	if (!resolution.operative.some((c) => !isClauseEmpty(c))) {
-		throw new GraphQLError(
+		throw new RumbleError(
 			'Paper must have at least one operative clause with content before submitting'
 		);
 	}
@@ -103,6 +103,6 @@ export function chairNamedMember({
 	committeeMemberId: string | null | undefined;
 	missing: string;
 }) {
-	if (!committeeMemberId) throw new GraphQLError(missing);
+	if (!committeeMemberId) throw new RumbleError(missing);
 	return committeeMemberId;
 }

@@ -1,4 +1,4 @@
-import { schemaBuilder } from '#api/rumble';
+import { r } from '#api/rumble';
 import { db, schema } from '#api/db/db';
 import { and, count, eq, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import { building } from '$app/env';
@@ -453,106 +453,76 @@ async function conferenceStatsOf(conferenceId: string): Promise<ConferenceStatsR
 	};
 }
 
-// ─── Pothos object types ──────────────────────────────────────────────────
+// ─── Object types ──────────────────────────────────────────────────
 
-const PersonalSpeakingStatsRef =
-	schemaBuilder.objectRef<PersonalSpeakingStats>('PersonalSpeakingStats');
-schemaBuilder.objectType(PersonalSpeakingStatsRef, {
-	fields: (t) => ({
-		totalSeconds: t.exposeInt('totalSeconds'),
-		speechCount: t.exposeInt('speechCount'),
-		commentCount: t.exposeInt('commentCount'),
-		avgSpeechSeconds: t.exposeFloat('avgSpeechSeconds'),
-		longestSpeechSeconds: t.exposeInt('longestSpeechSeconds'),
-		avgWaitSeconds: t.exposeFloat('avgWaitSeconds'),
-		speakingPercentile: t.exposeFloat('speakingPercentile'),
-		speakingToAttendanceRatio: t.exposeFloat('speakingToAttendanceRatio')
-	})
+const PersonalSpeakingStatsRef = r.objectType('PersonalSpeakingStats', {
+	fields: {
+		totalSeconds: 'Int',
+		speechCount: 'Int',
+		commentCount: 'Int',
+		avgSpeechSeconds: 'Float',
+		longestSpeechSeconds: 'Int',
+		avgWaitSeconds: 'Float',
+		speakingPercentile: 'Float',
+		speakingToAttendanceRatio: 'Float'
+	}
 });
 
-const PersonalAttendanceStatsRef =
-	schemaBuilder.objectRef<PersonalAttendanceStats>('PersonalAttendanceStats');
-schemaBuilder.objectType(PersonalAttendanceStatsRef, {
-	fields: (t) => ({
-		totalSeconds: t.exposeInt('totalSeconds'),
-		committeesCount: t.exposeInt('committeesCount')
-	})
+const PersonalAttendanceStatsRef = r.objectType('PersonalAttendanceStats', {
+	fields: { totalSeconds: 'Int', committeesCount: 'Int' }
 });
 
-const PersonalVotingStatsRef = schemaBuilder.objectRef<PersonalVotingStats>('PersonalVotingStats');
-schemaBuilder.objectType(PersonalVotingStatsRef, {
-	fields: (t) => ({
-		pro: t.exposeInt('pro'),
-		con: t.exposeInt('con'),
-		abstain: t.exposeInt('abstain'),
-		total: t.exposeInt('total')
-	})
+const PersonalVotingStatsRef = r.objectType('PersonalVotingStats', {
+	fields: { pro: 'Int', con: 'Int', abstain: 'Int', total: 'Int' }
 });
 
-const PersonalActivityStatsRef =
-	schemaBuilder.objectRef<PersonalActivityStats>('PersonalActivityStats');
-schemaBuilder.objectType(PersonalActivityStatsRef, {
-	fields: (t) => ({
-		papersSponsored: t.exposeInt('papersSponsored'),
-		amendmentsProposed: t.exposeInt('amendmentsProposed'),
-		amendmentsAccepted: t.exposeInt('amendmentsAccepted')
-	})
+const PersonalActivityStatsRef = r.objectType('PersonalActivityStats', {
+	fields: { papersSponsored: 'Int', amendmentsProposed: 'Int', amendmentsAccepted: 'Int' }
 });
 
-const PersonalStatsRef = schemaBuilder.objectRef<PersonalStatsResult>('PersonalStats');
-schemaBuilder.objectType(PersonalStatsRef, {
-	fields: (t) => ({
-		speaking: t.field({ type: PersonalSpeakingStatsRef, resolve: (p) => p.speaking }),
-		attendance: t.field({ type: PersonalAttendanceStatsRef, resolve: (p) => p.attendance }),
-		voting: t.field({ type: PersonalVotingStatsRef, resolve: (p) => p.voting }),
-		activity: t.field({ type: PersonalActivityStatsRef, resolve: (p) => p.activity })
-	})
+const PersonalStatsRef = r.objectType('PersonalStats', {
+	fields: {
+		speaking: PersonalSpeakingStatsRef,
+		attendance: PersonalAttendanceStatsRef,
+		voting: PersonalVotingStatsRef,
+		activity: PersonalActivityStatsRef
+	}
 });
 
-const DelegationSpeakingStatsRef =
-	schemaBuilder.objectRef<DelegationSpeakingStats>('DelegationSpeakingStats');
-schemaBuilder.objectType(DelegationSpeakingStatsRef, {
-	fields: (t) => ({
-		representationId: t.exposeString('representationId'),
-		representationName: t.exposeString('representationName', { nullable: true }),
-		alpha2Code: t.exposeString('alpha2Code', { nullable: true }),
-		regionalGroup: t.exposeString('regionalGroup', { nullable: true }),
-		representationType: t.exposeString('representationType', { nullable: true }),
-		totalSeconds: t.exposeInt('totalSeconds'),
-		speechCount: t.exposeInt('speechCount'),
-		commentCount: t.exposeInt('commentCount')
-	})
+const DelegationSpeakingStatsRef = r.objectType('DelegationSpeakingStats', {
+	fields: {
+		representationId: 'String',
+		representationName: { type: 'String', nullable: true },
+		alpha2Code: { type: 'String', nullable: true },
+		regionalGroup: { type: 'String', nullable: true },
+		representationType: { type: 'String', nullable: true },
+		totalSeconds: 'Int',
+		speechCount: 'Int',
+		commentCount: 'Int'
+	}
 });
 
-const RegionalStatsRef = schemaBuilder.objectRef<RegionalStats>('RegionalStats');
-schemaBuilder.objectType(RegionalStatsRef, {
-	fields: (t) => ({
-		group: t.exposeString('group'),
-		totalSeconds: t.exposeInt('totalSeconds'),
-		delegationCount: t.exposeInt('delegationCount'),
-		speechCount: t.exposeInt('speechCount')
-	})
+const RegionalStatsRef = r.objectType('RegionalStats', {
+	fields: { group: 'String', totalSeconds: 'Int', delegationCount: 'Int', speechCount: 'Int' }
 });
 
-const AmendmentCountStatsRef = schemaBuilder.objectRef<AmendmentCountStats>('AmendmentCountStats');
-schemaBuilder.objectType(AmendmentCountStatsRef, {
-	fields: (t) => ({
-		representationId: t.exposeString('representationId'),
-		representationName: t.exposeString('representationName', { nullable: true }),
-		alpha2Code: t.exposeString('alpha2Code', { nullable: true }),
-		total: t.exposeInt('total'),
-		accepted: t.exposeInt('accepted')
-	})
+const AmendmentCountStatsRef = r.objectType('AmendmentCountStats', {
+	fields: {
+		representationId: 'String',
+		representationName: { type: 'String', nullable: true },
+		alpha2Code: { type: 'String', nullable: true },
+		total: 'Int',
+		accepted: 'Int'
+	}
 });
 
-const PaperSponsorStatsRef = schemaBuilder.objectRef<PaperSponsorStats>('PaperSponsorStats');
-schemaBuilder.objectType(PaperSponsorStatsRef, {
-	fields: (t) => ({
-		representationId: t.exposeString('representationId'),
-		representationName: t.exposeString('representationName', { nullable: true }),
-		alpha2Code: t.exposeString('alpha2Code', { nullable: true }),
-		sponsorships: t.exposeInt('sponsorships')
-	})
+const PaperSponsorStatsRef = r.objectType('PaperSponsorStats', {
+	fields: {
+		representationId: 'String',
+		representationName: { type: 'String', nullable: true },
+		alpha2Code: { type: 'String', nullable: true },
+		sponsorships: 'Int'
+	}
 });
 
 const CommitteeActivityStatsRef = committeeActivityType({
@@ -560,133 +530,90 @@ const CommitteeActivityStatsRef = committeeActivityType({
 	idAs: 'String'
 });
 
-const VotingAlignmentStatsRef =
-	schemaBuilder.objectRef<VotingAlignmentStats>('VotingAlignmentStats');
-schemaBuilder.objectType(VotingAlignmentStatsRef, {
-	fields: (t) => ({
-		representation1Id: t.exposeString('representation1Id'),
-		representation1Name: t.exposeString('representation1Name', { nullable: true }),
-		representation1Alpha2Code: t.exposeString('representation1Alpha2Code', { nullable: true }),
-		representation2Id: t.exposeString('representation2Id'),
-		representation2Name: t.exposeString('representation2Name', { nullable: true }),
-		representation2Alpha2Code: t.exposeString('representation2Alpha2Code', { nullable: true }),
-		agreementRate: t.exposeFloat('agreementRate'),
-		votesCompared: t.exposeInt('votesCompared')
-	})
+const VotingAlignmentStatsRef = r.objectType('VotingAlignmentStats', {
+	fields: {
+		representation1Id: 'String',
+		representation1Name: { type: 'String', nullable: true },
+		representation1Alpha2Code: { type: 'String', nullable: true },
+		representation2Id: 'String',
+		representation2Name: { type: 'String', nullable: true },
+		representation2Alpha2Code: { type: 'String', nullable: true },
+		agreementRate: 'Float',
+		votesCompared: 'Int'
+	}
 });
 
-const ContraryStatsRef = schemaBuilder.objectRef<ContraryStats>('ContraryStats');
-schemaBuilder.objectType(ContraryStatsRef, {
-	fields: (t) => ({
-		representationId: t.exposeString('representationId'),
-		representationName: t.exposeString('representationName', { nullable: true }),
-		alpha2Code: t.exposeString('alpha2Code', { nullable: true }),
-		contraryVotes: t.exposeInt('contraryVotes'),
-		totalVotes: t.exposeInt('totalVotes')
-	})
+const ContraryStatsRef = r.objectType('ContraryStats', {
+	fields: {
+		representationId: 'String',
+		representationName: { type: 'String', nullable: true },
+		alpha2Code: { type: 'String', nullable: true },
+		contraryVotes: 'Int',
+		totalVotes: 'Int'
+	}
 });
 
-const AttendanceTrendPointRef =
-	schemaBuilder.objectRef<AttendanceTrendPoint>('AttendanceTrendPoint');
-schemaBuilder.objectType(AttendanceTrendPointRef, {
-	fields: (t) => ({
-		date: t.exposeString('date'),
-		uniqueUsersPresent: t.exposeInt('uniqueUsersPresent')
-	})
+const AttendanceTrendPointRef = r.objectType('AttendanceTrendPoint', {
+	fields: { date: 'String', uniqueUsersPresent: 'Int' }
 });
 
-const SpeakingTimelineBucketRef =
-	schemaBuilder.objectRef<SpeakingTimelineBucket>('SpeakingTimelineBucket');
-schemaBuilder.objectType(SpeakingTimelineBucketRef, {
-	fields: (t) => ({
-		bucket: t.exposeString('bucket'),
-		totalSeconds: t.exposeInt('totalSeconds')
-	})
+const SpeakingTimelineBucketRef = r.objectType('SpeakingTimelineBucket', {
+	fields: { bucket: 'String', totalSeconds: 'Int' }
 });
 
-const SpeakingFairnessRef = schemaBuilder.objectRef<SpeakingFairness>('SpeakingFairness');
-schemaBuilder.objectType(SpeakingFairnessRef, {
-	fields: (t) => ({
-		gini: t.exposeFloat('gini'),
-		stdDevSeconds: t.exposeFloat('stdDevSeconds')
-	})
+const SpeakingFairnessRef = r.objectType('SpeakingFairness', {
+	fields: { gini: 'Float', stdDevSeconds: 'Float' }
 });
 
-const ConferenceStatsRef = schemaBuilder.objectRef<ConferenceStatsResult>('ConferenceStats');
-schemaBuilder.objectType(ConferenceStatsRef, {
-	fields: (t) => ({
-		speakingLeaderboard: t.field({
-			type: [DelegationSpeakingStatsRef],
-			resolve: (p) => p.speakingLeaderboard
-		}),
-		commentLeaderboard: t.field({
-			type: [DelegationSpeakingStatsRef],
-			resolve: (p) => p.commentLeaderboard
-		}),
-		nsaLeaderboard: t.field({
-			type: [DelegationSpeakingStatsRef],
-			resolve: (p) => p.nsaLeaderboard
-		}),
-		speakingByRegion: t.field({ type: [RegionalStatsRef], resolve: (p) => p.speakingByRegion }),
-		amendmentSuccessRate: t.field({
-			type: [AmendmentCountStatsRef],
-			resolve: (p) => p.amendmentSuccessRate
-		}),
-		paperSponsorLeaderboard: t.field({
-			type: [PaperSponsorStatsRef],
-			resolve: (p) => p.paperSponsorLeaderboard
-		}),
-		committeeActivity: t.field({
-			type: [CommitteeActivityStatsRef],
-			resolve: (p) => p.committeeActivity
-		}),
-		speakingFairness: t.field({ type: SpeakingFairnessRef, resolve: (p) => p.speakingFairness }),
-		mostContrarian: t.field({ type: [ContraryStatsRef], resolve: (p) => p.mostContrarian }),
-		votingAlignment: t.field({
-			type: [VotingAlignmentStatsRef],
-			resolve: (p) => p.votingAlignment
-		}),
-		attendanceTrend: t.field({
-			type: [AttendanceTrendPointRef],
-			resolve: (p) => p.attendanceTrend
-		}),
-		speakingTimeline: t.field({
-			type: [SpeakingTimelineBucketRef],
-			resolve: (p) => p.speakingTimeline
-		})
-	})
+const ConferenceStatsRef = r.objectType('ConferenceStats', {
+	fields: {
+		speakingLeaderboard: [DelegationSpeakingStatsRef],
+		commentLeaderboard: [DelegationSpeakingStatsRef],
+		nsaLeaderboard: [DelegationSpeakingStatsRef],
+		speakingByRegion: [RegionalStatsRef],
+		amendmentSuccessRate: [AmendmentCountStatsRef],
+		paperSponsorLeaderboard: [PaperSponsorStatsRef],
+		committeeActivity: [CommitteeActivityStatsRef],
+		speakingFairness: SpeakingFairnessRef,
+		mostContrarian: [ContraryStatsRef],
+		votingAlignment: [VotingAlignmentStatsRef],
+		attendanceTrend: [AttendanceTrendPointRef],
+		speakingTimeline: [SpeakingTimelineBucketRef]
+	}
 });
 
 // ─── Queries ──────────────────────────────────────────────────────────────
 
-schemaBuilder.queryFields((t) => ({
-	// ── Personal stats — any conference participant sees their own data ──────
-	myStats: t.field({
-		type: PersonalStatsRef,
-		nullable: true,
-		args: { conferenceId: t.arg.id({ required: true }) },
-		resolve: async (_root, args, ctx) => {
-			const user = ctx.mustBeLoggedIn();
+// ── Personal stats — any conference participant sees their own data ──────
+r.queryField('myStats', {
+	type: PersonalStatsRef,
+	nullable: true,
+	args: {
+		conferenceId: 'ID'
+	},
+	resolve: async ({ args, context: ctx }) => {
+		const user = ctx.mustBeLoggedIn();
 
-			const conferenceUser = await db.query.conferenceUser.findFirst({
-				where: {
-					user: { id: user.sub },
-					conferenceId: args.conferenceId
-				}
-			});
-			if (!conferenceUser) return null;
+		const conferenceUser = await db.query.conferenceUser.findFirst({
+			where: {
+				user: { id: user.sub },
+				conferenceId: args.conferenceId
+			}
+		});
+		if (!conferenceUser) return null;
 
-			return personalStatsOf(conferenceUser);
-		}
-	}),
+		return personalStatsOf(conferenceUser);
+	}
+});
 
-	// ── Conference-wide stats — any participant. Reads straight off the
-	// statistics materialized views, which the refresh-statistics job keeps
-	// current; no per-request aggregation, no app-level cache.
-	conferenceStats: t.field({
-		type: ConferenceStatsRef,
-		nullable: true,
-		args: { conferenceId: t.arg.id({ required: true }) },
-		resolve: forReadableConference(conferenceStatsOf)
-	})
-}));
+// ── Conference-wide stats — any participant. Reads straight off the
+// statistics materialized views, which the refresh-statistics job keeps
+// current; no per-request aggregation, no app-level cache.
+r.queryField('conferenceStats', {
+	type: ConferenceStatsRef,
+	nullable: true,
+	args: {
+		conferenceId: 'ID'
+	},
+	resolve: forReadableConference(conferenceStatsOf)
+});

@@ -1,7 +1,10 @@
 import { isHttpError } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import { withHeaders } from './responseHeaders';
 
 export const TAURI_ORIGIN = 'tauri://localhost';
+/** Where the desktop shell opens its WebSockets from: on Windows its origin is an http one. */
+export const TAURI_ORIGINS = [TAURI_ORIGIN, 'http://tauri.localhost'];
 
 function corsHeaders(headers: Headers) {
 	headers.set('Access-Control-Allow-Origin', TAURI_ORIGIN);
@@ -45,13 +48,5 @@ export const tauriCors: Handle = async ({ event, resolve }) => {
 		response = Response.json(e.body, { status: e.status });
 	}
 
-	try {
-		corsHeaders(response.headers);
-		return response;
-	} catch {
-		// headers of a response passed through from fetch are immutable
-		const copy = new Response(response.body, response);
-		corsHeaders(copy.headers);
-		return copy;
-	}
+	return withHeaders(response, corsHeaders);
 };

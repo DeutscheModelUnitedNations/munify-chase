@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const conferenceUsers = vi.fn();
 const getCurrentUser = vi.fn();
 vi.mock('#lib/api/rumbleClient/client', () => ({
-	client: { liveQuery: { conferenceUsers: (...args: unknown[]) => conferenceUsers(...args) } }
+	client: { subscribe: { conferenceUsers: (...args: unknown[]) => conferenceUsers(...args) } }
 }));
 vi.mock('#lib/state/currentUser.svelte', () => ({
 	getCurrentUser: () => getCurrentUser()

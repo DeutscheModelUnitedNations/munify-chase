@@ -26,7 +26,7 @@
 	} as const;
 
 	// Seats a chair can add a request for, same sources as the speakers list
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: committeeId },
 		id: true,
 		members: { id: true, present: true, representation: representationFields },
@@ -36,7 +36,7 @@
 		}
 	});
 
-	const requestTypes = await client.liveQuery.requestTypes({
+	const requestTypes = await client.subscribe.requestTypes({
 		__args: { where: { conferenceId: { eq: conferenceId }, enabled: { eq: true } } },
 		id: true,
 		name: true,
@@ -45,9 +45,9 @@
 		delegatesOnly: true
 	});
 
-	const pendingRequests = await client.liveQuery.requests({
+	const pendingRequests = await client.subscribe.requests({
 		__args: {
-			where: { committeeId: { eq: committeeId }, status: 'PENDING' },
+			where: { committeeId: { eq: committeeId }, status: { eq: 'PENDING' } },
 			orderBy: { createdAt: 'asc' }
 		},
 		id: true,
@@ -64,11 +64,11 @@
 		conferenceMember: { id: true, representation: representationFields }
 	});
 
-	const history = await client.liveQuery.requests({
+	const history = await client.subscribe.requests({
 		__args: {
 			where: {
 				committeeId: { eq: committeeId },
-				OR: [{ status: 'RESOLVED' }, { status: 'WITHDRAWN' }]
+				status: { in: ['RESOLVED', 'WITHDRAWN'] }
 			},
 			orderBy: { updatedAt: 'desc' },
 			limit: 20

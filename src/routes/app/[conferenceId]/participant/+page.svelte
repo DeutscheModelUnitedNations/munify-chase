@@ -15,7 +15,7 @@
 
 	const conferenceUser = await loadParticipantUser(page.params.conferenceId);
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: page.params.conferenceId! },
 		id: true,
 		title: true,

@@ -1,5 +1,5 @@
 <script module lang="ts">
-	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
+	import type { CommitteeStatusEnum } from '#lib/api/rumbleClient/client';
 
 	export interface ConferenceData {
 		id: string;
@@ -7,7 +7,7 @@
 			id: string;
 			abbreviation: string;
 			name: string;
-			status: CommitteestatusEnum;
+			status: CommitteeStatusEnum;
 			statusUntil: Date;
 			stateOfDebate?: string | null;
 			activeAgendaItem?: { title?: string | null } | null;

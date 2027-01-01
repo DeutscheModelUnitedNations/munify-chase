@@ -50,6 +50,6 @@ Eine eigene Seite **Anwesenheit** (Avatar-Menü, außerhalb eines einzelnen Grem
 - **Nicht anwesend**: NAs, die gerade nirgends eingecheckt sind, und abwesende Delegierte, gruppiert nach Gremium. Dieser Reiter öffnet sich zuerst.
 - **Nach Gremium**: Anwesenheitszahlen und Live-Check-ins der NAs pro Gremium. Wer länger als 4 Stunden ohne Check-out eingecheckt ist (wahrscheinlich ein vergessener Badge-Scan), wird markiert.
 - **Nach NA**: jeder NA mit Status und QR-Karte, dazu **Alle Karten drucken** und **CSV exportieren**.
-- **NA-Historie & Korrekturen**: das vollständige NA-Anwesenheitsprotokoll mit Filtern, einem Button **Eintrag hinzufügen** und einem Bearbeiten-Button pro Zeile für Korrekturen.
+- **NA-Historie & Korrekturen**: das vollständige NA-Anwesenheitsprotokoll mit Filtern. Konferenz-Admins sehen zusätzlich einen Button **Eintrag hinzufügen** und einen Bearbeiten-Button pro Zeile für Korrekturen.
 
 Admins exportieren die Anwesenheit für MUNify DELEGATOR mit **Für MUNify Delegator herunterladen** auf der Seite Statistiken.

@@ -24,6 +24,24 @@ export function transformRegionalGroup(
 	return regionalGroup ? REGIONAL_GROUPS[regionalGroup] : undefined;
 }
 
+/** The icon a non-state actor gets when it has none, like one added in the wizard (ActorsStep) */
+const DEFAULT_NSA_ICON = 'megaphone-simple';
+
+/**
+ * Fills in what a DELEGATOR export leaves empty before the file is validated: it writes an icon
+ * it doesn't have as `null`, which the schema refuses, and a non-state actor needs one.
+ */
+export function withImportDefaults(raw: unknown): unknown {
+	const representations = (raw as { representations?: unknown } | null)?.representations;
+	if (!Array.isArray(representations)) return raw;
+	for (const rep of representations) {
+		if (rep?.icon !== null) continue;
+		if (rep.representationType === 'NSA') rep.icon = DEFAULT_NSA_ICON;
+		else delete rep.icon;
+	}
+	return raw;
+}
+
 export function importSchemaUrl(origin: string) {
 	return `${origin}/api/schemas/import`;
 }

@@ -8,6 +8,7 @@ import {
 	isJsonFileName,
 	toDateOnly,
 	transformRegionalGroup,
+	withImportDefaults,
 	type ImportData
 } from './importWizard';
 import { getDefaultRequestTypes } from '#lib/data/defaultRequestTypes';
@@ -168,5 +169,34 @@ describe('addCountriesToCommittee', () => {
 			makeId: counter()
 		});
 		expect(data.representations[0].regionalGroup).toBeUndefined();
+	});
+});
+
+describe('withImportDefaults', () => {
+	test("gives a DELEGATOR export's NSA without an icon the default one", () => {
+		const raw = {
+			representations: [
+				{ id: 'a', representationType: 'NSA', name: 'Plan International', icon: null },
+				{ id: 'b', representationType: 'NSA', name: 'Greenpeace', icon: 'leaf' },
+				{ id: 'c', representationType: 'DELEGATION', icon: null }
+			]
+		};
+		expect(withImportDefaults(raw)).toEqual({
+			representations: [
+				{
+					id: 'a',
+					representationType: 'NSA',
+					name: 'Plan International',
+					icon: 'megaphone-simple'
+				},
+				{ id: 'b', representationType: 'NSA', name: 'Greenpeace', icon: 'leaf' },
+				{ id: 'c', representationType: 'DELEGATION' }
+			]
+		});
+	});
+
+	test('leaves what is no import file alone', () => {
+		expect(withImportDefaults(null)).toBeNull();
+		expect(withImportDefaults({ representations: 'x' })).toEqual({ representations: 'x' });
 	});
 });

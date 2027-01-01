@@ -49,7 +49,7 @@ const COMMITTEE_FIELDS = {
  * result: reading it subscribes, a second call would be a second subscription.
  */
 export function missionControlConference(conferenceId: string) {
-	return client.liveQuery.conference({
+	return client.subscribe.conference({
 		__args: { id: conferenceId },
 		id: true,
 		title: true,

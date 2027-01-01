@@ -18,7 +18,7 @@
 	// silently swallowed.
 	const conference = await (async () => {
 		try {
-			return await client.liveQuery.conference({
+			return await client.subscribe.conference({
 				__args: { id: page.params.conferenceId! },
 				id: true,
 				committees: {

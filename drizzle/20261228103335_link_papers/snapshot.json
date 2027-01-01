@@ -1,0 +1,111 @@
+{
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"entityType": "tables",
+				"isRlsEnabled": false,
+				"name": "dismissed_delegator_paper",
+				"schema": "public"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "delegator_paper_id",
+				"notNull": true,
+				"schema": "public",
+				"table": "dismissed_delegator_paper",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"default": null,
+				"dimensions": 0,
+				"entityType": "columns",
+				"generated": null,
+				"identity": null,
+				"name": "conference_id",
+				"notNull": true,
+				"schema": "public",
+				"table": "dismissed_delegator_paper",
+				"type": "text",
+				"typeSchema": null
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["conference_id"],
+				"columnsTo": ["id"],
+				"entityType": "fks",
+				"name": "dismissed_delegator_paper_conference_id_conference_id_fkey",
+				"nameExplicit": false,
+				"onDelete": "CASCADE",
+				"onUpdate": "NO ACTION",
+				"schema": "public",
+				"schemaTo": "public",
+				"table": "dismissed_delegator_paper",
+				"tableTo": "conference"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"columns": ["delegator_paper_id"],
+				"entityType": "pks",
+				"name": "dismissed_delegator_paper_pkey",
+				"nameExplicit": false,
+				"schema": "public",
+				"table": "dismissed_delegator_paper"
+			}
+		}
+	],
+	"dialect": "postgres",
+	"footprints": [
+		{
+			"reads": ["n|sch|public"],
+			"statementTarget": ["table", "public", "dismissed_delegator_paper"],
+			"statementType": "create_table",
+			"writes": [
+				"s|tbl|public.dismissed_delegator_paper",
+				"n|tbl|public.dismissed_delegator_paper",
+				"e|tbl|public.dismissed_delegator_paper",
+				"n|rel|public.dismissed_delegator_paper",
+				"n|type|public.dismissed_delegator_paper",
+				"n|rel|public.dismissed_delegator_paper_pkey"
+			]
+		},
+		{
+			"reads": [
+				"n|tbl|public.dismissed_delegator_paper",
+				"n|sch|public",
+				"n|tbl|public.conference",
+				"n|sch|public",
+				"n|col|public.dismissed_delegator_paper.conference_id",
+				"n|col|public.conference.id",
+				"e|uniqueness|public.conference.id"
+			],
+			"statementTarget": ["table", "public", "dismissed_delegator_paper"],
+			"statementType": "create_fk",
+			"writes": [
+				"s|fk|public.dismissed_delegator_paper.dismissed_delegator_paper_conference_id_conference_id_fkey",
+				"n|fk|public.dismissed_delegator_paper.dismissed_delegator_paper_conference_id_conference_id_fkey",
+				"e|fk|public.dismissed_delegator_paper.dismissed_delegator_paper_conference_id_conference_id_fkey",
+				"n|con|public.dismissed_delegator_paper.dismissed_delegator_paper_conference_id_conference_id_fkey"
+			]
+		}
+	],
+	"id": "ff0b152a-cff3-43b4-bdf4-b2bde4552ca4",
+	"prevIds": ["636bbbcb-974e-42eb-a000-c8f8478f979d"],
+	"type": "diff",
+	"version": "10"
+}

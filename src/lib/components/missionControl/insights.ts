@@ -1,8 +1,8 @@
-import type { CommitteestatusEnum, VotingmodeEnum } from '#lib/api/rumbleClient/client';
+import type { CommitteeStatusEnum, VotingModeEnum } from '#lib/api/rumbleClient/client';
 import { compareSpeakers } from '#lib/helpers/speakerSort';
 import { getTranslatedCountryNameFromAlpha3Code } from '#lib/utils/nationTranslationHelper.svelte';
 
-export interface InsightRepresentation {
+interface InsightRepresentation {
 	name?: string | null;
 	alpha2Code?: string | null;
 	alpha3Code?: string | null;
@@ -10,7 +10,7 @@ export interface InsightRepresentation {
 	type?: string | null;
 }
 
-export interface InsightSpeaker {
+interface InsightSpeaker {
 	id: string;
 	position: number;
 	overwriteName?: string | null;
@@ -22,7 +22,7 @@ export interface InsightCommittee {
 	id: string;
 	abbreviation: string;
 	name: string;
-	status: CommitteestatusEnum;
+	status: CommitteeStatusEnum;
 	statusUntil: Date;
 	// Set by the chairs: a custom status text and the state of debate
 	statusHeadline?: string | null;
@@ -39,7 +39,7 @@ export interface InsightCommittee {
 	} | null;
 	votingSessions?: Array<{
 		id: string;
-		mode: VotingmodeEnum;
+		mode: VotingModeEnum;
 		voteName?: string | null;
 		createdAt: Date;
 	}> | null;
@@ -116,7 +116,7 @@ export interface InsightPulse {
 
 // Statuses that carry a meaningful countdown worth surfacing on the caucus
 // tile — FORMAL has no "end" the way a caucus/pause/suspension does.
-const TIMED_STATUSES: CommitteestatusEnum[] = [
+const TIMED_STATUSES: CommitteeStatusEnum[] = [
 	'INFORMAL',
 	'MODERATED_INFORMAL',
 	'PAUSE',
@@ -337,7 +337,7 @@ export function buildInsightTiles(
 	return [...committeeTiles(committees), ...(pulse ? pulseTiles(pulse) : [])];
 }
 
-export type TileOf<K extends InsightTile['kind']> = Extract<InsightTile, { kind: K }>;
+type TileOf<K extends InsightTile['kind']> = Extract<InsightTile, { kind: K }>;
 
 function tileGroup<const K extends InsightTile['kind']>(kinds: readonly K[]) {
 	return (tile: InsightTile): tile is TileOf<K> => kinds.some((kind) => kind === tile.kind);

@@ -6,9 +6,17 @@
 		onCreateFresh: () => void;
 		loading?: boolean;
 		isAdmin?: boolean;
+		/** Whether a DELEGATOR is linked, whose conferences are not created here */
+		isLinked?: boolean;
 	}
 
-	let { onPickFile, onCreateFresh, loading = false, isAdmin = false }: Props = $props();
+	let {
+		onPickFile,
+		onCreateFresh,
+		loading = false,
+		isAdmin = false,
+		isLinked = false
+	}: Props = $props();
 
 	let fileInput: HTMLInputElement;
 	let dragActive = $state(false);
@@ -113,6 +121,13 @@
 		<i aria-hidden="true" class="ph-fill ph-cloud-arrow-up"></i>
 		<span>{m.dropJsonHint()}</span>
 	</div>
+
+	{#if isLinked}
+		<div role="note" class="alert alert-info w-full max-w-4xl text-sm">
+			<i aria-hidden="true" class="ph-duotone ph-link"></i>
+			<span>{m.importLinkedNotice()}</span>
+		</div>
+	{/if}
 
 	{#if !isAdmin}
 		<div role="alert" class="alert alert-warning w-full max-w-4xl">

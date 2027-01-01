@@ -126,14 +126,14 @@ function seedSpeakersList(
 	} = {}
 ) {
 	seed(cache, {
-		__typename: 'Speakerslist',
+		__typename: 'SpeakersList',
 		id,
 		isClosed,
 		phase: 'SPEECH',
 		timeLeft: 60,
 		startTimestamp: null,
 		agendaItem: {
-			__typename: 'Agendaitem',
+			__typename: 'AgendaItem',
 			id: `a-${id}`,
 			committee: {
 				__typename: 'Committee',
@@ -143,7 +143,7 @@ function seedSpeakersList(
 			}
 		},
 		speakers: speakers.map((s) => ({
-			__typename: 'Speakeronlist',
+			__typename: 'SpeakerOnList',
 			committeeMemberId: null,
 			conferenceMemberId: null,
 			...s,
@@ -154,10 +154,10 @@ function seedSpeakersList(
 
 /** The list's entries as `id@position`, in link order */
 function speakersOf(cache: Cache, id = 'sl1') {
-	const keys = field(cache, 'Speakerslist', id, 'speakers') as string[];
+	const keys = field(cache, 'SpeakersList', id, 'speakers') as string[];
 	return keys.map((key) => {
-		const speakerId = key.slice('Speakeronlist:'.length);
-		return `${speakerId}@${field(cache, 'Speakeronlist', speakerId, 'position')}`;
+		const speakerId = key.slice('SpeakerOnList:'.length);
+		return `${speakerId}@${field(cache, 'SpeakerOnList', speakerId, 'position')}`;
 	});
 }
 
@@ -179,7 +179,7 @@ function seedConferenceUser(
 	} = {}
 ) {
 	seed(cache, {
-		__typename: 'Conferenceuser',
+		__typename: 'ConferenceUser',
 		id,
 		conferenceId,
 		conferenceUserType,
@@ -187,7 +187,7 @@ function seedConferenceUser(
 		conferenceMemberId,
 		userEmail
 	});
-	rootUsers.push(`Conferenceuser:${id}`);
+	rootUsers.push(`ConferenceUser:${id}`);
 	cache.link('Query', 'findManyConferenceUsers', rootUsers);
 }
 
@@ -215,7 +215,7 @@ describe('optimistic.updateConferenceUser', () => {
 
 	it('clears both member links for a role without one', () => {
 		expect(update({ id: 'u', conferenceUserType: 'CHAIR', committeeMemberId: 'm1' })).toEqual({
-			__typename: 'Conferenceuser',
+			__typename: 'ConferenceUser',
 			id: 'u',
 			conferenceUserType: 'CHAIR',
 			committeeMemberId: null,
@@ -229,7 +229,7 @@ describe('optimistic.updateConferenceUser', () => {
 		const linked = update({ id: 'u', conferenceUserType: 'DELEGATE', committeeMemberId: 'm1' });
 		expect(linked).toMatchObject({
 			committeeMemberId: 'm1',
-			committeeMember: ref('Committeemember', 'm1'),
+			committeeMember: ref('CommitteeMember', 'm1'),
 			conferenceMemberId: null,
 			conferenceMember: null
 		});
@@ -248,7 +248,7 @@ describe('optimistic.updateConferenceUser', () => {
 		});
 		expect(linked).toMatchObject({
 			conferenceMemberId: 'cm1',
-			conferenceMember: ref('Conferencemember', 'cm1'),
+			conferenceMember: ref('ConferenceMember', 'cm1'),
 			committeeMemberId: null,
 			committeeMember: null
 		});
@@ -271,7 +271,7 @@ describe('optimistic.updateConferenceUser', () => {
 describe('presence events', () => {
 	it('inserts an event and mirrors the check-in onto a cached user', () => {
 		const event = run((cache) => {
-			seed(cache, { __typename: 'Conferenceuser', id: 'u1' });
+			seed(cache, { __typename: 'ConferenceUser', id: 'u1' });
 			return optimistic.insertPresenceEvent!(
 				{
 					id: 'e1',
@@ -295,9 +295,9 @@ describe('presence events', () => {
 			timestamp: new Date('2026-01-01T10:00:00.000Z')
 		});
 		run((cache) => {
-			expect(field(cache, 'Conferenceuser', 'u1', 'isCheckedIn')).toBe(true);
-			expect(field(cache, 'Conferenceuser', 'u1', 'currentCommitteeId')).toBe('c1');
-			expect(field(cache, 'Conferenceuser', 'u1', 'currentCheckedInSince')).toEqual(
+			expect(field(cache, 'ConferenceUser', 'u1', 'isCheckedIn')).toBe(true);
+			expect(field(cache, 'ConferenceUser', 'u1', 'currentCommitteeId')).toBe('c1');
+			expect(field(cache, 'ConferenceUser', 'u1', 'currentCheckedInSince')).toEqual(
 				new Date('2026-01-01T10:00:00.000Z')
 			);
 		});
@@ -305,15 +305,15 @@ describe('presence events', () => {
 
 	it('checks a cached user out, and leaves an uncached one alone', () => {
 		run((cache) => {
-			seed(cache, { __typename: 'Conferenceuser', id: 'u1' });
+			seed(cache, { __typename: 'ConferenceUser', id: 'u1' });
 			optimistic.insertPresenceEvent!(
 				{ id: 'e1', conferenceUserId: 'u1', committeeId: 'c1', present: false },
 				cache,
 				info
 			);
-			expect(field(cache, 'Conferenceuser', 'u1', 'isCheckedIn')).toBe(false);
-			expect(field(cache, 'Conferenceuser', 'u1', 'currentCommitteeId')).toBeNull();
-			expect(field(cache, 'Conferenceuser', 'u1', 'currentCheckedInSince')).toBeNull();
+			expect(field(cache, 'ConferenceUser', 'u1', 'isCheckedIn')).toBe(false);
+			expect(field(cache, 'ConferenceUser', 'u1', 'currentCommitteeId')).toBeNull();
+			expect(field(cache, 'ConferenceUser', 'u1', 'currentCheckedInSince')).toBeNull();
 
 			const event = optimistic.insertPresenceEvent!(
 				{ id: 'e2', conferenceUserId: 'u2', committeeId: 'c1', present: true },
@@ -321,7 +321,7 @@ describe('presence events', () => {
 				info
 			);
 			expect(event).toMatchObject({ type: 'MANUAL', note: null, timestamp: NOW });
-			expect(field(cache, 'Conferenceuser', 'u2', 'isCheckedIn')).toBeUndefined();
+			expect(field(cache, 'ConferenceUser', 'u2', 'isCheckedIn')).toBeUndefined();
 		});
 	});
 
@@ -336,7 +336,7 @@ describe('presence events', () => {
 				note: null
 			})
 		).toEqual({
-			__typename: 'Presenceevent',
+			__typename: 'PresenceEvent',
 			id: 'e1',
 			present: true,
 			committeeId: 'c2',
@@ -345,17 +345,17 @@ describe('presence events', () => {
 			note: null
 		});
 		expect(update({ id: 'e1', note: 'x' })).toEqual({
-			__typename: 'Presenceevent',
+			__typename: 'PresenceEvent',
 			id: 'e1',
 			note: 'x'
 		});
-		expect(update({ id: 'e1' })).toEqual({ __typename: 'Presenceevent', id: 'e1' });
+		expect(update({ id: 'e1' })).toEqual({ __typename: 'PresenceEvent', id: 'e1' });
 	});
 
 	it('answers a delete with the cached event, else a placeholder', () => {
 		run((cache) => {
 			seed(cache, {
-				__typename: 'Presenceevent',
+				__typename: 'PresenceEvent',
 				id: 'e1',
 				conferenceUserId: 'u1',
 				committeeId: 'c1',
@@ -365,7 +365,7 @@ describe('presence events', () => {
 				note: null
 			});
 			expect(optimistic.deletePresenceEvent!({ id: 'e1' }, cache, info)).toEqual({
-				__typename: 'Presenceevent',
+				__typename: 'PresenceEvent',
 				id: 'e1',
 				conferenceUserId: 'u1',
 				committeeId: 'c1',
@@ -376,11 +376,11 @@ describe('presence events', () => {
 				rollCallSessionId: null,
 				rollCallSession: null,
 				triggeredBy: null,
-				conferenceUser: ref('Conferenceuser', 'u1'),
+				conferenceUser: ref('ConferenceUser', 'u1'),
 				committee: ref('Committee', 'c1')
 			});
 			expect(optimistic.deletePresenceEvent!({ id: 'e9' }, cache, info)).toEqual({
-				__typename: 'Presenceevent',
+				__typename: 'PresenceEvent',
 				id: 'e9',
 				conferenceUserId: 'unknown',
 				committeeId: 'unknown',
@@ -391,7 +391,7 @@ describe('presence events', () => {
 				rollCallSessionId: null,
 				rollCallSession: null,
 				triggeredBy: null,
-				conferenceUser: ref('Conferenceuser', 'unknown'),
+				conferenceUser: ref('ConferenceUser', 'unknown'),
 				committee: ref('Committee', 'unknown')
 			});
 		});
@@ -399,20 +399,20 @@ describe('presence events', () => {
 
 	function seedEventLists(cache: Cache) {
 		seed(cache, {
-			__typename: 'Presenceevent',
+			__typename: 'PresenceEvent',
 			id: 'e1',
 			conferenceUserId: 'u1',
 			committeeId: 'c1'
 		});
 		seed(cache, {
-			__typename: 'Conferenceuser',
+			__typename: 'ConferenceUser',
 			id: 'u1',
-			presenceEvents: [ref('Presenceevent', 'e1'), ref('Presenceevent', 'e2')]
+			presenceEvents: [ref('PresenceEvent', 'e1'), ref('PresenceEvent', 'e2')]
 		});
 		seed(cache, {
 			__typename: 'Committee',
 			id: 'c1',
-			presenceEvents: [ref('Presenceevent', 'e1')]
+			presenceEvents: [ref('PresenceEvent', 'e1')]
 		});
 	}
 
@@ -425,9 +425,9 @@ describe('presence events', () => {
 				cache,
 				info
 			);
-			expect(field(cache, 'Conferenceuser', 'u1', 'presenceEvents')).toEqual(['Presenceevent:e2']);
+			expect(field(cache, 'ConferenceUser', 'u1', 'presenceEvents')).toEqual(['PresenceEvent:e2']);
 			expect(field(cache, 'Committee', 'c1', 'presenceEvents')).toEqual([]);
-			expect(field(cache, 'Presenceevent', 'e1', 'committeeId')).toBeUndefined();
+			expect(field(cache, 'PresenceEvent', 'e1', 'committeeId')).toBeUndefined();
 		});
 	});
 
@@ -440,7 +440,7 @@ describe('presence events', () => {
 				cache,
 				info
 			);
-			expect(field(cache, 'Conferenceuser', 'u1', 'presenceEvents')).toEqual(['Presenceevent:e2']);
+			expect(field(cache, 'ConferenceUser', 'u1', 'presenceEvents')).toEqual(['PresenceEvent:e2']);
 			expect(field(cache, 'Committee', 'c1', 'presenceEvents')).toEqual([]);
 
 			// Neither knows the lists: the event is only dropped
@@ -450,7 +450,7 @@ describe('presence events', () => {
 				cache,
 				info
 			);
-			expect(field(cache, 'Conferenceuser', 'u1', 'presenceEvents')).toEqual(['Presenceevent:e2']);
+			expect(field(cache, 'ConferenceUser', 'u1', 'presenceEvents')).toEqual(['PresenceEvent:e2']);
 
 			// No result, nothing to do
 			updates.Mutation!.deletePresenceEvent!({ deletePresenceEvent: null }, {}, cache, info);
@@ -467,14 +467,14 @@ describe('presence events', () => {
 				info
 			);
 			updates.Mutation!.insertPresenceEvent!({ insertPresenceEvent: null }, {}, cache, info);
-			expect(field(cache, 'Conferenceuser', 'u1', 'presenceEvents')).toEqual([
-				'Presenceevent:e1',
-				'Presenceevent:e2',
-				'Presenceevent:e3'
+			expect(field(cache, 'ConferenceUser', 'u1', 'presenceEvents')).toEqual([
+				'PresenceEvent:e1',
+				'PresenceEvent:e2',
+				'PresenceEvent:e3'
 			]);
 			expect(field(cache, 'Committee', 'c1', 'presenceEvents')).toEqual([
-				'Presenceevent:e1',
-				'Presenceevent:e3'
+				'PresenceEvent:e1',
+				'PresenceEvent:e3'
 			]);
 		});
 	});
@@ -483,7 +483,7 @@ describe('presence events', () => {
 describe('NSA scans', () => {
 	function seedNsa(cache: Cache) {
 		seed(cache, {
-			__typename: 'Conferenceuser',
+			__typename: 'ConferenceUser',
 			id: 'nsa1',
 			isCheckedIn: false,
 			currentCommitteeId: null
@@ -504,9 +504,9 @@ describe('NSA scans', () => {
 				type: 'NSA_SCAN',
 				timestamp: NOW
 			});
-			expect(field(cache, 'Conferenceuser', 'nsa1', 'isCheckedIn')).toBe(true);
-			expect(field(cache, 'Conferenceuser', 'nsa1', 'currentCommitteeId')).toBe('c1');
-			expect(field(cache, 'Conferenceuser', 'nsa1', 'currentCheckedInSince')).toEqual(NOW);
+			expect(field(cache, 'ConferenceUser', 'nsa1', 'isCheckedIn')).toBe(true);
+			expect(field(cache, 'ConferenceUser', 'nsa1', 'currentCommitteeId')).toBe('c1');
+			expect(field(cache, 'ConferenceUser', 'nsa1', 'currentCheckedInSince')).toEqual(NOW);
 		});
 	});
 
@@ -524,8 +524,8 @@ describe('NSA scans', () => {
 				info
 			);
 			expect(event).toMatchObject({ present: false, conferenceUserId: 'nsa1' });
-			expect(field(cache, 'Conferenceuser', 'nsa1', 'isCheckedIn')).toBe(false);
-			expect(field(cache, 'Conferenceuser', 'nsa1', 'currentCommitteeId')).toBeNull();
+			expect(field(cache, 'ConferenceUser', 'nsa1', 'isCheckedIn')).toBe(false);
+			expect(field(cache, 'ConferenceUser', 'nsa1', 'currentCommitteeId')).toBeNull();
 		});
 	});
 
@@ -538,7 +538,7 @@ describe('NSA scans', () => {
 			);
 			expect(unknown).toMatchObject({
 				conferenceUserId: 'pending-e1',
-				conferenceUser: ref('Conferenceuser', 'pending-e1')
+				conferenceUser: ref('ConferenceUser', 'pending-e1')
 			});
 			const unnamed = optimistic.recordNsaCheckOut!({ id: 'e2', committeeId: 'c1' }, cache, info);
 			expect(unnamed).toMatchObject({ conferenceUserId: 'pending-e2' });
@@ -604,7 +604,7 @@ describe('created entities', () => {
 		);
 		expect(full).toMatchObject({
 			creatorCommitteeMemberId: 'm1',
-			creatorCommitteeMember: ref('Committeemember', 'm1'),
+			creatorCommitteeMember: ref('CommitteeMember', 'm1'),
 			status: 'DRAFT',
 			title: 'On peace'
 		});
@@ -638,7 +638,7 @@ describe('created entities', () => {
 			clauseId: 'cl1',
 			visibility: 'CHAIRS',
 			parentCommentId: 'rc1',
-			parent: ref('Resolutioncomment', 'rc1')
+			parent: ref('ResolutionComment', 'rc1')
 		});
 		const root = optimistic.createResolutionComment!(
 			{ id: 'rc1', paperId: 'p1', content: 'Hm' },
@@ -675,7 +675,7 @@ describe('optimistic.addSpeakerOnList', () => {
 		run((cache) => {
 			seedSpeakersList(cache, { speakers: [{ id: 's0', position: 0 }] });
 			seed(cache, {
-				__typename: 'Committeemember',
+				__typename: 'CommitteeMember',
 				id: 'm1',
 				representation: representation('r1')
 			});
@@ -725,7 +725,7 @@ describe('optimistic.addSpeakerOnList', () => {
 		run((cache) => {
 			const result = add(cache, { id: 's1', speakersListId: 'sl9', committeeMemberId: 'm1' });
 			expect(result).toMatchObject({ position: 0, committeeMember: null });
-			expect(field(cache, 'Speakerslist', 'sl9', 'speakers')).toBeUndefined();
+			expect(field(cache, 'SpeakersList', 'sl9', 'speakers')).toBeUndefined();
 		});
 	});
 });
@@ -815,11 +815,11 @@ describe('self speaker entries', () => {
 			expect(
 				optimistic.selfRemoveFromSpeakersList!({ speakersListId: 'sl1' }, cache, info)
 			).toEqual({
-				__typename: 'Speakerslist',
+				__typename: 'SpeakersList',
 				id: 'sl1',
 				speakers: [
-					{ __typename: 'Speakeronlist', id: 's0', position: 0 },
-					{ __typename: 'Speakeronlist', id: 's2', position: 1 }
+					{ __typename: 'SpeakerOnList', id: 's0', position: 0 },
+					{ __typename: 'SpeakerOnList', id: 's2', position: 1 }
 				]
 			});
 			updates.Mutation!.selfRemoveFromSpeakersList!({}, { speakersListId: 'sl1' }, cache, info);
@@ -868,7 +868,7 @@ describe('speaker removal and moves', () => {
 		run((cache) => {
 			seedSpeakersList(cache, { speakers: threeSpeakers });
 			expect(move(cache, 's0', 2)).toEqual({
-				__typename: 'Speakeronlist',
+				__typename: 'SpeakerOnList',
 				id: 's0',
 				position: 2,
 				speakersListId: 'sl1'
@@ -890,7 +890,7 @@ describe('speaker removal and moves', () => {
 	it('moves nothing in place or without the entry and its list', () => {
 		run((cache) => {
 			expect(move(cache, 's0', 1)).toBeNull();
-			seed(cache, { __typename: 'Speakeronlist', id: 'lost', speakersListId: 'sl9', position: 0 });
+			seed(cache, { __typename: 'SpeakerOnList', id: 'lost', speakersListId: 'sl9', position: 0 });
 			expect(move(cache, 'lost', 1)).toBeNull();
 			seedSpeakersList(cache, { speakers: threeSpeakers });
 			expect(move(cache, 's1', 1)).toBeNull();
@@ -901,11 +901,11 @@ describe('speaker removal and moves', () => {
 		run((cache) => {
 			seedSpeakersList(cache, { speakers: threeSpeakers });
 			expect(optimistic.removeSpeakerOnList!({ speakerOnListId: 's0' }, cache, info)).toEqual({
-				__typename: 'Speakerslist',
+				__typename: 'SpeakersList',
 				id: 'sl1',
 				speakers: [
-					{ __typename: 'Speakeronlist', id: 's1', position: 0 },
-					{ __typename: 'Speakeronlist', id: 's2', position: 1 }
+					{ __typename: 'SpeakerOnList', id: 's1', position: 0 },
+					{ __typename: 'SpeakerOnList', id: 's2', position: 1 }
 				]
 			});
 			updates.Mutation!.removeSpeakerOnList!({}, { speakerOnListId: 's0' }, cache, info);
@@ -962,7 +962,7 @@ describe('updates.addSpeakerOnList', () => {
 
 describe('optimistic.updateSpeakersList', () => {
 	const seedTimer = (cache: Cache, timer: Data) =>
-		seed(cache, { __typename: 'Speakerslist', id: 'sl1', ...timer });
+		seed(cache, { __typename: 'SpeakersList', id: 'sl1', ...timer });
 	const update = (cache: Cache, args: Data) =>
 		optimistic.updateSpeakersList!({ id: 'sl1', ...args }, cache, info) as Data;
 	const running = {
@@ -977,7 +977,7 @@ describe('optimistic.updateSpeakersList', () => {
 			expect(
 				update(cache, { timeLeft: 30, startTimestamp: '2026-01-01T11:59:00.000Z', isClosed: true })
 			).toEqual({
-				__typename: 'Speakerslist',
+				__typename: 'SpeakersList',
 				id: 'sl1',
 				isClosed: true,
 				timeLeft: 30,
@@ -991,7 +991,7 @@ describe('optimistic.updateSpeakersList', () => {
 		run((cache) => {
 			seedTimer(cache, running);
 			expect(update(cache, { speakingTime: 90 })).toEqual({
-				__typename: 'Speakerslist',
+				__typename: 'SpeakersList',
 				id: 'sl1',
 				speakingTime: 90
 			});
@@ -1030,7 +1030,7 @@ describe('optimistic.updateSpeakersList', () => {
 		run = makeCacheRunner();
 		run((cache) => {
 			const stopped = update(cache, { stopTimer: true });
-			expect(stopped).toEqual({ __typename: 'Speakerslist', id: 'sl1', startTimestamp: null });
+			expect(stopped).toEqual({ __typename: 'SpeakersList', id: 'sl1', startTimestamp: null });
 		});
 	});
 
@@ -1089,9 +1089,9 @@ describe('voting sessions', () => {
 				info
 			);
 			expect(field(cache, 'Committee', 'c1', 'activeVotingSessionId')).toBe('v1');
-			expect(field(cache, 'Committee', 'c1', 'activeVotingSession')).toBe('Votingsession:v1');
-			expect(field(cache, 'Votingsession', 'v1', 'voteName')).toBeNull();
-			expect(field(cache, 'Votingsession', 'v1', 'deviceVotingStartedAt')).toBeNull();
+			expect(field(cache, 'Committee', 'c1', 'activeVotingSession')).toBe('VotingSession:v1');
+			expect(field(cache, 'VotingSession', 'v1', 'voteName')).toBeNull();
+			expect(field(cache, 'VotingSession', 'v1', 'deviceVotingStartedAt')).toBeNull();
 
 			updates.Mutation!.startVotingSession!(
 				{
@@ -1111,24 +1111,24 @@ describe('voting sessions', () => {
 				cache,
 				info
 			);
-			expect(field(cache, 'Votingsession', 'v2', 'voteName')).toBe('Res 2');
-			expect(field(cache, 'Votingsession', 'v2', 'deviceVotingStartedAt')).toBe(
+			expect(field(cache, 'VotingSession', 'v2', 'voteName')).toBe('Res 2');
+			expect(field(cache, 'VotingSession', 'v2', 'deviceVotingStartedAt')).toBe(
 				'2026-01-01T11:00:00.000Z'
 			);
-			expect(field(cache, 'Votingsession', 'v2', 'deviceVotingWindowSeconds')).toBe(30);
+			expect(field(cache, 'VotingSession', 'v2', 'deviceVotingWindowSeconds')).toBe(30);
 		});
 	});
 
 	function seedVotes(cache: Cache) {
 		seed(cache, {
-			__typename: 'Votingsession',
+			__typename: 'VotingSession',
 			id: 'vs1',
-			votes: [{ __typename: 'Votingvote', id: 'old', committeeMemberId: 'm1' }]
+			votes: [{ __typename: 'VotingVote', id: 'old', committeeMemberId: 'm1' }]
 		});
 		seed(cache, {
-			__typename: 'Committeemember',
+			__typename: 'CommitteeMember',
 			id: 'm1',
-			votingVotes: [ref('Votingvote', 'old')]
+			votingVotes: [ref('VotingVote', 'old')]
 		});
 	}
 	const voteArgs = { sessionId: 'vs1', committeeMemberId: 'm1', vote: 'PRO' };
@@ -1152,17 +1152,17 @@ describe('voting sessions', () => {
 				cache,
 				info
 			);
-			expect(field(cache, 'Votingsession', 'vs1', 'votes')).toEqual(['Votingvote:old']);
+			expect(field(cache, 'VotingSession', 'vs1', 'votes')).toEqual(['VotingVote:old']);
 
-			seed(cache, { __typename: 'Votingvote', id: 'new', committeeMemberId: 'm1' });
+			seed(cache, { __typename: 'VotingVote', id: 'new', committeeMemberId: 'm1' });
 			updates.Mutation!.setVoteForMember!(
 				{ setVoteForMember: { id: 'new' } },
 				voteArgs,
 				cache,
 				info
 			);
-			expect(field(cache, 'Votingsession', 'vs1', 'votes')).toEqual(['Votingvote:new']);
-			expect(field(cache, 'Committeemember', 'm1', 'votingVotes')).toEqual(['Votingvote:new']);
+			expect(field(cache, 'VotingSession', 'vs1', 'votes')).toEqual(['VotingVote:new']);
+			expect(field(cache, 'CommitteeMember', 'm1', 'votingVotes')).toEqual(['VotingVote:new']);
 		});
 	});
 
@@ -1174,8 +1174,8 @@ describe('voting sessions', () => {
 				cache,
 				info
 			);
-			expect(field(cache, 'Votingsession', 'vs1', 'votes')).toEqual(['Votingvote:first']);
-			expect(field(cache, 'Committeemember', 'm1', 'votingVotes')).toEqual(['Votingvote:first']);
+			expect(field(cache, 'VotingSession', 'vs1', 'votes')).toEqual(['VotingVote:first']);
+			expect(field(cache, 'CommitteeMember', 'm1', 'votingVotes')).toEqual(['VotingVote:first']);
 		});
 	});
 });
@@ -1188,8 +1188,8 @@ describe('list maintenance', () => {
 	it('adds a created entity to every cached variant of its parent list', () => {
 		run((cache) => {
 			const committee = ref('Committee', 'c1');
-			cache.link(committee, 'agendaItems', { where: 'a' }, ['Agendaitem:a0']);
-			cache.link(committee, 'agendaItems', { where: 'b' }, ['Agendaitem:a0', 'Agendaitem:a1']);
+			cache.link(committee, 'agendaItems', { where: 'a' }, ['AgendaItem:a0']);
+			cache.link(committee, 'agendaItems', { where: 'b' }, ['AgendaItem:a0', 'AgendaItem:a1']);
 			cache.link(committee, 'agendaItems', { where: 'c' }, null);
 			updates.Mutation!.createAgendaItem!(
 				{ createAgendaItem: { id: 'a1' } },
@@ -1199,12 +1199,12 @@ describe('list maintenance', () => {
 			);
 			updates.Mutation!.createAgendaItem!({ createAgendaItem: null }, {}, cache, info);
 			expect(cache.resolve(committee, 'agendaItems', { where: 'a' })).toEqual([
-				'Agendaitem:a0',
-				'Agendaitem:a1'
+				'AgendaItem:a0',
+				'AgendaItem:a1'
 			]);
 			expect(cache.resolve(committee, 'agendaItems', { where: 'b' })).toEqual([
-				'Agendaitem:a0',
-				'Agendaitem:a1'
+				'AgendaItem:a0',
+				'AgendaItem:a1'
 			]);
 			expect(cache.resolve(committee, 'agendaItems', { where: 'c' })).toBeNull();
 		});
@@ -1232,7 +1232,7 @@ describe('list maintenance', () => {
 				info
 			);
 			updates.Mutation!.createResolutionPaper!({ createResolutionPaper: null }, {}, cache, info);
-			expect(field(cache, 'Committee', 'c1', 'resolutionPapers')).toEqual(['Resolutionpaper:p1']);
+			expect(field(cache, 'Committee', 'c1', 'resolutionPapers')).toEqual(['ResolutionPaper:p1']);
 
 			const comment = (id: string, parentCommentId: string | null = null) =>
 				updates.Mutation!.createResolutionComment!(
@@ -1249,12 +1249,12 @@ describe('list maintenance', () => {
 				cache,
 				info
 			);
-			expect(field(cache, 'Resolutionpaper', 'p1', 'comments')).toEqual([
-				'Resolutioncomment:rc1',
-				'Resolutioncomment:rc2'
+			expect(field(cache, 'ResolutionPaper', 'p1', 'comments')).toEqual([
+				'ResolutionComment:rc1',
+				'ResolutionComment:rc2'
 			]);
-			expect(field(cache, 'Resolutioncomment', 'rc1', 'replies')).toEqual([
-				'Resolutioncomment:rc2'
+			expect(field(cache, 'ResolutionComment', 'rc1', 'replies')).toEqual([
+				'ResolutionComment:rc2'
 			]);
 		});
 	});
@@ -1262,11 +1262,11 @@ describe('list maintenance', () => {
 	it('keeps one operative clause vote per clause', () => {
 		run((cache) => {
 			seed(cache, {
-				__typename: 'Resolutionpaper',
+				__typename: 'ResolutionPaper',
 				id: 'p1',
 				operativeClauseVotes: [
-					{ __typename: 'Operativeclausevote', id: 'ocv1', clauseId: 'cl1' },
-					{ __typename: 'Operativeclausevote', id: 'ocv2', clauseId: 'cl2' }
+					{ __typename: 'OperativeClauseVote', id: 'ocv1', clauseId: 'cl1' },
+					{ __typename: 'OperativeClauseVote', id: 'ocv2', clauseId: 'cl2' }
 				]
 			});
 			const link = (id: string, clauseId: string) =>
@@ -1277,9 +1277,9 @@ describe('list maintenance', () => {
 					info
 				);
 			link('ocv1', 'cl1');
-			expect(field(cache, 'Resolutionpaper', 'p1', 'operativeClauseVotes')).toEqual([
-				'Operativeclausevote:ocv1',
-				'Operativeclausevote:ocv2'
+			expect(field(cache, 'ResolutionPaper', 'p1', 'operativeClauseVotes')).toEqual([
+				'OperativeClauseVote:ocv1',
+				'OperativeClauseVote:ocv2'
 			]);
 			link('ocv3', 'cl1');
 			updates.Mutation!.linkOperativeClauseVote!(
@@ -1288,11 +1288,11 @@ describe('list maintenance', () => {
 				cache,
 				info
 			);
-			expect(field(cache, 'Resolutionpaper', 'p1', 'operativeClauseVotes')).toEqual([
-				'Operativeclausevote:ocv2',
-				'Operativeclausevote:ocv3'
+			expect(field(cache, 'ResolutionPaper', 'p1', 'operativeClauseVotes')).toEqual([
+				'OperativeClauseVote:ocv2',
+				'OperativeClauseVote:ocv3'
 			]);
-			expect(field(cache, 'Operativeclausevote', 'ocv1', 'clauseId')).toBeUndefined();
+			expect(field(cache, 'OperativeClauseVote', 'ocv1', 'clauseId')).toBeUndefined();
 
 			updates.Mutation!.unlinkOperativeClauseVote!(
 				{},
@@ -1300,8 +1300,8 @@ describe('list maintenance', () => {
 				cache,
 				info
 			);
-			expect(field(cache, 'Resolutionpaper', 'p1', 'operativeClauseVotes')).toEqual([
-				'Operativeclausevote:ocv3'
+			expect(field(cache, 'ResolutionPaper', 'p1', 'operativeClauseVotes')).toEqual([
+				'OperativeClauseVote:ocv3'
 			]);
 		});
 	});
@@ -1350,7 +1350,7 @@ describe('amendments', () => {
 		run((cache) => {
 			seedAmendmentLists(cache);
 			seed(cache, {
-				__typename: 'Committeemember',
+				__typename: 'CommitteeMember',
 				id: 'm1',
 				representation: representation('r1')
 			});
@@ -1371,7 +1371,7 @@ describe('amendments', () => {
 			) as Data;
 			expect(created).toMatchObject({
 				proposerCommitteeMemberId: 'm1',
-				proposer: ref('Committeemember', 'm1'),
+				proposer: ref('CommitteeMember', 'm1'),
 				type: 'ADD',
 				status: 'SUBMITTED',
 				targetClauseId: 'cl1',
@@ -1392,7 +1392,7 @@ describe('amendments', () => {
 
 	it('takes a delegate’s own seat as the proposer', () => {
 		run((cache) => {
-			seed(cache, { __typename: 'Resolutionpaper', id: 'p1', committeeId: 'c1' });
+			seed(cache, { __typename: 'ResolutionPaper', id: 'p1', committeeId: 'c1' });
 			seed(cache, { __typename: 'Committee', id: 'c1', conferenceId: 'conf1' });
 			seedConferenceUser(cache);
 			const created = optimistic.createAmendment!(
@@ -1424,7 +1424,7 @@ describe('amendments', () => {
 				sponsors: []
 			});
 
-			seed(cache, { __typename: 'Resolutionpaper', id: 'p1', committeeId: 'c1' });
+			seed(cache, { __typename: 'ResolutionPaper', id: 'p1', committeeId: 'c1' });
 			const noSelf = optimistic.createAmendment!(
 				{ id: 'am2', paperId: 'p1', type: 'ADD' },
 				cache,
@@ -1446,7 +1446,7 @@ describe('amendments', () => {
 			);
 			expect(field(cache, 'Amendment', 'am1', 'status')).toBe('PENDING');
 			expect(field(cache, 'Amendment', 'am1', 'newContent')).toBe('x');
-			expect(field(cache, 'Resolutionpaper', 'p1', 'amendments')).toEqual(['Amendment:am1']);
+			expect(field(cache, 'ResolutionPaper', 'p1', 'amendments')).toEqual(['Amendment:am1']);
 			expect(cache.resolve('Query', 'amendments', forPaper('p1'))).toEqual(['Amendment:am1']);
 		});
 	});
@@ -1457,25 +1457,25 @@ describe('amendments', () => {
 				__typename: 'Amendment',
 				id: 'am1',
 				sponsors: [
-					{ __typename: 'Amendmentsponsor', id: 'sp1', amendmentId: 'am1' },
-					{ __typename: 'Amendmentsponsor', id: 'sp2', amendmentId: 'am1' }
+					{ __typename: 'AmendmentSponsor', id: 'sp1', amendmentId: 'am1' },
+					{ __typename: 'AmendmentSponsor', id: 'sp2', amendmentId: 'am1' }
 				]
 			});
 			cache.link('Query', 'amendmentSponsors', forAmendment('am1'), [
-				'Amendmentsponsor:sp1',
-				'Amendmentsponsor:sp2'
+				'AmendmentSponsor:sp1',
+				'AmendmentSponsor:sp2'
 			]);
-			cache.link('Query', 'amendmentSponsors', forAmendment('am2'), ['Amendmentsponsor:sp3']);
+			cache.link('Query', 'amendmentSponsors', forAmendment('am2'), ['AmendmentSponsor:sp3']);
 			updates.Mutation!.removeAmendmentSponsor!({}, { id: 'sp1' }, cache, info);
 			updates.Mutation!.removeAmendmentSponsor!({}, { id: 'unknown' }, cache, info);
-			expect(field(cache, 'Amendment', 'am1', 'sponsors')).toEqual(['Amendmentsponsor:sp2']);
+			expect(field(cache, 'Amendment', 'am1', 'sponsors')).toEqual(['AmendmentSponsor:sp2']);
 			expect(cache.resolve('Query', 'amendmentSponsors', forAmendment('am1'))).toEqual([
-				'Amendmentsponsor:sp2'
+				'AmendmentSponsor:sp2'
 			]);
 			expect(cache.resolve('Query', 'amendmentSponsors', forAmendment('am2'))).toEqual([
-				'Amendmentsponsor:sp3'
+				'AmendmentSponsor:sp3'
 			]);
-			expect(field(cache, 'Amendmentsponsor', 'sp1', 'amendmentId')).toBeUndefined();
+			expect(field(cache, 'AmendmentSponsor', 'sp1', 'amendmentId')).toBeUndefined();
 		});
 	});
 });

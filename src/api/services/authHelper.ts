@@ -1,7 +1,6 @@
 import type { Context } from '#api/context';
 import { ADMIN_DOMAIN_WHITELIST, ADMIN_EMAIL_WHITELIST } from '$app/env/private';
-import { GraphQLError } from 'graphql';
-import { sql } from 'drizzle-orm';
+import { RumbleError } from '@m1212e/rumble/error';
 
 function isAdminEmail(email: string) {
 	const whitelistEmails = ADMIN_EMAIL_WHITELIST.split(',').filter(Boolean);
@@ -12,14 +11,14 @@ function isAdminEmail(email: string) {
 }
 
 /** A filter no row matches, for a rule that grants nothing. */
-const NO_ROWS = { RAW: sql`false` };
+const NO_ROWS = { id: { isNull: true as const } };
 
 /**
  * A filter every row matches, for a global admin. Not `{}`: inside an `OR` (the paper's update
  * rule) an empty filter is dropped rather than counted as true, which left global admins matching
  * nothing.
  */
-const ANY_ROW = { RAW: sql`true` };
+const ANY_ROW = { id: { isNotNull: true as const } };
 
 /**
  * The signed-in person's user id. The linked DELEGATOR calls without a session, so a rule that
@@ -71,8 +70,8 @@ export function isGlobalAdminPerson(ctx: Context) {
  *    session type).
  *  - As the read-only enforcement boundary itself: `kioskWriteGuard.ts`
  *    rejects every GraphQL *mutation* for a device-flow session except a
- *    short explicit allowlist, at the transport layer, before any resolver
- *    or ability rule runs. That's deliberately a single, structural choke
+ *    short explicit allowlist, in front of every mutation's resolver
+ *    (`rumble.ts`), before it or any ability rule runs. That's deliberately a single, structural choke
  *    point rather than something threaded through every write-side ability
  *    helper (isGlobalAdmin, isTeamInConference, isAdminInConference, isAdmin,
  *    …) — a mutation resolver that writes straight through `db`/`tx` without
@@ -117,19 +116,34 @@ export function isTeamInConference(ctx: Context) {
 	};
 }
 
+interface PairedDisplays {
+	displayDevices: {
+		id: string;
+		secretHash: string;
+		revoked: boolean;
+		provisionedByUserId: string;
+	};
+}
+
+/** Spelled out, as the inferred type would hold undefined keys, which rumble refuses in a filter. */
+type ConferenceFilter =
+	| ReturnType<typeof isParticipant>
+	| PairedDisplays
+	| (PairedDisplays & { users: ReturnType<typeof staffMembership> });
+
 /**
  * Who may read a conference: its participants, or a kiosk session (read-only, see
  * `isDisplayKiosk`). A kiosk reads only the conference of its own display (`ownDisplay`), paired
  * by the signed-in person, so neither a stolen Pi nor a device-flow token reads anything else.
  */
-export function readableConference(ctx: Context) {
+export function readableConference(ctx: Context): ConferenceFilter {
 	if (!isDisplayKiosk(ctx)) return isParticipant(ctx);
 	const userId = sessionUserId(ctx);
 	const display = ownDisplay(ctx);
 	if (!userId || !display) return NO_ROWS;
 	// This one display, while it holds its secret and isn't revoked: revoking a display or resetting
 	// its pairing cuts it off at once, also on live queries, as the filter runs on every query
-	const paired = {
+	const paired: PairedDisplays = {
 		displayDevices: { ...display, revoked: false, provisionedByUserId: userId }
 	};
 	// Displays are set up by staff, never by delegates: a global admin, or the conference's team.
@@ -204,7 +218,7 @@ export function committeeMemberForPaper(
 	committeePredicates: Record<string, unknown> = {}
 ) {
 	const user = ctx.mustBeLoggedIn();
-	if (!user.email) throw new GraphQLError('User email required');
+	if (!user.email) throw new RumbleError('User email required');
 	return {
 		userEmail: user.email,
 		committeeMember: {
@@ -218,7 +232,7 @@ export function committeeMemberForPaper(
 
 export function isAmendmentProposer(ctx: Context) {
 	const user = ctx.mustBeLoggedIn();
-	if (!user.email) throw new GraphQLError('User email required');
+	if (!user.email) throw new RumbleError('User email required');
 	return {
 		proposer: {
 			users: { userEmail: user.email }
@@ -259,5 +273,5 @@ export const SYNCED_CONFERENCE = { managedByDelegator: true } as const;
  * nothing to anybody else.
  */
 export function linkedDelegator<R>(grant: R) {
-	return (ctx: Context) => (isLinkedDelegator(ctx) ? grant : undefined);
+	return ({ context }: { context: Context }) => (isLinkedDelegator(context) ? grant : undefined);
 }

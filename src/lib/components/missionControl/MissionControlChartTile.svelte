@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages';
 	import { translateRegionalGroupEnum } from '#lib/utils/enumTranslationHelper';
-	import type { RegionalgroupEnum } from '#lib/api/rumbleClient/client';
+	import type { RegionalGroupEnum } from '#lib/api/rumbleClient/client';
 	import MissionControlTile from './MissionControlTile.svelte';
 	import MissionControlChart from './MissionControlChart.svelte';
 	import type { ChartTile } from './insights';
@@ -62,7 +62,7 @@
 						.map((e) =>
 							timeSlice(
 								e.group,
-								translateRegionalGroupEnum(e.group as RegionalgroupEnum) || m.unknown(),
+								translateRegionalGroupEnum(e.group as RegionalGroupEnum) || m.unknown(),
 								e.totalSeconds
 							)
 						)

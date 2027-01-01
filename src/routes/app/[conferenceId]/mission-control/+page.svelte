@@ -52,7 +52,7 @@
 	const pulse = livePulse(page.params.conferenceId!, browserTimezone());
 	const adoptingCommittee = $derived(adoptingCommitteeOf(conference?.committees ?? []));
 
-	const conferenceUsers = await client.liveQuery.conferenceUsers({
+	const conferenceUsers = await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				conference: { id: { eq: page.params.conferenceId } },

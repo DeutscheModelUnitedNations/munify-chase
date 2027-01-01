@@ -1,4 +1,4 @@
-import type { ConferenceusertypeEnum } from '#lib/api/rumbleClient/client';
+import type { ConferenceUserTypeEnum } from '#lib/api/rumbleClient/client';
 
 export type LauncherStatus = 'upcoming' | 'active' | 'past';
 export type LauncherBadge = 'ADMIN' | 'CHAIR' | 'DELEGATE' | 'SPECTATOR';
@@ -16,14 +16,14 @@ export function deriveStatus(
 	return 'active';
 }
 
-const BADGES: Partial<Record<ConferenceusertypeEnum, LauncherBadge>> = {
+const BADGES: Partial<Record<ConferenceUserTypeEnum, LauncherBadge>> = {
 	ADMIN: 'ADMIN',
 	TEAM: 'CHAIR',
 	SPECTATOR: 'SPECTATOR'
 };
 
 /** Delegates and non-state actors, and any type a newer server adds, launch as delegates */
-export function badgeFor(type: ConferenceusertypeEnum): LauncherBadge {
+export function badgeFor(type: ConferenceUserTypeEnum): LauncherBadge {
 	return BADGES[type] ?? 'DELEGATE';
 }
 

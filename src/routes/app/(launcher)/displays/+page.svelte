@@ -50,7 +50,7 @@
 	const myConferenceRoles =
 		isGlobalAdminUser || isKioskUser
 			? []
-			: await client.liveQuery.conferenceUsers({
+			: await client.subscribe.conferenceUsers({
 					__args: { where: { user: { id: { eq: user.id } } } },
 					id: true,
 					conferenceId: true,
@@ -129,7 +129,7 @@
 	// priority branch in conference.ts/committee.ts and shouldn't be
 	// exercised from this admin-facing page at all.
 	const devices = authorized
-		? await client.liveQuery.displayDevices({
+		? await client.subscribe.displayDevices({
 				// Without an explicit orderBy, Postgres makes no row-order
 				// guarantee at all — it was drifting on every revoke/restore
 				// because that UPDATE moves the row to a new physical version.
@@ -155,7 +155,7 @@
 		: null;
 
 	const conferences = authorized
-		? await client.liveQuery.conferences({
+		? await client.subscribe.conferences({
 				id: true,
 				title: true,
 				committees: { id: true, name: true, abbreviation: true }

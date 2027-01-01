@@ -1,74 +1,65 @@
 import { db, schema } from '#api/db/db';
-import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
-import { isTeamInConference, readableInConference } from '#api/services/authHelper';
-import { assertFindFirstExists } from '@m1212e/rumble';
-import { nanoidValidation } from '#lib/helpers/nanoid';
+import { r, pubsub as rumblePubsub } from '#api/rumble';
+import { readableInConference, isTeamInConference } from '#api/services/authHelper';
+import { chosenId } from '#lib/helpers/nanoid';
 import { assertChairsPaper } from './helpers/paperAccess';
+import { assertVotingSessionOf } from './helpers/scopedLookups';
 
-abilityBuilder.operativeClauseVote.allow('read').when((ctx) => {
+r.abilities.operativeClauseVote.allow('read').when(({ context: ctx }) => {
 	return { where: { paper: { committee: readableInConference(ctx) } } };
 });
 
-abilityBuilder.operativeClauseVote.allow(['update', 'delete']).when((ctx) => {
+r.abilities.operativeClauseVote.allow(['update', 'delete']).when(({ context: ctx }) => {
 	return { where: { paper: { committee: isTeamInConference(ctx) } } };
 });
 
-const ref = object({ table: 'operativeClauseVote' });
-query({ table: 'operativeClauseVote' });
+const ref = r.implementObject({ table: 'operativeClauseVote' });
+r.implementQuery({ table: 'operativeClauseVote' });
 const pubsub = rumblePubsub({ table: 'operativeClauseVote' });
 
-schemaBuilder.mutationFields((t) => ({
-	linkOperativeClauseVote: t.drizzleField({
-		type: ref,
-		args: {
-			id: t.arg.id().validate(nanoidValidation),
-			paperId: t.arg.id({ required: true }),
-			clauseId: t.arg.string({ required: true }),
-			votingSessionId: t.arg.id({ required: true })
-		},
-		resolve: async (query, _root, args, ctx) => {
-			await assertChairsPaper({ ctx, paperId: args.paperId });
+r.mutationField('linkOperativeClauseVote', {
+	type: ref,
+	args: {
+		id: { type: 'ID', nullable: true },
+		paperId: 'ID',
+		clauseId: 'String',
+		votingSessionId: 'ID'
+	},
+	resolve: async ({ args, context: ctx, guarded }) => {
+		const { committeeId } = await assertChairsPaper({ ctx, paperId: args.paperId });
+		await assertVotingSessionOf({ votingSessionId: args.votingSessionId, committeeId });
 
-			await db
-				.insert(schema.operativeClauseVote)
-				.values({
-					id: args.id,
-					paperId: args.paperId,
-					clauseId: args.clauseId,
-					votingSessionId: args.votingSessionId
-				})
-				.onConflictDoUpdate({
-					target: [schema.operativeClauseVote.paperId, schema.operativeClauseVote.clauseId],
-					set: { votingSessionId: args.votingSessionId, updatedAt: new Date() }
-				});
-			pubsub.created();
+		await db
+			.insert(schema.operativeClauseVote)
+			.values({
+				id: chosenId(args.id),
+				paperId: args.paperId,
+				clauseId: args.clauseId,
+				votingSessionId: args.votingSessionId
+			})
+			.onConflictDoUpdate({
+				target: [schema.operativeClauseVote.paperId, schema.operativeClauseVote.clauseId],
+				set: { votingSessionId: args.votingSessionId, updatedAt: new Date() }
+			});
+		pubsub.created();
 
-			return db.query.operativeClauseVote
-				.findFirst(
-					query(
-						(await ctx.abilities.operativeClauseVote.filter('read')).merge({
-							where: { paperId: args.paperId, clauseId: args.clauseId }
-						}).query.single
-					)
-				)
-				.then(assertFindFirstExists);
-		}
-	}),
+		return guarded.operativeClauseVote.findFirstOrThrow({
+			where: { paperId: args.paperId, clauseId: args.clauseId }
+		});
+	}
+});
 
-	unlinkOperativeClauseVote: t.field({
-		type: 'Boolean',
-		args: {
-			paperId: t.arg.id({ required: true }),
-			clauseId: t.arg.string({ required: true })
-		},
-		resolve: async (_root, args, ctx) => {
-			await db.delete(schema.operativeClauseVote).where(
-				(await ctx.abilities.operativeClauseVote.filter('delete')).merge({
-					where: { paperId: args.paperId, clauseId: args.clauseId }
-				}).sql.where
-			);
-			pubsub.removed();
-			return true;
-		}
-	})
-}));
+r.mutationField('unlinkOperativeClauseVote', {
+	type: 'Boolean',
+	args: {
+		paperId: 'ID',
+		clauseId: 'String'
+	},
+	resolve: async ({ args, guarded }) => {
+		await guarded.operativeClauseVote.delete({
+			where: { paperId: args.paperId, clauseId: args.clauseId },
+			returning: false
+		});
+		return true;
+	}
+});

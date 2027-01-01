@@ -18,23 +18,24 @@
 	}
 	let { conferenceId }: Props = $props();
 
-	const nsaUsers = await client.liveQuery.conferenceUsers({
+	const nsaUsers = await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				conference: { id: { eq: conferenceId } },
-				conferenceUserType: 'NON_STATE_ACTOR'
+				conferenceUserType: { eq: 'NON_STATE_ACTOR' }
 			}
 		},
 		id: true,
 		userEmail: true,
 		name: true,
+		managedByDelegator: true,
 		conferenceMember: {
 			id: true,
 			representation: { id: true, name: true, icon: true }
 		}
 	});
 
-	const allEvents = await client.liveQuery.presenceEvents({
+	const allEvents = await client.subscribe.presenceEvents({
 		__args: {
 			where: { committee: { conference: { id: { eq: conferenceId } } } },
 			orderBy: { timestamp: 'desc' }
@@ -46,7 +47,7 @@
 		conferenceUser: { id: true }
 	});
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: conferenceId },
 		title: true,
 		managedByDelegator: true,
@@ -74,7 +75,12 @@
 		cardNumber: number;
 	} | null>(null);
 
-	/** The card as it is now, signed by this instance (only for a conference of its own). */
+	/** People from DELEGATOR get their card there. */
+	let printsCards = $derived(
+		!conference?.managedByDelegator || (nsaUsers ?? []).some((user) => !user.managedByDelegator)
+	);
+
+	/** The card as it is now, signed by this instance (only for people added in it). */
 	async function openQrFor(user: NsaUser) {
 		const [card] = await client.mutate.issueNsaCards({
 			__args: { conferenceId, conferenceUserIds: [user.id] },
@@ -111,7 +117,8 @@
 			<span class="text-base-content/60 text-sm">
 				<i aria-hidden="true" class="ph-fill ph-link mr-1"></i>{m.nsaCardsFromDelegator()}
 			</span>
-		{:else}
+		{/if}
+		{#if printsCards}
 			<a
 				href={resolve('/app/[conferenceId]/attendance/print', { conferenceId })}
 				class="btn btn-secondary btn-sm"
@@ -134,9 +141,9 @@
 				{#each org.users as user (user.id)}
 					<NsaUserRow
 						icon={org.icon}
-						name={user.name ?? user.userEmail}
+						name={user.name ?? user.userEmail ?? m.unknown()}
 						committee={checkedInCommittee(user.id)}
-						onQr={conference?.managedByDelegator ? undefined : () => openQrFor(user)}
+						onQr={user.managedByDelegator ? undefined : () => openQrFor(user)}
 					/>
 				{/each}
 			</ul>

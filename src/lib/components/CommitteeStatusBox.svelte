@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
-	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
+	import type { CommitteeStatusEnum } from '#lib/api/rumbleClient/client';
 	import IconInfoBox from './IconInfoBox.svelte';
 	import { getCommitteeStatusIcon, getCommitteeStatusText } from '#lib/utils/committeeStatus';
 
@@ -8,7 +8,7 @@
 
 	interface Props extends Omit<BoxProps, 'text' | 'icon' | 'committeeStatus' | 'until'> {
 		committee: {
-			status: CommitteestatusEnum;
+			status: CommitteeStatusEnum;
 			statusHeadline?: string | null;
 			statusUntil: Date | string;
 		};

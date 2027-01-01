@@ -1,73 +1,63 @@
-import { db, schema } from '#api/db/db';
-import { abilityBuilder, object, query, schemaBuilder, pubsub as rumblePubsub } from '#api/rumble';
-import { ConferenceMemberRef, ConferenceMemberWhereInput } from './conferenceMember';
+import { logoSvgUpdate } from './helpers/conferenceLogo';
+import { db } from '#api/db/db';
+import { r, pubsub as rumblePubsub, whereInputOf } from '#api/rumble';
+import { ConferenceMemberRef } from './conferenceMember';
 import {
 	isAdmin,
 	isGlobalAdmin,
+	readableConference,
 	linkedDelegator,
-	SYNCED_CONFERENCE,
-	readableConference
+	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
-import { assertFindFirstExists, mapNullFieldsToUndefined } from '@m1212e/rumble';
-import { GraphQLError } from 'graphql';
-import { assertNotManagedByDelegator } from '#api/services/link/managedRows';
-import { logoSvgUpdate } from './helpers/conferenceLogo';
+import { mapNullFieldsToUndefined } from '#api/services/rows';
+import { RumbleError } from '@m1212e/rumble/error';
+import {
+	NOT_MANAGED_BY_DELEGATOR,
+	assertNotManagedByDelegator
+} from '#api/services/link/managedRows';
 
 // The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
-abilityBuilder.conference
+r.abilities.conference
 	.allow('read')
 	.when(
 		linkedDelegator({ where: SYNCED_CONFERENCE, columns: { id: true, managedByDelegator: true } })
 	);
 
-abilityBuilder.conference.allow('read').when((ctx) => {
+r.abilities.conference.allow('read').when(({ context: ctx }) => {
 	// Participants, and a display the conferences of the non-revoked displays its signed-in person
 	// paired (readableConference)
 	return { where: readableConference(ctx) };
 });
 
-abilityBuilder.conference.allow('update').when((ctx) => {
+r.abilities.conference.allow('update').when(({ context: ctx }) => {
 	return { where: isAdmin(ctx) };
 });
 
-abilityBuilder.conference.allow('delete').when((ctx) => {
+r.abilities.conference.allow('delete').when(({ context: ctx }) => {
 	if (!isGlobalAdmin(ctx)) {
-		throw new GraphQLError('Only global admins can delete conferences');
+		throw new RumbleError('Only global admins can delete conferences');
 	}
 	return 'allow';
 });
 
-export const ConferenceRef = object({
+export const ConferenceRef = r.implementObject({
 	table: 'conference',
-	adjust: (t) => ({
-		uniqueConferenceMembers: t.drizzleField({
+	fields: (t) => ({
+		uniqueConferenceMembers: t.field({
 			type: [ConferenceMemberRef],
 			description:
 				'Returns a conference member for each existent representation. Useful to display a non duplicated list of non state actors.',
 			args: {
-				where: t.arg({ type: ConferenceMemberWhereInput })
+				where: { type: whereInputOf('conferenceMember'), nullable: true }
 			},
-			resolve: async (query, parent, args, ctx) => {
-				const touchedRepresentation = new Set<string>();
-				return (
-					await db.query.conferenceMember.findMany(
-						query({
-							...(await ctx.abilities.conferenceMember.filter('read')).merge({
-								where: {
-									...args.where,
-									conferenceId: parent.id
-								}
-							}).query.many,
-							with: {
-								representation: true
-							}
-						})
-					)
-				).filter((member) => {
-					if (touchedRepresentation.has(member.representation!.id!)) {
-						return false;
-					}
-					touchedRepresentation.add(member.representation!.id!);
+			resolve: async ({ parent, args, guarded }) => {
+				const members = await guarded.conferenceMember.findMany({
+					where: { ...args.where, conferenceId: parent.id }
+				});
+				const seen = new Set<string>();
+				return members.filter(({ representationId }) => {
+					if (seen.has(representationId)) return false;
+					seen.add(representationId);
 					return true;
 				});
 			}
@@ -76,82 +66,77 @@ export const ConferenceRef = object({
 });
 
 const pubsub = rumblePubsub({ table: 'conference' });
-query({
+r.implementQuery({
 	table: 'conference'
 });
 
-schemaBuilder.mutationFields((t) => ({
-	updateConference: t.drizzleField({
-		type: ConferenceRef,
-		args: {
-			id: t.arg.id({ required: true }),
-			title: t.arg.string(),
-			pressWebsite: t.arg.string(),
-			location: t.arg.string(),
-			startDate: t.arg({ type: 'Date' }),
-			endDate: t.arg({ type: 'Date' }),
-			hasModeratedCaucus: t.arg.boolean(),
-			logoSvg: t.arg.string()
-		},
-		resolve: async (query, root, args, ctx) => {
-			// title, place and dates of a conference from DELEGATOR are changed there
+r.mutationField('updateConference', {
+	type: ConferenceRef,
+	args: {
+		id: 'ID',
+		title: { type: 'String', nullable: true },
+		pressWebsite: { type: 'String', nullable: true },
+		location: { type: 'String', nullable: true },
+		startDate: { type: 'Date', nullable: true },
+		endDate: { type: 'Date', nullable: true },
+		hasModeratedCaucus: { type: 'Boolean', nullable: true },
+		logoSvg: { type: 'String', nullable: true }
+	},
+	resolve: async ({ args, guarded }) => {
+		// title, place and dates of a conference from DELEGATOR are changed there
+		const row = await db.query.conference.findFirst({
+			where: { id: args.id },
+			columns: { managedByDelegator: true }
+		});
+		assertNotManagedByDelegator({
+			managed: row?.managedByDelegator,
+			touchesDelegatorFields: [args.title, args.location, args.startDate, args.endDate].some(
+				(value) => value != null
+			)
+		});
+		const mappedArgs = mapNullFieldsToUndefined(args);
+
+		await guarded.conference.update({
+			where: { id: args.id },
+			set: {
+				title: mappedArgs.title,
+				pressWebsite: mappedArgs.pressWebsite,
+				location: mappedArgs.location,
+				startDate: mappedArgs.startDate ? new Date(mappedArgs.startDate) : undefined,
+				endDate: mappedArgs.endDate ? new Date(mappedArgs.endDate) : undefined,
+				hasModeratedCaucus: mappedArgs.hasModeratedCaucus,
+				...logoSvgUpdate(args.logoSvg)
+			},
+			returning: false
+		});
+
+		pubsub.updated(args.id);
+
+		return args.id;
+	}
+});
+
+r.mutationField('deleteConference', {
+	type: 'Boolean',
+	args: {
+		id: 'ID'
+	},
+	resolve: async ({ args, guarded }) => {
+		// The next sync would bring a conference from DELEGATOR back, without what was run here. Part
+		// of the delete itself, so one the sync takes over meanwhile is not deleted either.
+		const deleted = await guarded.conference.delete({
+			where: { id: args.id, ...NOT_MANAGED_BY_DELEGATOR }
+		});
+		if (deleted.length === 0) {
 			const row = await db.query.conference.findFirst({
 				where: { id: args.id },
 				columns: { managedByDelegator: true }
 			});
-			assertNotManagedByDelegator({
-				managed: row?.managedByDelegator,
-				touchesDelegatorFields: [args.title, args.location, args.startDate, args.endDate].some(
-					(value) => value != null
-				)
-			});
-			const mappedArgs = mapNullFieldsToUndefined(args);
-
-			await db
-				.update(schema.conference)
-				.set({
-					title: mappedArgs.title,
-					pressWebsite: mappedArgs.pressWebsite,
-					location: mappedArgs.location,
-					startDate: mappedArgs.startDate,
-					endDate: mappedArgs.endDate,
-					hasModeratedCaucus: mappedArgs.hasModeratedCaucus,
-					...logoSvgUpdate(args.logoSvg)
-				})
-				.where(
-					(await ctx.abilities.conference.filter('update')).merge({ where: { id: args.id } }).sql
-						.where
-				);
-
-			pubsub.updated(args.id);
-
-			return db.query.conference
-				.findFirst(
-					query(
-						(await ctx.abilities.conference.filter('read')).merge({
-							where: { id: args.id }
-						}).query.single
-					)
-				)
-				.then(assertFindFirstExists);
+			assertNotManagedByDelegator({ managed: row?.managedByDelegator });
 		}
-	}),
-	deleteConference: t.field({
-		type: 'Boolean',
-		args: {
-			id: t.arg.id({ required: true })
-		},
-		resolve: async (root, args, ctx) => {
-			await db
-				.delete(schema.conference)
-				.where(
-					(await ctx.abilities.conference.filter('delete')).merge({ where: { id: args.id } }).sql
-						.where
-				);
 
-			pubsub.removed();
+		pubsub.removed();
 
-			return true;
-		}
-	})
-}));
+		return true;
+	}
+});

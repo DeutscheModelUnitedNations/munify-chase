@@ -54,14 +54,14 @@
 	// no such failure mode — deletion just makes it resolve to `[]`, same as
 	// "not registered yet" — so both cases fall out of one unexceptional query.
 	//
-	// A single never-reassigned `const` matters here: `client.liveQuery.*`
+	// A single never-reassigned `const` matters here: `client.subscribe.*`
 	// returns a Proxy wired to Svelte's createSubscriber — reading a property
 	// on it (e.g. in the $deriveds below) subscribes to live updates pushed
 	// via the server's pubsub. Reassigning a separate $state variable instead
 	// broke that — the page stopped picking up admin changes (committee,
 	// locale, timezone) without a manual reload.
 	const devices = deviceId
-		? await client.liveQuery.displayDevices({
+		? await client.subscribe.displayDevices({
 				__args: { where: { id: { eq: deviceId } } },
 				id: true,
 				name: true,
@@ -161,7 +161,7 @@
 	{:else if presentationCommitteeId}
 		<!-- Force a remount on committee change: CommitteePresentation's live query
 	     binds to its committeeId prop only once at mount (a single, never-
-	     reassigned `client.liveQuery.*` const — see the note on `device`
+	     reassigned `client.subscribe.*` const — see the note on `device`
 	     above), so switching the assignment to a different committee needs a
 	     fresh instance rather than an in-place prop update. -->
 		{#key presentationCommitteeId}

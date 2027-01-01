@@ -1,6 +1,6 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 
-const MAX_LOGO_LENGTH = 512 * 1024;
+export const MAX_LOGO_LENGTH = 512 * 1024;
 
 /**
  * The logo column a conference update writes. An empty string removes the logo (stored as null),
@@ -11,7 +11,7 @@ export function logoSvgUpdate(logoSvg: string | null | undefined): { logoSvg?: s
 	const trimmed = logoSvg.trim();
 	if (trimmed === '') return { logoSvg: null };
 	if (!trimmed.includes('<svg') || logoSvg.length > MAX_LOGO_LENGTH) {
-		throw new GraphQLError('Invalid SVG logo');
+		throw new RumbleError('Invalid SVG logo');
 	}
 	return { logoSvg };
 }

@@ -1,5 +1,5 @@
 import { db, schema } from '#api/db/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { building, dev } from '$app/env';
 import { OIDC_CLIENT_SECRET, OIDC_SCOPES } from '$app/env/private';
 import {
@@ -10,7 +10,7 @@ import {
 	PUBLIC_OIDC_LOGOUT_CALLBACK_ROUTE
 } from '$app/env/public';
 import { makeOIDC } from '@m1212e/sveltekit-oidc';
-import { userRowOfClaims } from './oidcClaims';
+import { emailUnverified, userRowOfClaims } from './oidcClaims';
 
 /**
  * Upserts the `user` row for an OIDC identity, and syncs its name onto any
@@ -36,7 +36,13 @@ export async function upsertUserFromClaims(claims: Record<string, unknown>) {
 		await db
 			.update(schema.conferenceUser)
 			.set({ name: fullName })
-			.where(eq(schema.conferenceUser.userEmail, fields.email));
+			.where(
+				and(
+					eq(schema.conferenceUser.userEmail, fields.email),
+					// DELEGATOR's name for its people: the next sync would write it back
+					eq(schema.conferenceUser.managedByDelegator, false)
+				)
+			);
 	}
 }
 
@@ -54,7 +60,12 @@ export const OIDC = !building
 			allowBearerToken: true,
 			async userLoggedInSuccessfully({ user, accessTokenClaims, idTokenClaims }) {
 				// `user` only carries the standard claims, Logto's `username` lives in the raw ones
-				await upsertUserFromClaims({ ...accessTokenClaims, ...idTokenClaims, ...user });
+				await upsertUserFromClaims({
+					...accessTokenClaims,
+					...idTokenClaims,
+					...user,
+					email_verified: !emailUnverified({ user, tokens: [accessTokenClaims, idTokenClaims] })
+				});
 			}
 		})
 	: ({} as Awaited<ReturnType<typeof makeOIDC>>);

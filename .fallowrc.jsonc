@@ -11,8 +11,10 @@
 	],
 	// The release image starts `node ./server.js` (see the Dockerfile), copied from src/server.js:
 	// it wraps adapter-node's build output with the WebSocket upgrade, so nothing imports it.
+	// src/app.html loads static/before-paint.js by a placeholder path that fallow cannot resolve.
 	// The kiosk e2e server preloads outage.mjs through NODE_OPTIONS (playwright.kiosk.config.ts).
-	"entry": ["src/server.js", "e2e/kiosk/outage.mjs"],
+	"entry": ["src/server.js", "static/before-paint.js", "e2e/kiosk/outage.mjs"],
+	"ignoreUnresolvedImports": ["./%sveltekit.assets%/before-paint.js"],
 	// Never imported, so fallow cannot see why it is listed. Verified before suppressing; do not
 	// "clean it up": it pins the brace-expansion minimatch resolves to a release with the DoS fix
 	// (see .trivyignore).
@@ -22,8 +24,22 @@
 		// devDependencies on purpose. Only what `node server.js` still requires at runtime
 		// is a real dependency (see the --production install in the Dockerfile), which makes
 		// these two rules pure false positives for this repo.
-		"dev-dependencies-in-production": "off",
-		"test-only-dependencies": "off"
+		"dev-dependency-in-production": "off",
+		"test-only-dependency": "off",
+		// fallow 4 only warns about these by default. As errors they keep failing the pre-commit
+		// audit when a commit introduces one, as they did before.
+		"duplicate-export": "error",
+		"dynamic-segment-name-conflict": "error",
+		"high-cognitive-complexity": "error",
+		"high-crap-score": "error",
+		"high-cyclomatic-complexity": "error",
+		"misconfigured-dependency-override": "error",
+		"route-collision": "error",
+		"unresolved-catalog-reference": "error",
+		"unresolved-import": "error",
+		"unused-class-member": "error",
+		"unused-enum-member": "error",
+		"unused-file": "error"
 	},
 	"health": {
 		"thresholdOverrides": [

@@ -495,6 +495,17 @@ export const resolutionPaper = snakeCase.table('resolution_paper', {
 	detachedAt: timestamp({ mode: 'date' })
 });
 
+/**
+ * DELEGATOR working papers whose draft was deleted in CHASE (`docs/plans/delegator-link.md`): the
+ * sync would create them anew otherwise.
+ */
+export const dismissedDelegatorPaper = snakeCase.table('dismissed_delegator_paper', {
+	delegatorPaperId: text().primaryKey().notNull(),
+	conferenceId: text()
+		.notNull()
+		.references(() => conference.id, { onDelete: 'cascade' })
+});
+
 export const paperYjsDoc = snakeCase.table('paper_yjs_doc', {
 	...defaultIdAndTimestamps,
 	paperId: text()

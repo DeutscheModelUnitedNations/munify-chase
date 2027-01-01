@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
-	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
+	import type { CommitteeStatusEnum } from '#lib/api/rumbleClient/client';
 	import { GridItem } from 'svelte-grid-extended';
 	import IconInfoBox from '#lib/components/IconInfoBox.svelte';
 	import CommitteeStatusBox from '#lib/components/CommitteeStatusBox.svelte';
@@ -21,7 +21,7 @@
 		committee: {
 			name: string;
 			abbreviation: string;
-			status: CommitteestatusEnum;
+			status: CommitteeStatusEnum;
 			statusHeadline: string;
 			statusUntil: Date | string;
 			totalPresent: number;

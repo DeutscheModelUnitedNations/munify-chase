@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 import { givenFields } from './givenFields';
 import { storedTileSelection } from '#lib/components/missionControl/tileKinds';
 
@@ -17,15 +17,15 @@ export function assertMayClaim({
 	userId: string;
 	conferenceId: string | null;
 }): string {
-	if (!device) throw new GraphQLError('Display device not found');
+	if (!device) throw new RumbleError('Display device not found');
 	if (device.conferenceId !== null) {
-		throw new GraphQLError('Only global admins can reassign or unassign a display device');
+		throw new RumbleError('Only global admins can reassign or unassign a display device');
 	}
 	if (device.provisionedByUserId !== userId) {
-		throw new GraphQLError('Only the team member who provisioned this device can claim it');
+		throw new RumbleError('Only the team member who provisioned this device can claim it');
 	}
 	if (conferenceId === null) {
-		throw new GraphQLError('Only global admins can unassign a display device');
+		throw new RumbleError('Only global admins can unassign a display device');
 	}
 	return conferenceId;
 }

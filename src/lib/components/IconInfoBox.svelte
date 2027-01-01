@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { knownTimezone } from '#lib/helpers/timezone';
 	import { prefersReducedMotion } from 'svelte/motion';
-	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
+	import type { CommitteeStatusEnum } from '#lib/api/rumbleClient/client';
 	import { getCommitteeStatusBackground } from '#lib/utils/committeeStatus';
 	import Marquee from 'svelte-fast-marquee';
 	import { createOverflowCheck } from './overflowCheck.svelte';
@@ -16,7 +16,7 @@
 		text: string;
 		icon?: string;
 		iconText?: string;
-		committeeStatus?: CommitteestatusEnum;
+		committeeStatus?: CommitteeStatusEnum;
 		until?: Date;
 		marqueeOnOverflow?: boolean;
 		fullHeight?: boolean;

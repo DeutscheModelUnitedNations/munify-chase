@@ -13,7 +13,6 @@ vi.mock('./services/OIDC', () => ({ OIDC: { core: { processTokens } } }));
 vi.mock('./services/kioskOIDC', () => ({ isDisplaySessionLive }));
 
 const { context } = await import('./context');
-const { SYNTHETIC_EVENT_FIELD } = await import('./services/syntheticRequestEvent');
 
 type Oidc = NonNullable<RequestEvent['locals']['oidc']>;
 
@@ -54,6 +53,15 @@ describe('context', () => {
 		expect(ctx.hasRole('member')).toBe(false);
 	});
 
+	test('has no session while the address is not confirmed', () => {
+		const oidc = session({ roles: ['admin'] });
+		const unverified = { ...oidc, user: { sub: 'u1', email_verified: false } } as Partial<Oidc>;
+		const ctx = context(event({ oidc: unverified }));
+		expect(ctx.oidc).toBeUndefined();
+		expect(ctx.hasRole('admin')).toBe(false);
+		expect(() => ctx.mustBeLoggedIn()).toThrow('Must be logged in');
+	});
+
 	test('falls back to the id token claims', () => {
 		const oidc = {
 			...session(),
@@ -68,12 +76,6 @@ describe('context', () => {
 		expect(ctx.hasRole('delegator')).toBe(true);
 		expect(ctx.linkRequest).toBe(true);
 		expect(context(event({})).linkRequest).toBe(false);
-	});
-
-	test('reads a WebSocket connection through its synthetic event', () => {
-		const inner = event({ oidc: session({ roles: ['admin'] }) });
-		const outer = { ...event({}), extra: { request: { [SYNTHETIC_EVENT_FIELD]: inner } } };
-		expect(context(outer as unknown as RequestEvent).hasRole('admin')).toBe(true);
 	});
 
 	test('mustBeLoggedIn answers the user or refuses', () => {

@@ -40,7 +40,7 @@ no mouse, no per-device configuration in the image.
 4. `/kiosk` shows **QR #2** (pairing) until an organizer assigns the
    device under **`/app/displays`** in CHASE (conference + optional
    committee). Then it renders the live grid.
-5. Re-assignment and revocation propagate live (GraphQL liveQuery); no
+5. Re-assignment and revocation propagate live (GraphQL subscriptions); no
    reboot. Subsequent boots skip QRs W/P (saved WiFi) and QR #1 (stored
    refresh token), going straight to pairing or the grid.
 

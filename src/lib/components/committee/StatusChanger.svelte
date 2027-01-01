@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { client } from '#lib/api/rumbleClient/client';
-	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
+	import type { CommitteeStatusEnum } from '#lib/api/rumbleClient/client';
 	import Tabs from '#lib/components/Tabs.svelte';
 	import dayjs from 'dayjs';
 	import { m } from '#lib/paraglide/messages';
@@ -11,7 +11,7 @@
 
 	type Props = {
 		committeeId: string;
-		oldStatus?: CommitteestatusEnum;
+		oldStatus?: CommitteeStatusEnum;
 		oldUntil?: Date;
 		oldCustomName?: string;
 		hasModeratedCaucus?: boolean;
@@ -27,14 +27,14 @@
 	}: Props = $props();
 
 	const categories = $derived([
-		{ id: 'FORMAL' as CommitteestatusEnum, icon: 'lectern', tooltip: m.formalDebate() },
-		{ id: 'INFORMAL' as CommitteestatusEnum, icon: 'chats', tooltip: m.informalCaucus() },
-		{ id: 'PAUSE' as CommitteestatusEnum, icon: 'coffee', tooltip: m.pause() },
-		{ id: 'SUSPENSION' as CommitteestatusEnum, icon: 'skip-forward', tooltip: m.suspension() },
+		{ id: 'FORMAL' as CommitteeStatusEnum, icon: 'lectern', tooltip: m.formalDebate() },
+		{ id: 'INFORMAL' as CommitteeStatusEnum, icon: 'chats', tooltip: m.informalCaucus() },
+		{ id: 'PAUSE' as CommitteeStatusEnum, icon: 'coffee', tooltip: m.pause() },
+		{ id: 'SUSPENSION' as CommitteeStatusEnum, icon: 'skip-forward', tooltip: m.suspension() },
 		...(hasModeratedCaucus
 			? [
 					{
-						id: 'MODERATED_INFORMAL' as CommitteestatusEnum,
+						id: 'MODERATED_INFORMAL' as CommitteeStatusEnum,
 						icon: 'chats-circle',
 						tooltip: m.moderatedInformalCaucus()
 					}
@@ -45,7 +45,7 @@
 	const absoluteTimes = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 	const relativeTimes = [3, 5, 10, 15, 20, 25, 30];
 
-	let activeCategory: CommitteestatusEnum = $state('INFORMAL');
+	let activeCategory: CommitteeStatusEnum = $state('INFORMAL');
 	// eslint-disable-next-line svelte/prefer-writable-derived -- writable and reactive to prop changes
 	let until = $state(getServerTime());
 	$effect(() => {

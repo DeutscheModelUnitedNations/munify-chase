@@ -1,5 +1,5 @@
 import { db, schema } from '#api/db/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { building, dev } from '$app/env';
 import { OIDC_CLIENT_SECRET, OIDC_SCOPES } from '$app/env/private';
 import {
@@ -10,7 +10,7 @@ import {
 	PUBLIC_OIDC_LOGOUT_CALLBACK_ROUTE
 } from '$app/env/public';
 import { makeOIDC } from '@m1212e/sveltekit-oidc';
-import { userRowOfClaims } from './oidcClaims';
+import { emailUnverified, userRowOfClaims } from './oidcClaims';
 
 export const OIDC = !building
 	? await makeOIDC({
@@ -27,7 +27,12 @@ export const OIDC = !building
 			async userLoggedInSuccessfully({ user, accessTokenClaims, idTokenClaims }) {
 				// `user` only carries the standard claims, Logto's `username` lives in the raw ones
 				const { id, fields, fullName } = userRowOfClaims({
-					claims: { ...accessTokenClaims, ...idTokenClaims, ...user },
+					claims: {
+						...accessTokenClaims,
+						...idTokenClaims,
+						...user,
+						email_verified: !emailUnverified({ user, tokens: [accessTokenClaims, idTokenClaims] })
+					},
 					defaultLocale: PUBLIC_DEFAULT_LOCALE
 				});
 				await db
@@ -40,7 +45,13 @@ export const OIDC = !building
 					await db
 						.update(schema.conferenceUser)
 						.set({ name: fullName })
-						.where(eq(schema.conferenceUser.userEmail, fields.email));
+						.where(
+							and(
+								eq(schema.conferenceUser.userEmail, fields.email),
+								// DELEGATOR's name for its people: the next sync would write it back
+								eq(schema.conferenceUser.managedByDelegator, false)
+							)
+						);
 				}
 			}
 		})

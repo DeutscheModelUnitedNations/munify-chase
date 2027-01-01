@@ -36,7 +36,7 @@ vi.mock('./delegatorRemote', () => {
 	const answer = (table: string) =>
 		delegator.accepts || PUBLIC.includes(table) ? (delegator.rows[table] ?? []) : [];
 	const query = new Proxy({}, { get: (_, table: string) => () => Promise.resolve(answer(table)) });
-	const liveQuery = new Proxy(
+	const subscribe = new Proxy(
 		{},
 		{
 			get: (_, table: string) => () => {
@@ -53,7 +53,7 @@ vi.mock('./delegatorRemote', () => {
 	return {
 		createDelegatorClient: ({ onConnected }: { onConnected: () => void }) => {
 			delegator.reconnect = onConnected;
-			return { query, liveQuery, dispose: () => undefined };
+			return { query, subscribe, dispose: () => undefined };
 		}
 	};
 });
@@ -147,9 +147,10 @@ describe('the link worker', () => {
 		await db.execute(
 			sql`select pg_terminate_backend(pid) from pg_locks where locktype = 'advisory' and granted`
 		);
-		await vi.waitFor(() => expect(delegator.starts).toBeGreaterThan(starts), { timeout: 9000 });
+		// It waits 10 s before it starts again
+		await vi.waitFor(() => expect(delegator.starts).toBeGreaterThan(starts), { timeout: 14_000 });
 		process.off('uncaughtException', crash);
 		process.off('unhandledRejection', crash);
 		expect(crashes).toEqual([]);
-	}, 15_000);
+	}, 20_000);
 });

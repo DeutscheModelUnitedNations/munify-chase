@@ -14,7 +14,7 @@
 					id: string;
 					createdAt: Date;
 					completedAt?: Date | null;
-					startedBy?: { name?: string | null; userEmail: string } | null;
+					startedBy?: { name?: string | null; userEmail: string | null } | null;
 					presenceEvents: { present: boolean }[];
 			  }[]
 			| null

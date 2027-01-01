@@ -14,6 +14,7 @@ import { LINK_TOKEN_HEADER } from '#api/services/link/linkAuth';
 import { isLinkCall } from '#api/services/link/linkCaller';
 import { localePrefix } from '#api/services/localePrefix';
 import { tauriCors } from '#api/services/tauriCors';
+import { securityHeaders } from '#api/services/securityHeaders';
 
 /** Picks the DELEGATOR link up again (`docs/plans/delegator-link.md`). */
 export const init: ServerInit = async () => {
@@ -59,6 +60,7 @@ const linkHandle: Handle = async ({ event, resolve }) => {
 };
 
 export const handle: Handle = sequence(
+	securityHeaders,
 	tauriCors,
 	linkHandle,
 	oidcOrLocalDemoBypass,

@@ -1,8 +1,8 @@
-import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
+import type { CommitteeStatusEnum } from '#lib/api/rumbleClient/client';
 import * as m from '#lib/paraglide/messages';
 
 const STATUS_DISPLAY: Record<
-	CommitteestatusEnum,
+	CommitteeStatusEnum,
 	{ text: () => string; icon: string; background: string }
 > = {
 	FORMAL: { text: () => m.formalDebate(), icon: 'lectern', background: 'bg-base-200' },
@@ -17,21 +17,21 @@ const STATUS_DISPLAY: Record<
 };
 
 /** Unknown statuses (a newer server) render neutral rather than throwing */
-const displayOf = (category: CommitteestatusEnum) =>
+const displayOf = (category: CommitteeStatusEnum) =>
 	Object.hasOwn(STATUS_DISPLAY, category) ? STATUS_DISPLAY[category] : undefined;
 
 export function getCommitteeStatusText(
-	category: CommitteestatusEnum,
+	category: CommitteeStatusEnum,
 	overwriteText?: string
 ): string {
 	if (overwriteText) return overwriteText;
 	return displayOf(category)?.text() ?? '';
 }
 
-export function getCommitteeStatusIcon(category: CommitteestatusEnum) {
+export function getCommitteeStatusIcon(category: CommitteeStatusEnum) {
 	return displayOf(category)?.icon ?? 'question';
 }
 
-export function getCommitteeStatusBackground(category: CommitteestatusEnum) {
+export function getCommitteeStatusBackground(category: CommitteeStatusEnum) {
 	return displayOf(category)?.background;
 }

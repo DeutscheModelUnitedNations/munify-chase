@@ -1,5 +1,10 @@
-import type { ConferenceusertypeEnum } from '#lib/api/rumbleClient/client';
-import type { LauncherConference, LauncherRepresentation } from '#lib/components/launcher/types';
+import type { ConferenceUserTypeEnum } from '#lib/api/rumbleClient/client';
+import type {
+	ConferenceOrigin,
+	LauncherConference,
+	LauncherRepresentation
+} from '#lib/components/launcher/types';
+import { delegatorUrl } from '#lib/helpers/delegatorUrl';
 import { badgeFor, deriveStatus, type LauncherStatus } from '#lib/helpers/launcher';
 
 type ConferenceFields = {
@@ -15,7 +20,7 @@ type Representation = LauncherRepresentation & { name?: string | null };
 
 /** One of the signed-in user's conference memberships, as the launcher queries it. */
 export type LauncherConferenceUser = {
-	conferenceUserType: ConferenceusertypeEnum;
+	conferenceUserType: ConferenceUserTypeEnum;
 	committeeMember?: {
 		committeeId: string;
 		committee?: { abbreviation: string } | null;
@@ -27,7 +32,7 @@ export type LauncherConferenceUser = {
 
 /** Where a conference opens for a role: mission control for the team, else the participant view. */
 export function conferenceHref(
-	type: ConferenceusertypeEnum,
+	type: ConferenceUserTypeEnum,
 	id: string,
 	committeeMember?: { committeeId: string } | null
 ): string {
@@ -40,7 +45,7 @@ export function conferenceHref(
 
 /** The line under the role badge: whom a delegate represents where, the committee a chair runs. */
 export function roleDetail(
-	type: ConferenceusertypeEnum,
+	type: ConferenceUserTypeEnum,
 	representationName: string | null | undefined,
 	committeeAbbreviation: string | null | undefined
 ): string | null {
@@ -91,9 +96,30 @@ export function toUserConference(cu: LauncherConferenceUser): LauncherConference
 	};
 }
 
-/** Any conference, as a global admin sees it: opening in mission control. */
-export function toAdminConference(c: ConferenceFields): LauncherConference {
+/** Where a conference is managed. Undefined without a link, when all are this instance's own. */
+export function conferenceOrigin({
+	conference,
+	remoteUrl
+}: {
+	conference: { id: string; managedByDelegator: boolean };
+	/** The linked DELEGATOR, if any. */
+	remoteUrl: string | null | undefined;
+}): ConferenceOrigin | undefined {
+	if (!remoteUrl) return undefined;
+	if (!conference.managedByDelegator) return { managedIn: 'CHASE' };
 	return {
+		managedIn: 'DELEGATOR',
+		url: delegatorUrl({ remoteUrl, conferenceId: conference.id })
+	};
+}
+
+/** Any conference, as a global admin sees it: opening in mission control. */
+export function toAdminConference(
+	c: ConferenceFields & { managedByDelegator: boolean },
+	remoteUrl?: string | null
+): LauncherConference {
+	return {
+		origin: conferenceOrigin({ conference: c, remoteUrl }),
 		...conferenceBase(c),
 		role: 'ADMIN',
 		roleDetail: null,

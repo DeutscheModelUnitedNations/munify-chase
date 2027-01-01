@@ -1,6 +1,7 @@
 import type { DelegatorClient } from './delegatorRemote';
 import type { DelegatorTables } from './joinTables';
 import { participantIdsOf, sameIds, seatsKey, userIdsOf } from './followedIds';
+import { ROLES_LIMIT, VERSIONS_LIMIT } from './nestedLimits';
 import { liveTable, type Gate, type LiveResult } from './liveTable';
 
 /**
@@ -56,7 +57,12 @@ export function watchConferenceTables({
 	let participantIds: string[] = [];
 	let userIds: string[] = [];
 
-	const COMMITTEE = { name: true, abbreviation: true, roles: { id: true } } as const;
+	// lists within a list name their limit (`nestedLimits`), or DELEGATOR refuses the request
+	const COMMITTEE = {
+		name: true,
+		abbreviation: true,
+		roles: { __args: { limit: ROLES_LIMIT }, id: true }
+	} as const;
 	const AGENDA_ITEM = { title: true, committeeId: true } as const;
 	const ROLE = {
 		kind: true,
@@ -78,64 +84,68 @@ export function watchConferenceTables({
 	const PAPER = {
 		delegationId: true,
 		agendaItemId: true,
-		versions: { id: true, version: true }
+		versions: {
+			__args: { limit: VERSIONS_LIMIT, orderBy: { version: 'desc' } },
+			id: true,
+			version: true
+		}
 	} as const;
 
 	const tables = {
 		committees: table({
 			where: () => inConference,
-			live: (args) => remote.liveQuery.committees({ __args: args, ...COMMITTEE }),
+			live: (args) => remote.subscribe.committees({ __args: args, ...COMMITTEE }),
 			read: (args) => remote.query.committees({ __args: args, ...COMMITTEE })
 		}),
 		agendaItems: table({
 			where: () => ({ committee: inConference }),
-			live: (args) => remote.liveQuery.committeeAgendaItems({ __args: args, ...AGENDA_ITEM }),
+			live: (args) => remote.subscribe.committeeAgendaItems({ __args: args, ...AGENDA_ITEM }),
 			read: (args) => remote.query.committeeAgendaItems({ __args: args, ...AGENDA_ITEM })
 		}),
 		roles: table({
 			where: () => inConference,
-			live: (args) => remote.liveQuery.conferenceRoles({ __args: args, ...ROLE }),
+			live: (args) => remote.subscribe.conferenceRoles({ __args: args, ...ROLE }),
 			read: (args) => remote.query.conferenceRoles({ __args: args, ...ROLE })
 		}),
 		teamMembers: table({
 			where: () => inConference,
-			live: (args) => remote.liveQuery.teamMembers({ __args: args, ...TEAM_MEMBER }),
+			live: (args) => remote.subscribe.teamMembers({ __args: args, ...TEAM_MEMBER }),
 			read: (args) => remote.query.teamMembers({ __args: args, ...TEAM_MEMBER })
 		}),
 		delegations: table({
 			where: () => inConference,
-			live: (args) => remote.liveQuery.delegations({ __args: args, ...DELEGATION }),
+			live: (args) => remote.subscribe.delegations({ __args: args, ...DELEGATION }),
 			read: (args) => remote.query.delegations({ __args: args, ...DELEGATION })
 		}),
 		delegationMembers: table({
 			where: () => ({ ...ofConference, delegation: seated }),
-			live: (args) => remote.liveQuery.delegationMembers({ __args: args, ...DELEGATION_MEMBER }),
+			live: (args) => remote.subscribe.delegationMembers({ __args: args, ...DELEGATION_MEMBER }),
 			read: (args) => remote.query.delegationMembers({ __args: args, ...DELEGATION_MEMBER })
 		}),
 		singleParticipants: table({
 			where: () => ofConference,
-			live: (args) => remote.liveQuery.singleParticipants({ __args: args, ...SINGLE_PARTICIPANT }),
+			live: (args) => remote.subscribe.singleParticipants({ __args: args, ...SINGLE_PARTICIPANT }),
 			read: (args) => remote.query.singleParticipants({ __args: args, ...SINGLE_PARTICIPANT })
 		}),
 		supervisors: table({
 			where: () => ofConference,
-			live: (args) => remote.liveQuery.conferenceSupervisors({ __args: args, ...SUPERVISOR }),
+			live: (args) => remote.subscribe.conferenceSupervisors({ __args: args, ...SUPERVISOR }),
 			read: (args) => remote.query.conferenceSupervisors({ __args: args, ...SUPERVISOR })
 		}),
 		participants: table({
 			where: () => ({ ...inConference, id: { in: participantIds } }),
-			live: (args) => remote.liveQuery.conferenceParticipants({ __args: args, ...PARTICIPANT }),
+			live: (args) => remote.subscribe.conferenceParticipants({ __args: args, ...PARTICIPANT }),
 			read: (args) => remote.query.conferenceParticipants({ __args: args, ...PARTICIPANT })
 		}),
 		users: table({
 			where: () => ({ id: { in: userIds } }),
-			live: (args) => remote.liveQuery.users({ __args: args, ...USER }),
+			live: (args) => remote.subscribe.users({ __args: args, ...USER }),
 			read: (args) => remote.query.users({ __args: args, ...USER })
 		}),
 		// the accepted working papers; a newly accepted version is announced on its paper
 		papers: table({
 			where: () => ({ type: 'WORKING_PAPER' as const, delegation: inConference }),
-			live: (args) => remote.liveQuery.papers({ __args: args, ...PAPER }),
+			live: (args) => remote.subscribe.papers({ __args: args, ...PAPER }),
 			read: (args) => remote.query.papers({ __args: args, ...PAPER })
 		})
 	};

@@ -35,20 +35,17 @@ function same(a: unknown, b: unknown) {
 	return (a ?? null) === (b ?? null);
 }
 
-/**
- * Local extras (people added in CHASE) with the address of someone DELEGATOR now has: they give
- * way to the mirrored person.
- */
-export function displacedExtras({
-	current,
-	mirrored
+/** The representations DELEGATOR removes that a seat added in CHASE still needs. */
+export function stillSeated({
+	representationIds,
+	seats
 }: {
-	current: readonly { id: string; userEmail: string; managedByDelegator: boolean }[];
-	mirrored: readonly { id: string; userEmail: string }[];
+	representationIds: readonly string[];
+	/** The seats that outlast the sync, unless they are DELEGATOR's. */
+	seats: readonly { representationId: string; managedByDelegator: boolean }[];
 }) {
-	const emails = new Set(mirrored.map((user) => user.userEmail));
-	const ids = new Set(mirrored.map((user) => user.id));
-	const displaced = (user: (typeof current)[number]) =>
-		!user.managedByDelegator && !ids.has(user.id) && emails.has(user.userEmail);
-	return current.filter(displaced).map((user) => user.id);
+	const local = new Set(
+		seats.filter((seat) => !seat.managedByDelegator).map((seat) => seat.representationId)
+	);
+	return new Set(representationIds.filter((id) => local.has(id)));
 }

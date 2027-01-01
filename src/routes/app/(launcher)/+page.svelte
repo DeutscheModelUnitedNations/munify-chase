@@ -21,7 +21,7 @@
 
 	const user = await getCurrentUser();
 
-	const conferenceUserData = await client.liveQuery.conferenceUsers({
+	const conferenceUserData = await client.subscribe.conferenceUsers({
 		__args: { where: { user: { id: { eq: user.id } } } },
 		id: true,
 		conferenceUserType: true,
@@ -68,15 +68,17 @@
 
 	const isGlobalAdmin = await getIsGlobalAdmin();
 
-	// While linked to a DELEGATOR, conferences come from there (`docs/plans/delegator-link.md`)
-	const activeLinks = await client.liveQuery.instanceLinks({
+	// While linked to a DELEGATOR, its conferences are told from the ones created here
+	// (`docs/plans/delegator-link.md`)
+	const activeLinks = await client.subscribe.instanceLinks({
 		id: true,
 		remoteUrl: true
 	});
 	const delegatorUrl = $derived((activeLinks ?? []).at(0)?.remoteUrl);
 
-	const allConferences = await client.liveQuery.conferences({
+	const allConferences = await client.subscribe.conferences({
 		id: true,
+		managedByDelegator: true,
 		title: true,
 		location: true,
 		startDate: true,
@@ -92,7 +94,9 @@
 	let deleteTarget = $state<{ id: string; title: string } | null>(null);
 
 	let userConferences = $derived((conferenceUserData ?? []).map(toUserConference));
-	let adminConferences = $derived((allConferences ?? []).map(toAdminConference));
+	let adminConferences = $derived(
+		(allConferences ?? []).map((conference) => toAdminConference(conference, delegatorUrl))
+	);
 
 	const headings = {
 		all: m.launcherTitleAll,

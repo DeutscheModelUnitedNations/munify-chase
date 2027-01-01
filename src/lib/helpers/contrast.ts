@@ -2,7 +2,7 @@
  * High contrast: a variant of the light and the dark theme (`app.css`, under
  * `[data-contrast='more']`) with dark semantic colours, full-strength muted text and stronger
  * borders and focus rings. Its toggle sits next to the light/dark switch. It follows the system's
- * "increase contrast" setting until someone chooses on this device. `src/app.html` repeats
+ * "increase contrast" setting until someone chooses on this device. `static/before-paint.js` repeats
  * `contrastIsMore` before the first paint.
  */
 

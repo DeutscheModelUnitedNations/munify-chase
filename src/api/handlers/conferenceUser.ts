@@ -1,11 +1,5 @@
-import {
-	abilityBuilder,
-	enum_,
-	schemaBuilder,
-	object,
-	pubsub as rumblePubsub,
-	query
-} from '#api/rumble';
+import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
+import { r, pubsub as rumblePubsub, enumOf } from '#api/rumble';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '#api/db/db';
 import {
@@ -15,20 +9,16 @@ import {
 	linkedDelegator,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
-import { GraphQLError } from 'graphql';
-import { assertFindFirstExists, assertFirstEntryExists } from '@m1212e/rumble';
+import { RumbleError } from '@m1212e/rumble/error';
+import { assertFirstEntryExists } from '#api/services/rows';
 import { emailValidation } from '#api/services/emailValidation';
-import { nanoidValidation } from '#lib/helpers/nanoid';
-import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
-import {
-	findUpdatableConference,
-	type HandlerContext,
-	type Transaction
-} from './helpers/scopedLookups';
+import { chosenId } from '#lib/helpers/nanoid';
+import { findUpdatableConference, type Transaction } from './helpers/scopedLookups';
 import { assertNotDemotingSelf, conferenceUserUpdate } from './helpers/conferenceUserRules';
+import { valid } from '#api/services/valid';
 
 // The linked DELEGATOR reads back the presence of its conferences (`docs/plans/delegator-link.md`).
-abilityBuilder.conferenceUser.allow('read').when(
+r.abilities.conferenceUser.allow('read').when(
 	linkedDelegator({
 		where: { conference: SYNCED_CONFERENCE },
 		columns: {
@@ -42,7 +32,7 @@ abilityBuilder.conferenceUser.allow('read').when(
 	})
 );
 
-abilityBuilder.conferenceUser.allow('read').when((ctx) => {
+r.abilities.conferenceUser.allow('read').when(({ context: ctx }) => {
 	return {
 		where: isParticipantInConference(ctx),
 		columns: {
@@ -61,7 +51,7 @@ abilityBuilder.conferenceUser.allow('read').when((ctx) => {
 
 // Team read — exposes name/email so team members can see who wrote comments, and what the NSA
 // scanner identifies a nametag or card by.
-abilityBuilder.conferenceUser.allow('read').when((ctx) => {
+r.abilities.conferenceUser.allow('read').when(({ context: ctx }) => {
 	return {
 		where: isTeamInConference(ctx),
 		columns: {
@@ -72,6 +62,7 @@ abilityBuilder.conferenceUser.allow('read').when((ctx) => {
 			committeeMemberId: true,
 			conferenceMemberId: true,
 			conferenceUserType: true,
+			managedByDelegator: true,
 			cardNumber: true,
 			createdAt: true,
 			updatedAt: true
@@ -80,7 +71,7 @@ abilityBuilder.conferenceUser.allow('read').when((ctx) => {
 });
 
 // Self read
-abilityBuilder.conferenceUser.allow('read').when((ctx) => {
+r.abilities.conferenceUser.allow('read').when(({ context: ctx }) => {
 	const sub = ctx.oidc?.user.sub;
 	if (sub) {
 		return {
@@ -104,7 +95,7 @@ abilityBuilder.conferenceUser.allow('read').when((ctx) => {
 	}
 });
 
-abilityBuilder.conferenceUser.allow('read').when((ctx) => {
+r.abilities.conferenceUser.allow('read').when(({ context: ctx }) => {
 	return {
 		where: isAdminInConference(ctx),
 		// Explicit all-columns include so the merge with the participant rule's
@@ -126,23 +117,26 @@ abilityBuilder.conferenceUser.allow('read').when((ctx) => {
 });
 
 // a person synced from a linked DELEGATOR is changed there
-abilityBuilder.conferenceUser.allow(['update', 'delete']).when((ctx) => ({
+r.abilities.conferenceUser.allow(['update', 'delete']).when(({ context: ctx }) => ({
 	where: { ...isAdminInConference(ctx), ...NOT_MANAGED_BY_DELEGATOR }
 }));
 
-const ConferenceUserRef = object({
+const ConferenceUserRef = r.implementObject({
 	table: 'conferenceUser',
-	adjust: (t) => ({
-		// Override the auto-generated `user` relation to be nullable: rumble
-		// derives non-null from `userEmail.notNull`, but the User row is created
-		// lazily on first OIDC login (services/OIDC.ts), so an imported but
-		// not-yet-redeemed conferenceUser legitimately has no user.
-		user: t.relation('user', { nullable: true }),
+	fields: (t) => ({
+		// Nullable although the column is not: participants may not read each other's address, and a
+		// masked value in a non-null field fails the whole query (a delegate reading comments).
+		userEmail: t.field({
+			type: 'String',
+			nullable: true,
+			resolve: ({ parent }) => parent.userEmail
+		}),
 		// Live attendance state derived from the latest presenceEvent.
 		// Per-row queries here can N+1 on large dashboards; a bulk top-level
 		// query in presenceEvent.ts is provided for live overview tabs.
-		isCheckedIn: t.boolean({
-			resolve: async (parent) => {
+		isCheckedIn: t.field({
+			type: 'Boolean',
+			resolve: async ({ parent }) => {
 				const latest = await db.query.presenceEvent.findFirst({
 					where: { conferenceUserId: parent.id },
 					orderBy: { timestamp: 'desc' }
@@ -150,9 +144,10 @@ const ConferenceUserRef = object({
 				return latest?.present ?? false;
 			}
 		}),
-		currentCommitteeId: t.string({
+		currentCommitteeId: t.field({
+			type: 'String',
 			nullable: true,
-			resolve: async (parent) => {
+			resolve: async ({ parent }) => {
 				const latest = await db.query.presenceEvent.findFirst({
 					where: { conferenceUserId: parent.id },
 					orderBy: { timestamp: 'desc' }
@@ -163,7 +158,7 @@ const ConferenceUserRef = object({
 		currentCheckedInSince: t.field({
 			type: 'DateTime',
 			nullable: true,
-			resolve: async (parent) => {
+			resolve: async ({ parent }) => {
 				const latest = await db.query.presenceEvent.findFirst({
 					where: { conferenceUserId: parent.id },
 					orderBy: { timestamp: 'desc' }
@@ -174,12 +169,10 @@ const ConferenceUserRef = object({
 	})
 });
 
-const pubsub = rumblePubsub({ table: 'conferenceUser' });
-query({ table: 'conferenceUser' });
+const conferenceUserTypeEnum = enumOf(schema.conferenceUserType);
 
-async function readableConferenceUser(ctx: HandlerContext, id: string) {
-	return (await ctx.abilities.conferenceUser.filter('read')).merge({ where: { id } }).query.single;
-}
+const pubsub = rumblePubsub({ table: 'conferenceUser' });
+r.implementQuery({ table: 'conferenceUser' });
 
 /**
  * A conference keeps at least one admin. Checked inside the transaction of the change, so two
@@ -201,7 +194,7 @@ async function assertOtherAdminRemains({
 			id: { ne: conferenceUser.id }
 		}
 	});
-	if (!otherAdmin) throw new GraphQLError(message);
+	if (!otherAdmin) throw new RumbleError(message);
 }
 
 /** The seats a conference user is given must be of their own conference. */
@@ -221,150 +214,135 @@ async function assertSeatsInConference({
 			})
 		: undefined;
 	if (committeeMemberId && committeeMember?.committee.conferenceId !== conferenceId) {
-		throw new GraphQLError('Committee member does not belong to this conference');
+		throw new RumbleError('Committee member does not belong to this conference');
 	}
 
 	const conferenceMember = conferenceMemberId
 		? await db.query.conferenceMember.findFirst({ where: { id: conferenceMemberId } })
 		: undefined;
 	if (conferenceMemberId && conferenceMember?.conferenceId !== conferenceId) {
-		throw new GraphQLError('Conference member does not belong to this conference');
+		throw new RumbleError('Conference member does not belong to this conference');
 	}
 }
 
-schemaBuilder.mutationFields((t) => ({
-	createConferenceUser: t.drizzleField({
-		type: ConferenceUserRef,
-		args: {
-			id: t.arg.id().validate(nanoidValidation),
-			conferenceId: t.arg.id({ required: true }),
-			userEmail: t.arg.string({ required: true }).validate(emailValidation),
-			name: t.arg.string(),
-			conferenceUserType: t.arg({
-				type: enum_({ tsName: 'conferenceUserType' }),
-				required: true
+r.mutationField('createConferenceUser', {
+	type: ConferenceUserRef,
+	args: {
+		id: { type: 'ID', nullable: true },
+		conferenceId: 'ID',
+		userEmail: 'String',
+		name: { type: 'String', nullable: true },
+		conferenceUserType: conferenceUserTypeEnum
+	},
+	resolve: async ({ args, guarded }) => {
+		const userEmail = valid({ schema: emailValidation, value: args.userEmail, name: 'userEmail' });
+		await findUpdatableConference(guarded, args.conferenceId);
+
+		// Check if user already exists in this conference
+		const existing = await db.query.conferenceUser.findFirst({
+			where: {
+				conferenceId: args.conferenceId,
+				userEmail
+			}
+		});
+
+		if (existing) {
+			throw new RumbleError(`User already exists in this conference: ${userEmail}`);
+		}
+
+		const result = await db
+			.insert(schema.conferenceUser)
+			.values({
+				id: chosenId(args.id),
+				conferenceId: args.conferenceId,
+				userEmail,
+				name: args.name?.trim() || null,
+				conferenceUserType: args.conferenceUserType
 			})
-		},
-		resolve: async (query, _root, args, ctx) => {
-			await findUpdatableConference(ctx, args.conferenceId);
+			.returning()
+			.then(assertFirstEntryExists);
 
-			// Check if user already exists in this conference
-			const existing = await db.query.conferenceUser.findFirst({
-				where: {
-					conferenceId: args.conferenceId,
-					userEmail: args.userEmail
-				}
-			});
+		pubsub.updated(result.id);
 
-			if (existing) {
-				throw new GraphQLError(`User already exists in this conference: ${args.userEmail}`);
+		return result.id;
+	}
+});
+
+r.mutationField('deleteConferenceUser', {
+	type: 'Boolean',
+	args: {
+		id: 'ID'
+	},
+	resolve: async ({ args, context: ctx, guarded }) => {
+		const conferenceUser = await guarded.conferenceUser.findFirstOrThrow({
+			where: { id: args.id },
+			action: 'delete'
+		});
+
+		const currentUser = ctx.mustBeLoggedIn();
+
+		// Prevent self-deletion
+		if (conferenceUser.userEmail === currentUser.email) {
+			throw new RumbleError('You cannot delete yourself from the conference');
+		}
+
+		await db.transaction(async (tx) => {
+			if (conferenceUser.conferenceUserType === 'ADMIN') {
+				await assertOtherAdminRemains({
+					tx,
+					conferenceUser,
+					message: 'Cannot delete the last ADMIN. Promote another user to ADMIN first.'
+				});
 			}
+			await tx.delete(schema.conferenceUser).where(eq(schema.conferenceUser.id, args.id));
+		});
 
-			const result = await db
-				.insert(schema.conferenceUser)
-				.values({
-					id: args.id,
-					conferenceId: args.conferenceId,
-					userEmail: args.userEmail,
-					name: args.name?.trim() || null,
-					conferenceUserType: args.conferenceUserType
-				})
-				.returning()
-				.then(assertFirstEntryExists);
+		pubsub.removed();
 
-			pubsub.updated(result.id);
+		return true;
+	}
+});
 
-			return db.query.conferenceUser
-				.findFirst(query(await readableConferenceUser(ctx, result.id)))
-				.then(assertFindFirstExists);
-		}
-	}),
+r.mutationField('updateConferenceUser', {
+	type: ConferenceUserRef,
+	args: {
+		id: 'ID',
+		conferenceUserType: conferenceUserTypeEnum,
+		committeeMemberId: { type: 'ID', nullable: true },
+		conferenceMemberId: { type: 'ID', nullable: true },
+		name: { type: 'String', nullable: true }
+	},
+	resolve: async ({ args, context: ctx, guarded }) => {
+		const conferenceUser = await guarded.conferenceUser.findFirstOrThrow({
+			where: { id: args.id },
+			action: 'update'
+		});
 
-	deleteConferenceUser: t.field({
-		type: 'Boolean',
-		args: {
-			id: t.arg({ type: 'ID', required: true })
-		},
-		resolve: async (_root, args, ctx) => {
-			const conferenceUser = await db.query.conferenceUser
-				.findFirst(
-					(await ctx.abilities.conferenceUser.filter('delete')).merge({ where: { id: args.id } })
-						.query.single
-				)
-				.then(assertFindFirstExists);
+		assertNotDemotingSelf({
+			conferenceUser,
+			callerEmail: ctx.mustBeLoggedIn().email,
+			newType: args.conferenceUserType
+		});
+		await assertSeatsInConference({ conferenceId: conferenceUser.conferenceId, ...args });
 
-			const currentUser = ctx.mustBeLoggedIn();
-
-			// Prevent self-deletion
-			if (conferenceUser.userEmail === currentUser.email) {
-				throw new GraphQLError('You cannot delete yourself from the conference');
+		const demotesAdmin =
+			conferenceUser.conferenceUserType === 'ADMIN' && args.conferenceUserType !== 'ADMIN';
+		await db.transaction(async (tx) => {
+			if (demotesAdmin) {
+				await assertOtherAdminRemains({
+					tx,
+					conferenceUser,
+					message: 'Cannot demote the last ADMIN. Promote another user to ADMIN first.'
+				});
 			}
+			await tx
+				.update(schema.conferenceUser)
+				.set(conferenceUserUpdate(args))
+				.where(eq(schema.conferenceUser.id, args.id));
+		});
 
-			await db.transaction(async (tx) => {
-				if (conferenceUser.conferenceUserType === 'ADMIN') {
-					await assertOtherAdminRemains({
-						tx,
-						conferenceUser,
-						message: 'Cannot delete the last ADMIN. Promote another user to ADMIN first.'
-					});
-				}
-				await tx.delete(schema.conferenceUser).where(eq(schema.conferenceUser.id, args.id));
-			});
+		pubsub.updated(args.id);
 
-			pubsub.removed();
-
-			return true;
-		}
-	}),
-
-	updateConferenceUser: t.drizzleField({
-		type: ConferenceUserRef,
-		args: {
-			id: t.arg({ type: 'ID', required: true }),
-			conferenceUserType: t.arg({
-				type: enum_({ tsName: 'conferenceUserType' }),
-				required: true
-			}),
-			committeeMemberId: t.arg({ type: 'ID' }),
-			conferenceMemberId: t.arg({ type: 'ID' }),
-			name: t.arg.string()
-		},
-		resolve: async (query, _root, args, ctx) => {
-			const conferenceUser = await db.query.conferenceUser
-				.findFirst(
-					(await ctx.abilities.conferenceUser.filter('update')).merge({ where: { id: args.id } })
-						.query.single
-				)
-				.then(assertFindFirstExists);
-
-			assertNotDemotingSelf({
-				conferenceUser,
-				callerEmail: ctx.mustBeLoggedIn().email,
-				newType: args.conferenceUserType
-			});
-			await assertSeatsInConference({ conferenceId: conferenceUser.conferenceId, ...args });
-
-			const demotesAdmin =
-				conferenceUser.conferenceUserType === 'ADMIN' && args.conferenceUserType !== 'ADMIN';
-			await db.transaction(async (tx) => {
-				if (demotesAdmin) {
-					await assertOtherAdminRemains({
-						tx,
-						conferenceUser,
-						message: 'Cannot demote the last ADMIN. Promote another user to ADMIN first.'
-					});
-				}
-				await tx
-					.update(schema.conferenceUser)
-					.set(conferenceUserUpdate(args))
-					.where(eq(schema.conferenceUser.id, args.id));
-			});
-
-			pubsub.updated(args.id);
-
-			return db.query.conferenceUser
-				.findFirst(query(await readableConferenceUser(ctx, args.id)))
-				.then(assertFindFirstExists);
-		}
-	})
-}));
+		return args.id;
+	}
+});

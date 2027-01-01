@@ -5,7 +5,7 @@ import { db, schema } from '#api/db/db';
 import { eq, and } from 'drizzle-orm';
 import { assertFindFirstExists } from '#api/services/rows';
 import { SpeakersListRef } from './speakersList';
-import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
+import { isTeamInConference, readableInConference } from '#api/services/authHelper';
 import { chosenId } from '#lib/helpers/nanoid';
 import {
 	assertConferenceMemberOf,
@@ -37,7 +37,7 @@ r.abilities.speakerOnList.allow('read').when(({ context: ctx }) => {
 		where: {
 			speakersList: {
 				agendaItem: {
-					committee: isParticipantInConference(ctx)
+					committee: readableInConference(ctx)
 				}
 			}
 		}

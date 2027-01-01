@@ -2,7 +2,7 @@ import { db, schema } from '#api/db/db';
 import { r, enumOf, pubsub as rumblePubsub, type Guarded } from '#api/rumble';
 import {
 	isTeamInConference,
-	isParticipantInConference,
+	readableInConference,
 	linkedDelegator,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
@@ -21,7 +21,7 @@ import {
 } from './helpers/votingRules';
 
 r.abilities.votingSession.allow('read').when(({ context: ctx }) => ({
-	where: { committee: isParticipantInConference(ctx) }
+	where: { committee: readableInConference(ctx) }
 }));
 
 // The outcome of the vote that concluded a paper, for the linked DELEGATOR (`docs/plans/delegator-link.md`).
@@ -37,7 +37,7 @@ r.abilities.votingSession.allow('update').when(({ context: ctx }) => ({
 }));
 
 r.abilities.votingVote.allow('read').when(({ context: ctx }) => ({
-	where: { votingSession: { committee: isParticipantInConference(ctx) } }
+	where: { votingSession: { committee: readableInConference(ctx) } }
 }));
 
 r.abilities.votingVote.allow('update').when(({ context: ctx }) => ({

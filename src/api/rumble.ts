@@ -16,6 +16,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { graphqlLogger } from '#lib/logger';
 import { socketEvent, type ConnectionParams } from './services/socketEvents';
+import { guardedMutation } from './services/kioskWriteGuard';
 import { TAURI_ORIGINS } from './services/tauriCors';
 
 let eventTarget: ReturnType<typeof createRedisEventTarget> | undefined;
@@ -80,6 +81,14 @@ export const r = await rumble({
 	// The trace ids come from the logger itself, on every line (`#lib/logger`)
 	logger: { enabled: true, logger: graphqlLogger, includeVariables: false, injectTraceId: false }
 });
+
+// Every mutation passes the displays' write guard (`services/kioskWriteGuard.ts`), whatever carries it
+const defineMutation = r.mutationField.bind(r);
+r.mutationField = ((name, field) =>
+	defineMutation(name, {
+		...field,
+		resolve: guardedMutation(name, field.resolve)
+	})) as typeof r.mutationField;
 
 /** What a resolver gets besides its arguments: the caller's context and what they may read and write. */
 type ResolverTools = Parameters<Parameters<typeof r.mutationField>[1]['resolve']>[0];

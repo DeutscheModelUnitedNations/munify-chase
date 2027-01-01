@@ -1,6 +1,6 @@
 import { db, schema } from '#api/db/db';
 import { r, pubsub as rumblePubsub } from '#api/rumble';
-import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
+import { readableInConference, isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '#api/services/rows';
 import { chosenId } from '#lib/helpers/nanoid';
 import { RumbleError } from '@m1212e/rumble/error';
@@ -12,7 +12,7 @@ import type { Context } from '#api/context';
 r.abilities.amendmentSponsor.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
-			amendment: { paper: { committee: isParticipantInConference(ctx) } }
+			amendment: { paper: { committee: readableInConference(ctx) } }
 		}
 	};
 });

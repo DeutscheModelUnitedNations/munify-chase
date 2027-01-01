@@ -49,6 +49,11 @@ export const variables = defineEnvVars({
 		description: 'Path of the JWT claim that holds the user roles, e.g. `roles` for Logto',
 		schema: z.string().optional()
 	},
+	OIDC_KIOSK_CLIENT_IDS: {
+		description:
+			"Comma-separated client ids of the Pi display kiosk's own OIDC app (Device Authorization Grant). A token issued to one of them (its azp or client_id claim) signs in as a read-only display. Never the normal app's client id or an API resource. See pi-display/README.md",
+		schema: z.string().default('')
+	},
 	OTEL_SERVICE_NAME: {
 		description:
 			'OpenTelemetry service name of the traces (the Dokploy appName, to match the logs)',

@@ -1,5 +1,6 @@
 import { db, schema } from '#api/db/db';
 import { r, enumOf, pubsub as rumblePubsub } from '#api/rumble';
+import { isDisplayKiosk } from '#api/services/authHelper';
 import { assertFindFirstExists } from '#api/services/rows';
 import { nanoid, chosenId } from '#lib/helpers/nanoid';
 import { RumbleError } from '@m1212e/rumble/error';
@@ -13,12 +14,17 @@ const shareCodeGenerator = customAlphabet(SHARE_CODE_ALPHABET, 8);
 /** Enough for typos, far too few to guess a code. */
 const REDEEM_LIMIT = { max: 20, windowMs: 10 * 60_000 };
 
-// the paper's team, creator and editors
+// the paper's team, creator and editors, never a display: a share code lets its holder edit
 r.abilities.paperShareCode.allow('read').when(paperTeam);
-r.abilities.paperShareCode.allow('read').when(paperCreator);
-r.abilities.paperShareCode.allow('read').when(({ context: ctx }) => ({
-	where: { paper: { editors: { conferenceUser: { user: { id: ctx.mustBeLoggedIn().sub } } } } }
-}));
+r.abilities.paperShareCode
+	.allow('read')
+	.when((caller) => (isDisplayKiosk(caller.context) ? undefined : paperCreator(caller)));
+r.abilities.paperShareCode.allow('read').when(({ context: ctx }) => {
+	if (isDisplayKiosk(ctx)) return undefined;
+	return {
+		where: { paper: { editors: { conferenceUser: { user: { id: ctx.mustBeLoggedIn().sub } } } } }
+	};
+});
 
 r.abilities.paperShareCode.allow('delete').when(paperTeam);
 

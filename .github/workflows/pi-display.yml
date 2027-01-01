@@ -1,0 +1,29 @@
+name: Pi display image
+
+# Boots the kiosk module of the Pi display in a virtual machine (pi-display/test.nix): the screen
+# comes back after the browser crashed, and the clock knows its timezone. The helper script has
+# its own end-to-end tests in CI (`bun run test:e2e:pi`).
+
+on:
+  push:
+    branches: [main]
+    paths: ['pi-display/**', '.github/workflows/pi-display.yml']
+  pull_request:
+    paths: ['pi-display/**', '.github/workflows/pi-display.yml']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  vm-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Brings KVM along, without which the machine is emulated
+      - uses: cachix/install-nix-action@v32
+      - run: nix build ./pi-display#checks.x86_64-linux.kiosk --no-write-lock-file --print-build-logs

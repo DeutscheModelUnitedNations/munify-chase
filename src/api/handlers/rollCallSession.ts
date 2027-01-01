@@ -1,6 +1,6 @@
 import { db, schema } from '#api/db/db';
 import { r, pubsub as rumblePubsub } from '#api/rumble';
-import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
+import { isTeamInConference, readableInConference } from '#api/services/authHelper';
 import { assertFirstEntryExists } from '#api/services/rows';
 import { chosenId } from '#lib/helpers/nanoid';
 import { findUpdatableCommittee } from './helpers/scopedLookups';
@@ -8,7 +8,7 @@ import { sessionStartColumns, setActiveSession } from './helpers/committeeSessio
 import { eq } from 'drizzle-orm';
 
 r.abilities.rollCallSession.allow('read').when(({ context: ctx }) => ({
-	where: { committee: isParticipantInConference(ctx) }
+	where: { committee: readableInConference(ctx) }
 }));
 
 r.abilities.rollCallSession.allow('update').when(({ context: ctx }) => ({

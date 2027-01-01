@@ -4,6 +4,8 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '#api/db/db';
 import {
 	isAdminInConference,
+	isDisplayKiosk,
+	readableInConference,
 	isParticipantInConference,
 	isTeamInConference,
 	linkedDelegator,
@@ -49,6 +51,16 @@ r.abilities.conferenceUser.allow('read').when(({ context: ctx }) => {
 	};
 });
 
+// A display shows a delegate's request under their seat, and a request the delegate filed
+// themselves reaches the seat only through their conference user: the seat links, nothing else
+r.abilities.conferenceUser.allow('read').when(({ context: ctx }) => {
+	if (!isDisplayKiosk(ctx)) return undefined;
+	return {
+		where: readableInConference(ctx),
+		columns: { id: true, conferenceId: true, committeeMemberId: true, conferenceMemberId: true }
+	};
+});
+
 // Team read — exposes name/email so team members can see who wrote comments, and what the NSA
 // scanner identifies a nametag or card by.
 r.abilities.conferenceUser.allow('read').when(({ context: ctx }) => {
@@ -70,8 +82,9 @@ r.abilities.conferenceUser.allow('read').when(({ context: ctx }) => {
 	};
 });
 
-// Self read
+// Self read, not on a display: its signed-in person's accounts are none of its screens' business
 r.abilities.conferenceUser.allow('read').when(({ context: ctx }) => {
+	if (isDisplayKiosk(ctx)) return undefined;
 	const sub = ctx.oidc?.user.sub;
 	if (sub) {
 		return {

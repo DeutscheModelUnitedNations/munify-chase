@@ -1,7 +1,9 @@
 import { db, schema } from '#api/db/db';
 import { r, enumOf, pubsub as rumblePubsub, type Guarded } from '#api/rumble';
 import {
+	isDisplayKiosk,
 	isPaperAuthor,
+	readableInConference,
 	isParticipantInConference,
 	isTeamInConference,
 	sessionUserId,
@@ -59,6 +61,8 @@ r.abilities.resolutionPaper.allow('read').when(({ context: ctx }) => {
 });
 
 r.abilities.resolutionPaper.allow('read').when(({ context: ctx }) => {
+	// A display reads its committees' papers below, not those its signed-in person sponsors
+	if (isDisplayKiosk(ctx)) return undefined;
 	const userId = sessionUserId(ctx);
 	if (!userId) return undefined;
 	return {
@@ -79,6 +83,14 @@ r.abilities.resolutionPaper.allow('read').when(({ context: ctx }) => {
 				{ status: 'FINAL' as const, committee: isParticipantInConference(ctx) }
 			]
 		}
+	};
+});
+
+// Never an unfinished one: no screen shows it (committee.ts refuses to present one)
+r.abilities.resolutionPaper.allow('read').when(({ context: ctx }) => {
+	if (!isDisplayKiosk(ctx)) return undefined;
+	return {
+		where: { status: { ne: 'WORKING_PAPER' as const }, committee: readableInConference(ctx) }
 	};
 });
 
@@ -106,6 +118,8 @@ const ref = r.implementObject({ table: 'resolutionPaper' });
 const statusEnum = enumOf(schema.paperStatus);
 
 const pubsub = rumblePubsub({ table: 'resolutionPaper' });
+// An adoption also changes its committee: without this, screens already open would not celebrate it
+const committeePubsub = rumblePubsub({ table: 'committee' });
 const snapshotPubsub = rumblePubsub({ table: 'paperContentSnapshot' });
 
 r.implementQuery({ table: 'resolutionPaper' });
@@ -295,6 +309,7 @@ async function setChairStatus({
 		.update(schema.committee)
 		.set({ lastResolutionAdoptionDate: new Date() })
 		.where(eq(schema.committee.id, paper.committeeId));
+	committeePubsub.updated(paper.committeeId);
 }
 
 function assertChair(isChair: boolean, message: string) {
@@ -367,6 +382,7 @@ async function concludeVote({
 			.set({ lastResolutionAdoptionDate: new Date() })
 			.where(eq(schema.committee.id, committeeId));
 	});
+	committeePubsub.updated(committeeId);
 }
 
 r.mutationField('createResolutionPaper', {

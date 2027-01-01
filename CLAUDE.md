@@ -26,6 +26,9 @@ bun run check            # svelte-kit sync + svelte-check
 bun run typecheck        # tsc --noEmit
 bun run test             # Vitest
 bun run test:e2e         # Playwright + axe-core accessibility checks (public pages, offline demo)
+bun run test:e2e:kiosk   # Pi display against a seeded chase_e2e database and its own dev server
+bun run test:e2e:pi      # The Pi's Python helper against a simulated network (needs python3)
+nix build ./pi-display#checks.x86_64-linux.kiosk # The Pi image's module in a VM (crash restart, timezone)
 bun run fallow:audit     # fallow gate: findings introduced vs. the base branch
 bun run fallow:health    # fallow health score (0-100 + letter grade)
 bun run fallow           # fallow full pipeline (dead code + duplication + health)

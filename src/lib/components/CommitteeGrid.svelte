@@ -8,6 +8,7 @@
 			abbreviation: string;
 			name: string;
 			status: CommitteeStatusEnum;
+			statusHeadline?: string | null;
 			statusUntil: Date;
 			stateOfDebate?: string | null;
 			activeAgendaItem?: { title?: string | null } | null;
@@ -18,14 +19,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import IconInfoBox from './IconInfoBox.svelte';
-	import { getCommitteeStatusIcon, getCommitteeStatusText } from '#lib/utils/committeeStatus';
+	import CommitteeStatusBox from './CommitteeStatusBox.svelte';
 
 	interface Props {
 		conference: ConferenceData;
 		environment?: 'SPECTATOR' | 'TEAM' | 'PARTICIPANT';
+		/** IANA zone deadlines are shown in, as a display's clock is; the browser's own without one */
+		timezone?: string;
 	}
 
-	let { conference, environment = 'SPECTATOR' }: Props = $props();
+	let { conference, environment = 'SPECTATOR', timezone }: Props = $props();
 
 	const getHref = (committeeId: string) => {
 		if (environment === 'TEAM') {
@@ -69,12 +72,7 @@
 				{#if environment === 'TEAM'}
 					<IconInfoBox text={committee.stateOfDebate ?? '—'} icon="steps" />
 				{/if}
-				<IconInfoBox
-					text={getCommitteeStatusText(committee.status)}
-					icon={getCommitteeStatusIcon(committee.status)}
-					committeeStatus={committee.status}
-					until={new Date(committee.statusUntil)}
-				/>
+				<CommitteeStatusBox {committee} timeZone={timezone} />
 			</div>
 		</a>
 	{/each}

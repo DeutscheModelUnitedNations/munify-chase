@@ -24,7 +24,7 @@ Jede Auswahl musst du zuerst bestätigen.
 
 ## Einen Änderungsantrag zur Abstimmung stellen
 
-**Präsentieren** bringt einen Änderungsantrag auf den Präsentationsbildschirm, **Präsentation beenden** nimmt ihn wieder herunter. Das funktioniert nur, solange das Papier der aktive Resolutionsentwurf des Gremiums ist (der Stern im Kopfbereich des Papiers).
+**Aktiv** bringt einen Änderungsantrag auf den Präsentationsbildschirm, **Präsentation beenden** nimmt ihn wieder herunter. Das funktioniert nur, solange das Papier der aktive Resolutionsentwurf des Gremiums ist (der Stern im Kopfbereich des Papiers).
 
 **Abstimmung starten** präsentiert den Änderungsantrag für dich und öffnet die Abstimmungseinstellungen, vorausgefüllt mit Handzeichen, einfacher Mehrheit und erlaubten Enthaltungen. Du kannst sie vor dem Start ändern. Ist die Abstimmung beendet, bekommst du eine anhand des Ergebnisses vorausgefüllte Entscheidung (die du noch ändern kannst), bevor du bestätigst. Danach verschwindet der Änderungsantrag automatisch vom Präsentationsbildschirm, ebenso wenn du die Abstimmung abbrichst.
 

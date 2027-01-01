@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	adoptingCommitteeOf,
 	buildInsightTiles,
 	committeesOnBreak,
 	committeesRunning,
@@ -179,5 +180,17 @@ describe('tile groups', () => {
 			);
 		}
 		expect(isStatTile(tiles[0])).toBe(true);
+	});
+});
+
+describe('adoptingCommitteeOf', () => {
+	it('picks the committee that adopted last, none when nobody adopted', () => {
+		const committees = [
+			{ id: 'a', lastResolutionAdoptionDate: new Date('2026-12-10T10:00:00Z') },
+			{ id: 'b', lastResolutionAdoptionDate: '2026-12-11T09:00:00Z' },
+			{ id: 'c', lastResolutionAdoptionDate: null }
+		];
+		expect(adoptingCommitteeOf(committees)?.id).toBe('b');
+		expect(adoptingCommitteeOf([{ id: 'c', lastResolutionAdoptionDate: null }])).toBeNull();
 	});
 });

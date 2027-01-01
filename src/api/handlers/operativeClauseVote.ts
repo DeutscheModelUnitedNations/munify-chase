@@ -1,12 +1,12 @@
 import { db, schema } from '#api/db/db';
 import { r, pubsub as rumblePubsub } from '#api/rumble';
-import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
+import { readableInConference, isTeamInConference } from '#api/services/authHelper';
 import { chosenId } from '#lib/helpers/nanoid';
 import { assertChairsPaper } from './helpers/paperAccess';
 import { assertVotingSessionOf } from './helpers/scopedLookups';
 
 r.abilities.operativeClauseVote.allow('read').when(({ context: ctx }) => {
-	return { where: { paper: { committee: isParticipantInConference(ctx) } } };
+	return { where: { paper: { committee: readableInConference(ctx) } } };
 });
 
 r.abilities.operativeClauseVote.allow(['update', 'delete']).when(({ context: ctx }) => {

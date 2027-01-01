@@ -3869,6 +3869,57 @@ export const schema = {
             ]
           },
           {
+            "name": "displayDevices",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "DisplayDevice",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceWhereInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
             "name": "whiteboardContent",
             "type": {
               "kind": "SCALAR",
@@ -5520,6 +5571,14 @@ export const schema = {
             }
           },
           {
+            "name": "displayDevices",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DisplayDeviceWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
             "name": "AND",
             "type": {
               "kind": "LIST",
@@ -5909,6 +5968,57 @@ export const schema = {
                 "type": {
                   "kind": "INPUT_OBJECT",
                   "name": "RequestTypeOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "displayDevices",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "DisplayDevice",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceWhereInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceOrderInputArgument",
                   "ofType": null
                 }
               },
@@ -7886,6 +7996,14 @@ export const schema = {
             }
           },
           {
+            "name": "displayDevices",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DisplayDeviceWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
             "name": "AND",
             "type": {
               "kind": "LIST",
@@ -8488,6 +8606,801 @@ export const schema = {
           }
         ],
         "interfaces": []
+      },
+      {
+        "kind": "OBJECT",
+        "name": "DisplayDevice",
+        "fields": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "ID",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "createdAt",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "DateTime",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "updatedAt",
+            "type": {
+              "kind": "SCALAR",
+              "name": "DateTime",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "revoked",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "conferenceId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "ID",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "committeeId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "ID",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "lastSeenAt",
+            "type": {
+              "kind": "SCALAR",
+              "name": "DateTime",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "locale",
+            "type": {
+              "kind": "ENUM",
+              "name": "DisplayDeviceLocaleEnum",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "timezone",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "view",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "DisplayDeviceViewEnum",
+                "kind": "ENUM",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "missionControlTiles",
+            "type": {
+              "kind": "SCALAR",
+              "name": "JSON",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "provisionedByUserId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "ID",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "secretHash",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "conference",
+            "type": {
+              "kind": "OBJECT",
+              "name": "Conference",
+              "ofType": null
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ConferenceWhereInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ConferenceOrderInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "committee",
+            "type": {
+              "kind": "OBJECT",
+              "name": "Committee",
+              "ofType": null
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "CommitteeWhereInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "CommitteeOrderInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "provisionedBy",
+            "type": {
+              "kind": "OBJECT",
+              "name": "User",
+              "ofType": null
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "UserWhereInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "UserOrderInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "paired",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "retiredSecretHashes",
+            "type": {
+              "kind": "SCALAR",
+              "name": "JSON",
+              "ofType": null
+            },
+            "args": []
+          }
+        ],
+        "interfaces": []
+      },
+      {
+        "kind": "ENUM",
+        "name": "DisplayDeviceLocaleEnum",
+        "enumValues": [
+          {
+            "name": "en"
+          },
+          {
+            "name": "de"
+          },
+          {
+            "name": "pt"
+          }
+        ]
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "DisplayDeviceLocaleEnumWhereInputArgument",
+        "inputFields": [
+          {
+            "name": "eq",
+            "type": {
+              "kind": "ENUM",
+              "name": "DisplayDeviceLocaleEnum",
+              "ofType": null
+            }
+          },
+          {
+            "name": "ne",
+            "type": {
+              "kind": "ENUM",
+              "name": "DisplayDeviceLocaleEnum",
+              "ofType": null
+            }
+          },
+          {
+            "name": "in",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceLocaleEnum",
+                  "kind": "ENUM",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "notIn",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceLocaleEnum",
+                  "kind": "ENUM",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "isNull",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            }
+          },
+          {
+            "name": "isNotNull",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            }
+          },
+          {
+            "name": "AND",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceLocaleEnumWhereInputArgument",
+                  "kind": "INPUT_OBJECT",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "OR",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceLocaleEnumWhereInputArgument",
+                  "kind": "INPUT_OBJECT",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "NOT",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DisplayDeviceLocaleEnumWhereInputArgument",
+              "ofType": null
+            }
+          }
+        ]
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "DisplayDeviceOrderInputArgument",
+        "inputFields": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "createdAt",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "updatedAt",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "revoked",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "conferenceId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "committeeId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "lastSeenAt",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "locale",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "timezone",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "view",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "missionControlTiles",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "provisionedByUserId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "secretHash",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "retiredSecretHashes",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "THEN",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DisplayDeviceOrderInputArgument",
+              "ofType": null
+            }
+          }
+        ]
+      },
+      {
+        "kind": "ENUM",
+        "name": "DisplayDeviceViewEnum",
+        "enumValues": [
+          {
+            "name": "COMMITTEE_GRID"
+          },
+          {
+            "name": "MISSION_CONTROL"
+          }
+        ]
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "DisplayDeviceViewEnumWhereInputArgument",
+        "inputFields": [
+          {
+            "name": "eq",
+            "type": {
+              "kind": "ENUM",
+              "name": "DisplayDeviceViewEnum",
+              "ofType": null
+            }
+          },
+          {
+            "name": "ne",
+            "type": {
+              "kind": "ENUM",
+              "name": "DisplayDeviceViewEnum",
+              "ofType": null
+            }
+          },
+          {
+            "name": "in",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceViewEnum",
+                  "kind": "ENUM",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "notIn",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceViewEnum",
+                  "kind": "ENUM",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "isNull",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            }
+          },
+          {
+            "name": "isNotNull",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            }
+          },
+          {
+            "name": "AND",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceViewEnumWhereInputArgument",
+                  "kind": "INPUT_OBJECT",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "OR",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceViewEnumWhereInputArgument",
+                  "kind": "INPUT_OBJECT",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "NOT",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DisplayDeviceViewEnumWhereInputArgument",
+              "ofType": null
+            }
+          }
+        ]
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "DisplayDeviceWhereInputArgument",
+        "inputFields": [
+          {
+            "name": "id",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "createdAt",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DateTimeWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "updatedAt",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DateTimeWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "name",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "revoked",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "conferenceId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "committeeId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "lastSeenAt",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DateTimeWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "locale",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DisplayDeviceLocaleEnumWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "timezone",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "view",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DisplayDeviceViewEnumWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "missionControlTiles",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "JSONWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "provisionedByUserId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "secretHash",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "retiredSecretHashes",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "JSONWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "conference",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "ConferenceWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "committee",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "CommitteeWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "provisionedBy",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "UserWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "AND",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceWhereInputArgument",
+                  "kind": "INPUT_OBJECT",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "OR",
+            "type": {
+              "kind": "LIST",
+              "ofType": {
+                "kind": "NON_NULL",
+                "ofType": {
+                  "name": "DisplayDeviceWhereInputArgument",
+                  "kind": "INPUT_OBJECT",
+                  "ofType": null
+                }
+              }
+            }
+          },
+          {
+            "name": "NOT",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DisplayDeviceWhereInputArgument",
+              "ofType": null
+            }
+          }
+        ]
       },
       {
         "kind": "SCALAR",
@@ -11138,6 +12051,193 @@ export const schema = {
                   "kind": "SCALAR",
                   "name": "String",
                   "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "registerDisplayDevice",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "DisplayDevice",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "assignDisplayDevice",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "DisplayDevice",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "conferenceId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "ID",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "committeeId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "ID",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "name",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "locale",
+                "type": {
+                  "kind": "ENUM",
+                  "name": "DisplayDeviceLocaleEnum",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "timezone",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "view",
+                "type": {
+                  "kind": "ENUM",
+                  "name": "DisplayDeviceViewEnum",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "missionControlTiles",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "JSON",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "setDisplayDeviceRevoked",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "DisplayDevice",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "revoked",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "resetDisplayDevicePairing",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "DisplayDevice",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "deleteDisplayDevice",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
                 }
               }
             ]
@@ -16648,6 +17748,81 @@ export const schema = {
             ]
           },
           {
+            "name": "displayDevices",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "DisplayDevice",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceWhereInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "displayDevice",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "DisplayDevice",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "representations",
             "type": {
               "kind": "NON_NULL",
@@ -18247,6 +19422,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "isDisplayKiosk",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "currentUserClaims",
             "type": {
               "kind": "NON_NULL",
@@ -18341,6 +19528,14 @@ export const schema = {
                     "kind": "SCALAR",
                     "ofType": null
                   }
+                }
+              },
+              {
+                "name": "timezone",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
                 }
               }
             ]
@@ -24241,6 +25436,81 @@ export const schema = {
             ]
           },
           {
+            "name": "displayDevices",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "DisplayDevice",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceWhereInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "displayDevice",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "DisplayDevice",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ID",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "representations",
             "type": {
               "kind": "NON_NULL",
@@ -25962,6 +27232,57 @@ export const schema = {
                 }
               }
             ]
+          },
+          {
+            "name": "provisionedDisplayDevices",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "DisplayDevice",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceWhereInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DisplayDeviceOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              }
+            ]
           }
         ],
         "interfaces": []
@@ -26181,6 +27502,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "ConferenceUserWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "provisionedDisplayDevices",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DisplayDeviceWhereInputArgument",
               "ofType": null
             }
           },

@@ -1,7 +1,7 @@
 import { db } from '#api/db/db';
 import { makeAICall } from '#api/services/ai';
 import { r } from '#api/rumble';
-import { isGlobalAdmin } from '#api/services/authHelper';
+import { isDisplayKiosk, isGlobalAdmin } from '#api/services/authHelper';
 import { RumbleError } from '@m1212e/rumble/error';
 import { aiOutput } from './helpers/aiOutput';
 import type { Context } from '#api/context';
@@ -38,6 +38,7 @@ async function chairsActiveConference(email: string) {
 }
 
 async function requireChairAccess(ctx: Context): Promise<void> {
+	if (isDisplayKiosk(ctx)) throw new RumbleError('Displays cannot use AI features');
 	if (isGlobalAdmin(ctx)) return;
 	const user = ctx.mustBeLoggedIn();
 	if (!user.email) throw new RumbleError('User email required');

@@ -120,8 +120,11 @@
 	);
 
 	function scrollClauseIntoView(node: HTMLElement) {
-		const clauseEl = node.parentElement?.parentElement;
-		clauseEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		// The marker's wrapper follows the clause's <li> as a sibling, after any proposed new texts
+		let clauseEl: Element | null | undefined = node.parentElement;
+		while (clauseEl && clauseEl.tagName !== 'LI') clauseEl = clauseEl.previousElementSibling;
+		// The top, not the center: a clause may be taller than the tile
+		clauseEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
 	// ---- Active amendment helpers ------------------------------------------

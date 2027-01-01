@@ -2,7 +2,7 @@ import { db, schema } from '#api/db/db';
 import { r, enumOf, pubsub as rumblePubsub, type Guarded } from '#api/rumble';
 import {
 	isAmendmentProposer,
-	isParticipantInConference,
+	readableInConference,
 	isTeamInConference,
 	committeeMemberForPaper
 } from '#api/services/authHelper';
@@ -29,7 +29,7 @@ import type { Context } from '#api/context';
 r.abilities.amendment.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
-			paper: { committee: isParticipantInConference(ctx) }
+			paper: { committee: readableInConference(ctx) }
 		}
 	};
 });

@@ -5,7 +5,7 @@ import { ConferenceMemberRef } from './conferenceMember';
 import {
 	isAdmin,
 	isGlobalAdmin,
-	isParticipant,
+	readableConference,
 	linkedDelegator,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
@@ -24,7 +24,9 @@ r.abilities.conference
 	);
 
 r.abilities.conference.allow('read').when(({ context: ctx }) => {
-	return { where: isParticipant(ctx) };
+	// Participants, and a display the conferences of the non-revoked displays its signed-in person
+	// paired (readableConference)
+	return { where: readableConference(ctx) };
 });
 
 r.abilities.conference.allow('update').when(({ context: ctx }) => {

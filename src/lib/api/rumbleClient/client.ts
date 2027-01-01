@@ -596,6 +596,15 @@ export type Committee = {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined
   }) => Request[],
+  /**
+   * Get the displayDevices related to this committee
+   */
+  displayDevices: (p?: {
+    where?: DisplayDeviceWhereInputArgument | null | undefined,
+    orderBy?: DisplayDeviceOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => DisplayDevice[],
   whiteboardContent: String | null,
   totalPresent: Int,
   simpleMajority: Int,
@@ -833,6 +842,7 @@ export type CommitteeWhereInputArgument = {
   votingSessions?: VotingSessionWhereInputArgument | null | undefined,
   resolutionPapers?: ResolutionPaperWhereInputArgument | null | undefined,
   requests?: RequestWhereInputArgument | null | undefined,
+  displayDevices?: DisplayDeviceWhereInputArgument | null | undefined,
   AND?: CommitteeWhereInputArgument[] | null | undefined,
   OR?: CommitteeWhereInputArgument[] | null | undefined,
   NOT?: CommitteeWhereInputArgument | null | undefined
@@ -895,6 +905,15 @@ export type Conference = {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined
   }) => RequestType[],
+  /**
+   * Get the displayDevices related to this conference
+   */
+  displayDevices: (p?: {
+    where?: DisplayDeviceWhereInputArgument | null | undefined,
+    orderBy?: DisplayDeviceOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => DisplayDevice[],
   /**
    * Returns a conference member for each existent representation. Useful to display a non duplicated list of non state actors.
    */
@@ -1188,6 +1207,7 @@ export type ConferenceWhereInputArgument = {
   members?: ConferenceMemberWhereInputArgument | null | undefined,
   representations?: RepresentationWhereInputArgument | null | undefined,
   requestTypes?: RequestTypeWhereInputArgument | null | undefined,
+  displayDevices?: DisplayDeviceWhereInputArgument | null | undefined,
   AND?: ConferenceWhereInputArgument[] | null | undefined,
   OR?: ConferenceWhereInputArgument[] | null | undefined,
   NOT?: ConferenceWhereInputArgument | null | undefined
@@ -1268,6 +1288,120 @@ export type DelegationSpeakingStats = {
   totalSeconds: Int,
   speechCount: Int,
   commentCount: Int
+};
+
+export type DisplayDevice = {
+  id: ID,
+  createdAt: DateTime,
+  updatedAt: DateTime | null,
+  name: String | null,
+  revoked: Boolean,
+  conferenceId: ID | null,
+  committeeId: ID | null,
+  lastSeenAt: DateTime | null,
+  locale: DisplayDeviceLocaleEnum | null,
+  timezone: String | null,
+  view: DisplayDeviceViewEnum,
+  missionControlTiles: JSON | null,
+  provisionedByUserId: ID | null,
+  secretHash: String | null,
+  /**
+   * Get the conference related to this displayDevice
+   */
+  conference: (p?: {
+    where?: ConferenceWhereInputArgument | null | undefined,
+    orderBy?: ConferenceOrderInputArgument | null | undefined
+  }) => Conference | null,
+  /**
+   * Get the committee related to this displayDevice
+   */
+  committee: (p?: {
+    where?: CommitteeWhereInputArgument | null | undefined,
+    orderBy?: CommitteeOrderInputArgument | null | undefined
+  }) => Committee | null,
+  /**
+   * Get the provisionedBy related to this displayDevice
+   */
+  provisionedBy: (p?: {
+    where?: UserWhereInputArgument | null | undefined,
+    orderBy?: UserOrderInputArgument | null | undefined
+  }) => User | null,
+  paired: Boolean,
+  retiredSecretHashes: JSON | null
+};
+
+export type DisplayDeviceLocaleEnum = "en" | "de" | "pt";
+
+export type DisplayDeviceLocaleEnumWhereInputArgument = {
+  eq?: DisplayDeviceLocaleEnum | null | undefined,
+  ne?: DisplayDeviceLocaleEnum | null | undefined,
+  in?: DisplayDeviceLocaleEnum[] | null | undefined,
+  notIn?: DisplayDeviceLocaleEnum[] | null | undefined,
+  isNull?: Boolean | null | undefined,
+  isNotNull?: Boolean | null | undefined,
+  AND?: DisplayDeviceLocaleEnumWhereInputArgument[] | null | undefined,
+  OR?: DisplayDeviceLocaleEnumWhereInputArgument[] | null | undefined,
+  NOT?: DisplayDeviceLocaleEnumWhereInputArgument | null | undefined
+};
+
+export type DisplayDeviceOrderInputArgument = {
+  id?: SortingParameter | null | undefined,
+  createdAt?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined,
+  revoked?: SortingParameter | null | undefined,
+  conferenceId?: SortingParameter | null | undefined,
+  committeeId?: SortingParameter | null | undefined,
+  lastSeenAt?: SortingParameter | null | undefined,
+  locale?: SortingParameter | null | undefined,
+  timezone?: SortingParameter | null | undefined,
+  view?: SortingParameter | null | undefined,
+  missionControlTiles?: SortingParameter | null | undefined,
+  provisionedByUserId?: SortingParameter | null | undefined,
+  secretHash?: SortingParameter | null | undefined,
+  retiredSecretHashes?: SortingParameter | null | undefined,
+  /**
+   * Sorts what the other fields leave equal. Says the order where keys may lose theirs
+   */
+  THEN?: DisplayDeviceOrderInputArgument | null | undefined
+};
+
+export type DisplayDeviceViewEnum = "COMMITTEE_GRID" | "MISSION_CONTROL";
+
+export type DisplayDeviceViewEnumWhereInputArgument = {
+  eq?: DisplayDeviceViewEnum | null | undefined,
+  ne?: DisplayDeviceViewEnum | null | undefined,
+  in?: DisplayDeviceViewEnum[] | null | undefined,
+  notIn?: DisplayDeviceViewEnum[] | null | undefined,
+  isNull?: Boolean | null | undefined,
+  isNotNull?: Boolean | null | undefined,
+  AND?: DisplayDeviceViewEnumWhereInputArgument[] | null | undefined,
+  OR?: DisplayDeviceViewEnumWhereInputArgument[] | null | undefined,
+  NOT?: DisplayDeviceViewEnumWhereInputArgument | null | undefined
+};
+
+export type DisplayDeviceWhereInputArgument = {
+  id?: IDWhereInputArgument | null | undefined,
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined,
+  revoked?: BooleanWhereInputArgument | null | undefined,
+  conferenceId?: IDWhereInputArgument | null | undefined,
+  committeeId?: IDWhereInputArgument | null | undefined,
+  lastSeenAt?: DateTimeWhereInputArgument | null | undefined,
+  locale?: DisplayDeviceLocaleEnumWhereInputArgument | null | undefined,
+  timezone?: StringWhereInputArgument | null | undefined,
+  view?: DisplayDeviceViewEnumWhereInputArgument | null | undefined,
+  missionControlTiles?: JSONWhereInputArgument | null | undefined,
+  provisionedByUserId?: IDWhereInputArgument | null | undefined,
+  secretHash?: StringWhereInputArgument | null | undefined,
+  retiredSecretHashes?: JSONWhereInputArgument | null | undefined,
+  conference?: ConferenceWhereInputArgument | null | undefined,
+  committee?: CommitteeWhereInputArgument | null | undefined,
+  provisionedBy?: UserWhereInputArgument | null | undefined,
+  AND?: DisplayDeviceWhereInputArgument[] | null | undefined,
+  OR?: DisplayDeviceWhereInputArgument[] | null | undefined,
+  NOT?: DisplayDeviceWhereInputArgument | null | undefined
 };
 
 /**
@@ -1616,6 +1750,29 @@ export type Mutation = {
     conferenceMemberId?: ID | null | undefined,
     name?: String | null | undefined
   }) => ConferenceUser,
+  registerDisplayDevice: (p: {
+    id: ID
+  }) => DisplayDevice,
+  assignDisplayDevice: (p: {
+    id: ID,
+    conferenceId?: ID | null | undefined,
+    committeeId?: ID | null | undefined,
+    name?: String | null | undefined,
+    locale?: DisplayDeviceLocaleEnum | null | undefined,
+    timezone?: String | null | undefined,
+    view?: DisplayDeviceViewEnum | null | undefined,
+    missionControlTiles?: JSON | null | undefined
+  }) => DisplayDevice,
+  setDisplayDeviceRevoked: (p: {
+    id: ID,
+    revoked: Boolean
+  }) => DisplayDevice,
+  resetDisplayDevicePairing: (p: {
+    id: ID
+  }) => DisplayDevice,
+  deleteDisplayDevice: (p: {
+    id: ID
+  }) => Boolean,
   createRepresentation: (p: {
     id?: ID | null | undefined,
     conferenceId: ID,
@@ -2437,6 +2594,21 @@ export type Query = {
     id: ID
   }) => ConferenceUser,
   /**
+   * List all displayDevices
+   */
+  displayDevices: (p?: {
+    where?: DisplayDeviceWhereInputArgument | null | undefined,
+    orderBy?: DisplayDeviceOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => DisplayDevice[],
+  /**
+   * Get a single displayDevice by its id
+   */
+  displayDevice: (p: {
+    id: ID
+  }) => DisplayDevice,
+  /**
    * List all representations
    */
   representations: (p?: {
@@ -2753,6 +2925,7 @@ export type Query = {
   }) => InstanceLink,
   serverTime: DateTime,
   isGlobalAdmin: Boolean,
+  isDisplayKiosk: Boolean,
   currentUserClaims: () => UserClaims,
   identityKeys: () => IdentityKeys,
   hasAiProviders: Boolean,
@@ -2763,7 +2936,8 @@ export type Query = {
     conferenceId: ID
   }) => ConferenceStats | null,
   missionControlPulse: (p: {
-    conferenceId: ID
+    conferenceId: ID,
+    timezone?: String | null | undefined
   }) => MissionControlPulse | null
 };
 
@@ -3694,6 +3868,21 @@ export type Subscription = {
     id: ID
   }) => ConferenceUser,
   /**
+   * List all displayDevices, again whenever they change
+   */
+  displayDevices: (p?: {
+    where?: DisplayDeviceWhereInputArgument | null | undefined,
+    orderBy?: DisplayDeviceOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => DisplayDevice[],
+  /**
+   * Get a single displayDevice by its id, again whenever it changes
+   */
+  displayDevice: (p: {
+    id: ID
+  }) => DisplayDevice,
+  /**
    * List all representations, again whenever they change
    */
   representations: (p?: {
@@ -4027,7 +4216,16 @@ export type User = {
     orderBy?: ConferenceUserOrderInputArgument | null | undefined,
     limit?: Int | null | undefined,
     offset?: Int | null | undefined
-  }) => ConferenceUser[]
+  }) => ConferenceUser[],
+  /**
+   * Get the provisionedDisplayDevices related to this user
+   */
+  provisionedDisplayDevices: (p?: {
+    where?: DisplayDeviceWhereInputArgument | null | undefined,
+    orderBy?: DisplayDeviceOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => DisplayDevice[]
 };
 
 export type UserClaims = {
@@ -4064,6 +4262,7 @@ export type UserWhereInputArgument = {
   locale?: StringWhereInputArgument | null | undefined,
   preferredUsername?: StringWhereInputArgument | null | undefined,
   conferenceMemberships?: ConferenceUserWhereInputArgument | null | undefined,
+  provisionedDisplayDevices?: DisplayDeviceWhereInputArgument | null | undefined,
   AND?: UserWhereInputArgument[] | null | undefined,
   OR?: UserWhereInputArgument[] | null | undefined,
   NOT?: UserWhereInputArgument | null | undefined

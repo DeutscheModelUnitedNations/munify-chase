@@ -17,11 +17,14 @@ describe('tile selection', () => {
 	it('starts calm, remembers a choice and survives broken storage', async () => {
 		const selection = await import('./tileSelection.svelte');
 		selection.initTileSelection();
-		expect(selection.isTileShown('speakingPulse')).toBe(true);
-		expect(selection.isTileShown('speakingByRegion')).toBe(false);
+		const shown = () => selection.browserTileSelection().tiles;
+		expect(shown()).toContain('speakingPulse');
+		expect(shown()).not.toContain('speakingByRegion');
 
-		selection.setTileShown('speakingByRegion', true);
-		selection.setTileShown('speakingPulse', false);
+		selection.setTileSelection({
+			...selection.browserTileSelection(),
+			tiles: [...shown().filter((kind) => kind !== 'speakingPulse'), 'speakingByRegion']
+		});
 		const stored = store.get('chase:mission-control:tiles') ?? null;
 		expect(selection.parseTileSelection(stored)).toContain('speakingByRegion');
 		expect(selection.parseTileSelection(stored)).not.toContain('speakingPulse');
@@ -32,11 +35,17 @@ describe('tile selection', () => {
 
 	it('keeps a chosen chart type only where the tile offers it', async () => {
 		const selection = await import('./tileSelection.svelte');
+		const { chartTypeIn } = await import('./tileKinds');
 		selection.initTileSelection();
-		expect(selection.chartTypeOf('resolutionFunnel')).toBe('bar');
+		const chartType = () =>
+			chartTypeIn(selection.browserTileSelection().chartTypes, 'resolutionFunnel');
+		expect(chartType()).toBe('bar');
 
-		selection.setChartType('resolutionFunnel', 'doughnut');
-		expect(selection.chartTypeOf('resolutionFunnel')).toBe('doughnut');
+		selection.setTileSelection({
+			...selection.browserTileSelection(),
+			chartTypes: { resolutionFunnel: 'doughnut' }
+		});
+		expect(chartType()).toBe('doughnut');
 		expect(selection.parseChartTypes(store.get('chase:mission-control:charts') ?? null)).toEqual({
 			resolutionFunnel: 'doughnut'
 		});

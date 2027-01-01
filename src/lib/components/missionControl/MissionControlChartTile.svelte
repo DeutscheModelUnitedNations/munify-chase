@@ -5,7 +5,7 @@
 	import MissionControlTile from './MissionControlTile.svelte';
 	import MissionControlChart from './MissionControlChart.svelte';
 	import type { ChartTile } from './insights';
-	import { chartTypeOf } from './tileSelection.svelte';
+	import type { MissionControlChartKind } from './chartConfig';
 	import {
 		amendmentStatusLabel,
 		fmtDuration,
@@ -14,7 +14,7 @@
 		representationTypeLabel
 	} from './missionControlFormat';
 
-	let { tile }: { tile: ChartTile } = $props();
+	let { tile, kind }: { tile: ChartTile; kind: MissionControlChartKind } = $props();
 
 	interface Slice {
 		key: string;
@@ -106,7 +106,6 @@
 		}
 	}
 
-	const kind = $derived(chartTypeOf(tile.kind));
 	const chart = $derived(chartOf(tile));
 </script>
 

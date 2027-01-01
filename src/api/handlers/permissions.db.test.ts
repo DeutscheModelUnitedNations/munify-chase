@@ -14,6 +14,7 @@ vi.mock('$app/env/private', () => ({
 	LINK_REMOTE_RESOURCE: undefined,
 	LINK_REMOTE_URL: undefined,
 	LINK_RESOURCE: undefined,
+	OIDC_KIOSK_CLIENT_IDS: 'chase-kiosk',
 	OIDC_M2M_CLIENT_ID: undefined,
 	OIDC_M2M_CLIENT_SECRET: undefined,
 	OIDC_ROLE_CLAIM: 'roles',
@@ -40,9 +41,15 @@ const jsonPost = (query: string) =>
 	});
 
 /** Runs a document as one of the people below, signed in by their user id; `null` is nobody. */
-async function run(person: string | null, query: string, request = jsonPost) {
+async function run(
+	person: string | null,
+	query: string,
+	request = jsonPost,
+	display?: { id: string; secretHash: string }
+) {
 	const oidc = person ? { user: { sub: person, email: `${person}@example.org` } } : undefined;
-	const response = await r.handle(request(query), { locals: { oidc } } as never);
+	const kiosk = display && { isKioskSession: true, kioskDisplay: display };
+	const response = await r.handle(request(query), { locals: { oidc, ...kiosk } } as never);
 	return (await response.json()) as {
 		data?: Record<string, unknown> | null;
 		errors?: { message: string }[];
@@ -618,5 +625,76 @@ describe('somebody with no rights', () => {
 			'mutation { setActiveAmendment(committeeId: "ga", amendmentId: "amendment") { id } }'
 		);
 		expect((await db.query.amendment.findFirst())?.presentedAt).toBeNull();
+	});
+});
+
+describe('a display', () => {
+	const display = { id: 'pi', secretHash: 'hash' };
+	/** Signed in by the chair, whose rights it must not have. */
+	const show = (query: string, as = display) => run('chair', query, jsonPost, as);
+
+	beforeEach(async () => {
+		await db.delete(schema.displayDevice);
+		await db
+			.insert(schema.displayDevice)
+			.values({ ...display, conferenceId: 'mun', provisionedByUserId: 'chair' });
+	});
+
+	it('reads its conference, and no address of the people in it', async () => {
+		expect(await show('{ committees(orderBy: { id: asc }) { id } }')).toEqual({
+			data: { committees: [{ id: 'ga' }, { id: 'sc' }] }
+		});
+		const { data } = await show('{ conferenceUsers { id userEmail name } }');
+		expect(data?.conferenceUsers).toHaveLength(3);
+		for (const user of data?.conferenceUsers as object[]) {
+			expect(user).toMatchObject({ userEmail: null, name: null });
+		}
+	});
+
+	it('never shows a working paper, nor its secret', async () => {
+		await db.insert(schema.agendaItem).values({ id: 'item', committeeId: 'ga', title: 'Peace' });
+		const paper = { committeeId: 'ga', agendaItemId: 'item', creatorCommitteeMemberId: 'ga-deu' };
+		await db.insert(schema.resolutionPaper).values([
+			{ id: 'working', ...paper },
+			{ id: 'submitted', ...paper, status: 'SUBMITTED' }
+		]);
+		expect((await show('{ resolutionPapers { id } }')).data).toEqual({
+			resolutionPapers: [{ id: 'submitted' }]
+		});
+		expect(
+			(await show('{ displayDevices { id paired secretHash retiredSecretHashes } }')).data
+		).toEqual({
+			displayDevices: [{ id: 'pi', paired: true, secretHash: null, retiredSecretHashes: null }]
+		});
+	});
+
+	it.each([
+		['revoked', { revoked: true }],
+		['paired anew', { secretHash: 'another' }],
+		['of somebody who left the team', { provisionedByUserId: 'anna' }]
+	])('reads nothing once it is %s', async (_case, change) => {
+		await db.update(schema.displayDevice).set(change);
+		expect((await show('{ committees { id } }')).data).toEqual({ committees: [] });
+	});
+
+	it.each([
+		['directly', 'mutation { updateCommittee(id: "ga", stateOfDebate: "changed") { id } }'],
+		[
+			'behind a fragment',
+			'mutation { ...F } fragment F on Mutation { updateCommittee(id: "ga", stateOfDebate: "changed") { id } }'
+		]
+	])('writes nothing, asked %s', async (_case, mutation) => {
+		expect((await show(mutation)).errors).toMatchObject([
+			{ message: "Display kiosks are read-only: 'updateCommittee' is not permitted." }
+		]);
+		expect((await db.query.committee.findFirst({ where: { id: 'ga' } }))?.stateOfDebate).toBeNull();
+	});
+
+	it('registers itself with its own secret only', async () => {
+		const register = (as: typeof display) =>
+			show('mutation { registerDisplayDevice(id: "pi") { id } }', as);
+		expect(await register(display)).toEqual({ data: { registerDisplayDevice: { id: 'pi' } } });
+		expect((await register({ id: 'pi', secretHash: 'stolen' })).errors).toHaveLength(1);
+		expect((await db.query.displayDevice.findFirst())?.secretHash).toBe('hash');
 	});
 });

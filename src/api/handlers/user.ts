@@ -1,5 +1,10 @@
 import { r } from '#api/rumble';
-import { isAdmin, isGlobalAdmin, isTeamInConference } from '#api/services/authHelper';
+import {
+	isAdmin,
+	isDisplayKiosk,
+	isGlobalAdmin,
+	isTeamInConference
+} from '#api/services/authHelper';
 import { userClaims } from './helpers/userClaims';
 
 r.abilities.user.allow('read').when(({ context: { oidc } }) => {
@@ -61,6 +66,17 @@ r.queryField('isGlobalAdmin', {
 	resolve: ({ context: ctx }) => {
 		ctx.mustBeLoggedIn();
 		return isGlobalAdmin(ctx);
+	}
+});
+
+// Lets staff-facing pages detect "signed in as the shared Pi kiosk
+// account" and point the user at their own login instead of showing a
+// generic/confusing permission error.
+r.queryField('isDisplayKiosk', {
+	type: 'Boolean',
+	resolve: ({ context: ctx }) => {
+		ctx.mustBeLoggedIn();
+		return isDisplayKiosk(ctx);
 	}
 });
 

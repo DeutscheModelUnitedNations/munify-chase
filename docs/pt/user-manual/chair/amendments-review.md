@@ -24,7 +24,7 @@ Cada opção pede primeiro uma confirmação.
 
 ## Pôr uma emenda à votação
 
-O botão **Presente** mostra uma emenda no ecrã de apresentação e **Parar apresentação** retira-a de novo. Isto só funciona enquanto o documento for o projeto de resolução ativo do comité (a estrela no cabeçalho do documento).
+O botão **Apresentar** mostra uma emenda no ecrã de apresentação e **Parar apresentação** retira-a de novo. Isto só funciona enquanto o documento for o projeto de resolução ativo do comité (a estrela no cabeçalho do documento).
 
 **Iniciar Votação** apresenta a emenda automaticamente e abre a configuração da votação, já preenchida com votação por levantamento de mãos, maioria simples e abstenções permitidas. Pode alterar estas opções antes de começar. Quando a votação termina, surge uma janela de resultado já preenchida com base no resultado (que ainda pode alterar) antes de confirmar. A seguir, a emenda sai automaticamente do ecrã de apresentação, o que também acontece se cancelar a votação.
 

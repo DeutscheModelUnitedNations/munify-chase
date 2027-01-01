@@ -3,7 +3,7 @@ import { r, pubsub as rumblePubsub, enumOf } from '#api/rumble';
 import { eq, and } from 'drizzle-orm';
 import { assertFindFirstExists, mapNullFieldsToUndefined } from '#api/services/rows';
 import { RumbleError } from '@m1212e/rumble/error';
-import { isTeamInConference, isParticipantInConference } from '#api/services/authHelper';
+import { isTeamInConference, readableInConference } from '#api/services/authHelper';
 import type { Transaction } from './helpers/scopedLookups';
 import {
 	derivePhase,
@@ -16,7 +16,7 @@ r.abilities.speakersList.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
 			agendaItem: {
-				committee: isParticipantInConference(ctx)
+				committee: readableInConference(ctx)
 			}
 		}
 	};

@@ -2,7 +2,7 @@ import { db, schema } from '#api/db/db';
 import { r, pubsub as rumblePubsub } from '#api/rumble';
 import {
 	isAdminInConference,
-	isParticipantInConference,
+	readableInConference,
 	isTeamInConference,
 	linkedDelegator,
 	SYNCED_CONFERENCE
@@ -33,7 +33,7 @@ r.abilities.committeeMember.allow('read').when(
 r.abilities.committeeMember.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
-			committee: isParticipantInConference(ctx)
+			committee: readableInConference(ctx)
 		}
 	};
 });

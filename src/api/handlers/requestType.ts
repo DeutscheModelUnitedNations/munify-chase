@@ -1,6 +1,6 @@
 import { db, schema } from '#api/db/db';
 import { r, pubsub as rumblePubsub } from '#api/rumble';
-import { isAdminInConference, isParticipantInConference } from '#api/services/authHelper';
+import { isAdminInConference, readableInConference } from '#api/services/authHelper';
 import { assertFirstEntryExists } from '#api/services/rows';
 import { count, eq } from 'drizzle-orm';
 import { RumbleError } from '@m1212e/rumble/error';
@@ -8,8 +8,9 @@ import { chosenId } from '#lib/helpers/nanoid';
 import { findUpdatableConference } from './helpers/scopedLookups';
 import { givenFields, hasFields } from './helpers/givenFields';
 
+// Participants, and a display, which shows its committees' requests
 r.abilities.requestType.allow('read').when(({ context: ctx }) => ({
-	where: isParticipantInConference(ctx)
+	where: readableInConference(ctx)
 }));
 
 r.abilities.requestType.allow(['update', 'delete']).when(({ context: ctx }) => ({

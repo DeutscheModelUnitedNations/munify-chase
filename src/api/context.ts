@@ -3,6 +3,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { RumbleError } from '@m1212e/rumble/error';
 import { OidcProviderUnavailableError } from '@m1212e/oidc';
 import { OIDC } from './services/OIDC';
+import { isDisplaySessionLive } from './services/kioskOIDC';
 import { LINK_TOKEN_HEADER } from './services/link/linkAuth';
 import { emailUnverified } from './services/oidcClaims';
 import { LINK_ROLE, rolesOfClaim, type OidcRole } from './services/oidcRoles';
@@ -45,6 +46,9 @@ export function context(event: RequestEvent) {
 		 * need one grant it nothing instead of failing the whole query (`sessionUserId`).
 		 */
 		linkRequest: !!linkToken,
+		// True only when this request authenticated through the kiosk's device
+		// flow (kioskOIDC.ts) — see isDisplayKiosk() in authHelper.ts.
+		isKioskSession: event.locals.isKioskSession === true,
 		mustBeLoggedIn: () => {
 			if (!oidc?.user) {
 				throw new RumbleError('Must be logged in');
@@ -55,7 +59,10 @@ export function context(event: RequestEvent) {
 		hasRole(role: OidcRole) {
 			return OIDCRoleNames.includes(role);
 		},
-		isSessionLive: () => isSessionLive(oidc)
+		isSessionLive: () =>
+			event.locals.isKioskSession === true && oidc
+				? isDisplaySessionLive(oidc.tokens)
+				: isSessionLive(oidc)
 	};
 }
 

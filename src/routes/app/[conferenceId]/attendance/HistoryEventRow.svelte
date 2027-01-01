@@ -13,7 +13,8 @@
 			} | null;
 			committee?: { name: string; abbreviation?: string | null } | null;
 		};
-		onEdit: () => void;
+		/** Left out for viewers who may not correct entries. */
+		onEdit?: () => void;
 	}
 
 	let { event, onEdit }: Props = $props();
@@ -40,7 +41,9 @@
 		<span class="badge badge-outline badge-sm">{event.note}</span>
 	{/if}
 	<span class="ml-auto text-sm">{new Date(event.timestamp).toLocaleString()}</span>
-	<button class="btn btn-ghost btn-sm" onclick={onEdit} aria-label={m.edit()}>
-		<i aria-hidden="true" class="ph-fill ph-pen"></i>
-	</button>
+	{#if onEdit}
+		<button class="btn btn-ghost btn-sm" onclick={onEdit} aria-label={m.edit()}>
+			<i aria-hidden="true" class="ph-fill ph-pen"></i>
+		</button>
+	{/if}
 </li>

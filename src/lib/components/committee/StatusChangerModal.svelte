@@ -4,11 +4,11 @@
 	import hotkeys from 'hotkeys-js';
 	import { registerCommands } from '#lib/commands/registry.svelte';
 	import { m } from '#lib/paraglide/messages';
-	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
+	import type { CommitteeStatusEnum } from '#lib/api/rumbleClient/client';
 
 	interface Props {
 		committeeId: string;
-		oldStatus?: CommitteestatusEnum;
+		oldStatus?: CommitteeStatusEnum;
 		oldUntil?: Date;
 		oldCustomName?: string;
 	}

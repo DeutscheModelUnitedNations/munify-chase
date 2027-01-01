@@ -2,8 +2,8 @@ import { SIGNED_CODE_SECRET } from '$app/env/private';
 import { signClaims, type SignedCodeClaims, type SignedCodeKeys } from '#lib/signedCode/signedCode';
 
 /**
- * The keys this instance signs its own NSA cards with, while no DELEGATOR is linked
- * (`docs/plans/delegator-link.md`). DELEGATOR's `src/api/handlers/signedCode/signingKeys.ts`,
+ * The keys this instance signs its own NSA cards with, for conferences not synced from a
+ * linked DELEGATOR (`docs/plans/delegator-link.md`). DELEGATOR's `src/api/handlers/signedCode/signingKeys.ts`,
  * derived from `SIGNED_CODE_SECRET` instead of its `CERTIFICATE_SECRET`; change both together.
  * The scanners keep these apart from DELEGATOR's keys (`#lib/helpers/nsaScan`), so the key ids may
  * be the same. Without the secret there are none, and no cards are printed here.

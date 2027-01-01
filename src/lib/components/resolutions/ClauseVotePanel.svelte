@@ -19,7 +19,7 @@
 	let { paperId, committeeId, selectedClauseId, viewer, simpleMajority, clauseLabel }: Props =
 		$props();
 
-	const votes = await client.liveQuery.operativeClauseVotes({
+	const votes = await client.subscribe.operativeClauseVotes({
 		__args: { where: { paper: { id: { eq: paperId } } } },
 		id: true,
 		clauseId: true,

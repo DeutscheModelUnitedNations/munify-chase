@@ -1,14 +1,14 @@
 <script lang="ts">
 	import IconInfoBox from '#lib/components/IconInfoBox.svelte';
 	import { getCommitteeStatusIcon, getCommitteeStatusText } from '#lib/utils/committeeStatus';
-	import type { CommitteestatusEnum } from '#lib/api/rumbleClient/client';
+	import type { CommitteeStatusEnum } from '#lib/api/rumbleClient/client';
 
 	interface Props {
 		committee?: {
 			activeAgendaItem?: { title?: string | null } | null;
 			stateOfDebate?: string | null;
 			statusHeadline: string;
-			status: CommitteestatusEnum;
+			status: CommitteeStatusEnum;
 			statusUntil: Date;
 		} | null;
 	}

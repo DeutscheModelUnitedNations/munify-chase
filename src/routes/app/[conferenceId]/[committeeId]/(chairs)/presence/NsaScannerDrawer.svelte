@@ -26,9 +26,9 @@
 	// The conference's NSAs: a scanned code is checked and matched here, offline if need be, and
 	// the name search looks through them.
 	const nsaUsers = $derived(
-		await client.liveQuery.conferenceUsers({
+		await client.subscribe.conferenceUsers({
 			__args: {
-				where: { conferenceId: { eq: conferenceId }, conferenceUserType: 'NON_STATE_ACTOR' }
+				where: { conferenceId: { eq: conferenceId }, conferenceUserType: { eq: 'NON_STATE_ACTOR' } }
 			},
 			id: true,
 			name: true,
@@ -69,7 +69,7 @@
 	}
 
 	type Nsa = (typeof nsas)[number];
-	const labelOf = (nsa: Nsa) => nsa.name ?? nsa.userEmail;
+	const labelOf = (nsa: Nsa) => nsa.name ?? nsa.userEmail ?? m.unknown();
 
 	/** Who a code names, checked offline against the loaded NSAs; a message when it names nobody. */
 	async function identify(code: string): Promise<{ nsa: Nsa } | { message: string }> {

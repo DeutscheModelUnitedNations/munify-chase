@@ -7,7 +7,9 @@ import { WebSocket } from 'ws';
 import * as Y from 'yjs';
 import { nanoid } from '#lib/helpers/nanoid';
 import { db, schema } from '#api/db/db';
-import { GET } from '../routes/api/graphql/+server';
+import { r } from '#api/rumble';
+import '#api/handlers/register';
+import { context } from '#api/context';
 import './websocket';
 
 const admin = vi.hoisted(() => ({ sub: '', email: '' }));
@@ -43,35 +45,23 @@ const ids = {
 	representation: nanoid()
 };
 
-async function enveloped() {
-	const yoga = GET.getEnveloped({
+/** The context of a request by them, as the OIDC handle leaves it */
+const callerContext = () =>
+	context({
 		locals: { oidc: { user: admin, tokens: {} } },
 		request: new Request('http://localhost/api/graphql')
-	} as unknown as Parameters<typeof GET.getEnveloped>[0]);
-	const contextValue = await yoga.contextFactory();
-	return { yoga, contextValue };
-}
+	} as unknown as Parameters<typeof context>[0]);
 
 async function graphql(source: string) {
-	const { yoga, contextValue } = await enveloped();
-	const result = await yoga.execute({
-		schema: yoga.schema,
-		document: yoga.parse(source),
-		contextValue
-	});
-	expect(result.errors).toBeUndefined();
-	return JSON.parse(JSON.stringify(result.data));
+	const { data, errors } = await r.execute({ query: source }, callerContext());
+	expect(errors).toBeUndefined();
+	return data;
 }
 
-async function live(source: string) {
-	const { yoga, contextValue } = await enveloped();
-	const events = await yoga.subscribe({
-		schema: yoga.schema,
-		document: yoga.parse(source),
-		contextValue
-	});
-	return events as AsyncGenerator<{ data: Record<string, { id: string }[]> }>;
-}
+const live = (source: string) =>
+	r.subscribe({ query: source }, callerContext()) as AsyncIterableIterator<{
+		data: Record<string, { id: string }[]>;
+	}>;
 
 beforeAll(async () => {
 	admin.sub = `admin-${nanoid()}`;
@@ -163,7 +153,7 @@ describe('lists that are open elsewhere show', () => {
 			`createRepresentation(${conference}, type: DELEGATION, name: "Italy")`
 		]
 	])('new %s', async (_, list, where, create) => {
-		const events = await live(`subscription { ${list}(where: { ${where} }) { id } }`);
+		const events = live(`subscription { ${list}(where: { ${where} }) { id } }`);
 		const { value: before } = await events.next();
 		const next = events.next();
 		await graphql(`mutation { ${create} { id } }`);
@@ -171,7 +161,7 @@ describe('lists that are open elsewhere show', () => {
 			next.then(({ value }) => value.data[list].length),
 			new Promise((resolve) => setTimeout(resolve, 1000, 'no update'))
 		]);
-		void events.return(undefined);
+		void events.return?.(undefined);
 		expect(after).toBe(before.data[list].length + 1);
 	});
 });

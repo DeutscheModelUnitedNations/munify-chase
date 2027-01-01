@@ -28,9 +28,8 @@ function wsPlugin() {
 
 function devAutoRestart() {
 	const RACE_CONDITION_PATTERNS = [
-		'has not been implemented' /* Pothos ObjectRef race condition */,
-		'Class extends value undefined is not a constructor or null' /* urql/svelte race condition */,
-		'Received multiple implementations for plugin' /* Pothos plugin re-registration after Vite reload */
+		'the api has already been built' /* rumble, when Vite reloads a handler but not the api */,
+		'Class extends value undefined is not a constructor or null' /* urql/svelte race condition */
 	];
 
 	return {
@@ -155,6 +154,37 @@ export default defineConfig({
 				warningFilter: (warning) => warning.code !== 'state_referenced_locally'
 			},
 			experimental: { remoteFunctions: true },
+			// A second barrier behind escaping and `cleanWhiteboard`: only scripts of ours run. SvelteKit
+			// adds nonces for its own inline ones. `src/api/services/securityHeaders.ts` has the rest.
+			csp: {
+				directives: {
+					'default-src': ['self'],
+					// web-llm compiles WebAssembly,
+					// and the hash is `this.__e=event`, which Svelte renders on elements with spread
+					// attributes to replay load events after hydration
+					'script-src': [
+						'self',
+						'wasm-unsafe-eval',
+						'unsafe-hashes',
+						'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='
+					],
+					// style attributes, and the corporate fonts
+					'style-src': ['self', 'unsafe-inline', 'https://cdn.dmun.de'],
+					'font-src': ['self', 'data:', 'https://cdn.dmun.de'],
+					// uploaded whiteboard images and logos are data URLs, linked ones come from anywhere
+					'img-src': ['self', 'data:', 'blob:', 'https:'],
+					'media-src': ['self', 'data:', 'blob:'],
+					// `wss:` for browsers whose 'self' leaves WebSockets out, `https:` for the models web-llm
+					// downloads, `ipc` for the desktop app, which is built from this config too
+					'connect-src': ['self', 'https:', 'wss:', 'ipc:', 'http://ipc.localhost'],
+					'worker-src': ['self', 'blob:'],
+					'frame-src': ['self'],
+					'frame-ancestors': ['self'],
+					'form-action': ['self'],
+					'base-uri': ['self'],
+					'object-src': ['none']
+				}
+			},
 			// OpenTelemetry: `src/instrumentation.server.ts` (picked up on its own) sets up the exporter
 			// before the app loads, and SvelteKit emits spans for handle, loads and remote functions
 			// into it. Both are inert unless OTEL_ENDPOINT_URL is set.

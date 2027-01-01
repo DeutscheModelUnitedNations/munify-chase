@@ -46,7 +46,7 @@
 		);
 	}
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: page.params.conferenceId! },
 		id: true,
 		title: true,
@@ -219,7 +219,7 @@
 	);
 	const mostRecentAdoption = $derived(adoptingCommittee?.lastResolutionAdoptionDate ?? null);
 
-	const conferenceUsers = await client.liveQuery.conferenceUsers({
+	const conferenceUsers = await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				conference: { id: { eq: page.params.conferenceId } },

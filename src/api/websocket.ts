@@ -16,6 +16,7 @@ import { isLinkCall } from './services/link/linkCaller';
 import { LINK_TOKEN_HEADER } from './services/link/linkAuth';
 import { setSocketEvent } from './services/socketEvents';
 import { logger } from '#lib/logger';
+import { dev } from '$app/env';
 
 const wsLogger = logger.child({ name: 'wss' });
 
@@ -110,7 +111,8 @@ yjsWSS.on('headers', setHeaders);
 
 /** Which of our WebSocket endpoints an upgrade is for, if any. */
 function upgradeEndpoint(url: string | undefined): 'graphql' | 'yjs' | undefined {
-	const { pathname } = new URL(url ?? '/', 'http://localhost');
+	// Not `new URL()`, which throws on a request target it can't read
+	const pathname = (url ?? '/').split('?')[0];
 	if (pathname === '/api/graphql') return 'graphql';
 	return pathname.startsWith('/api/docs') ? 'yjs' : undefined;
 }
@@ -151,7 +153,14 @@ async function upgrade(req: UpgradeRequest, socket: Socket, head: Buffer) {
 	// to the auth check below would (for an unauthenticated dev session) throw and
 	// `socket.destroy()` a connection that Vite's own listener may have already upgraded,
 	// racing it into a permanent connect/disconnect loop.
-	if (!endpoint) return;
+	// In production nothing else listens, so it would stay open for good.
+	if (!endpoint) {
+		if (!dev) socket.destroy();
+		return;
+	}
+
+	// Node leaves an upgraded socket's errors to us, and one nobody listens for ends the process
+	socket.on('error', () => socket.destroy());
 
 	if (endpoint === 'yjs' && refuseForeignOrigin(req, socket)) return;
 

@@ -1,6 +1,7 @@
 import type { DelegatorClient } from './delegatorRemote';
 import type { DelegatorTables } from './joinTables';
 import { participantIdsOf, sameIds, seatsKey, userIdsOf } from './followedIds';
+import { ROLES_LIMIT, VERSIONS_LIMIT } from './nestedLimits';
 import { liveTable, type Gate, type LiveResult } from './liveTable';
 
 /**
@@ -56,7 +57,12 @@ export function watchConferenceTables({
 	let participantIds: string[] = [];
 	let userIds: string[] = [];
 
-	const COMMITTEE = { name: true, abbreviation: true, roles: { id: true } } as const;
+	// lists within a list name their limit (`nestedLimits`), or DELEGATOR refuses the request
+	const COMMITTEE = {
+		name: true,
+		abbreviation: true,
+		roles: { __args: { limit: ROLES_LIMIT }, id: true }
+	} as const;
 	const AGENDA_ITEM = { title: true, committeeId: true } as const;
 	const ROLE = {
 		kind: true,
@@ -78,7 +84,11 @@ export function watchConferenceTables({
 	const PAPER = {
 		delegationId: true,
 		agendaItemId: true,
-		versions: { id: true, version: true }
+		versions: {
+			__args: { limit: VERSIONS_LIMIT, orderBy: { version: 'desc' } },
+			id: true,
+			version: true
+		}
 	} as const;
 
 	const tables = {

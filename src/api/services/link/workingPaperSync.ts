@@ -11,6 +11,7 @@ import { applyServerMutation } from '#api/yjs/server';
 import type { Transaction } from '#api/handlers/helpers/scopedLookups';
 import type { DelegatorClient } from './delegatorRemote';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
+import { VERSIONS_LIMIT } from './nestedLimits';
 import { PAGE_SIZE } from './liveTable';
 import {
 	readableResolution,
@@ -229,7 +230,11 @@ async function readContents({
 		// a version is read through its paper: DELEGATOR has no list of versions
 		const papers = await remote.query.papers({
 			__args: { where: { versions: { id: { in: ids } } } },
-			versions: { id: true, content: true }
+			versions: {
+				__args: { where: { id: { in: ids } }, limit: VERSIONS_LIMIT },
+				id: true,
+				content: true
+			}
 		});
 		for (const paper of papers) {
 			for (const version of paper.versions) contents.set(version.id, version.content);

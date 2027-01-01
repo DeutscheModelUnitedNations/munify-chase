@@ -168,7 +168,7 @@ export function isPaperAuthor(ctx: Context) {
 }
 
 /** The linked MUNify DELEGATOR calling, with a token granting the `delegator` role (`linkAuth`). */
-function isLinkedDelegator(ctx: Context) {
+export function isLinkedDelegator(ctx: Context) {
 	return ctx.hasRole('delegator');
 }
 

@@ -1060,6 +1060,13 @@ export type ConferenceUser = {
     orderBy?: ConferenceMemberOrderInputArgument | null | undefined
   }) => ConferenceMember | null,
   /**
+   * Get the observerSeat related to this conferenceUser
+   */
+  observerSeat: (p?: {
+    where?: ObserverSeatWhereInputArgument | null | undefined,
+    orderBy?: ObserverSeatOrderInputArgument | null | undefined
+  }) => ObserverSeat | null,
+  /**
    * Get the presenceEvents related to this conferenceUser
    */
   presenceEvents: (p?: {
@@ -1167,6 +1174,7 @@ export type ConferenceUserWhereInputArgument = {
   conference?: ConferenceWhereInputArgument | null | undefined,
   committeeMember?: CommitteeMemberWhereInputArgument | null | undefined,
   conferenceMember?: ConferenceMemberWhereInputArgument | null | undefined,
+  observerSeat?: ObserverSeatWhereInputArgument | null | undefined,
   presenceEvents?: PresenceEventWhereInputArgument | null | undefined,
   triggeredPresenceEvents?: PresenceEventWhereInputArgument | null | undefined,
   paperEditorships?: PaperEditorWhereInputArgument | null | undefined,
@@ -1643,6 +1651,13 @@ export type Mutation = {
   deleteRepresentation: (p: {
     id: ID
   }) => Boolean,
+  setObserverSeat: (p: {
+    conferenceUserId: ID,
+    committeeId?: ID | null | undefined
+  }) => Boolean,
+  revertObserverConversion: (p: {
+    representationId: ID
+  }) => Boolean,
   updateSpeakersList: (p: {
     id: ID,
     speakingTime?: Int | null | undefined,
@@ -1977,9 +1992,124 @@ export type NsaCard = {
   code: String
 };
 
+export type ObserverConversion = {
+  createdAt: DateTime,
+  updatedAt: DateTime | null,
+  id: ID,
+  conferenceId: ID,
+  alpha2Code: String,
+  alpha3Code: String,
+  /**
+   * Get the representation related to this observerConversion
+   */
+  representation: (p?: {
+    where?: RepresentationWhereInputArgument | null | undefined,
+    orderBy?: RepresentationOrderInputArgument | null | undefined
+  }) => Representation | null,
+  /**
+   * Get the conference related to this observerConversion
+   */
+  conference: (p?: {
+    where?: ConferenceWhereInputArgument | null | undefined,
+    orderBy?: ConferenceOrderInputArgument | null | undefined
+  }) => Conference,
+  /**
+   * Get the seats related to this observerConversion
+   */
+  seats: (p?: {
+    where?: ObserverSeatWhereInputArgument | null | undefined,
+    orderBy?: ObserverSeatOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => ObserverSeat[]
+};
+
+export type ObserverConversionOrderInputArgument = {
+  createdAt?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  conferenceId?: SortingParameter | null | undefined,
+  alpha2Code?: SortingParameter | null | undefined,
+  alpha3Code?: SortingParameter | null | undefined,
+  /**
+   * Sorts what the other fields leave equal. Says the order where keys may lose theirs
+   */
+  THEN?: ObserverConversionOrderInputArgument | null | undefined
+};
+
+export type ObserverConversionWhereInputArgument = {
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined,
+  id?: IDWhereInputArgument | null | undefined,
+  conferenceId?: IDWhereInputArgument | null | undefined,
+  alpha2Code?: StringWhereInputArgument | null | undefined,
+  alpha3Code?: StringWhereInputArgument | null | undefined,
+  representation?: RepresentationWhereInputArgument | null | undefined,
+  conference?: ConferenceWhereInputArgument | null | undefined,
+  seats?: ObserverSeatWhereInputArgument | null | undefined,
+  AND?: ObserverConversionWhereInputArgument[] | null | undefined,
+  OR?: ObserverConversionWhereInputArgument[] | null | undefined,
+  NOT?: ObserverConversionWhereInputArgument | null | undefined
+};
+
+export type ObserverSeat = {
+  createdAt: DateTime,
+  updatedAt: DateTime | null,
+  id: ID,
+  conversionId: ID,
+  committeeId: ID | null,
+  /**
+   * Get the conversion related to this observerSeat
+   */
+  conversion: (p?: {
+    where?: ObserverConversionWhereInputArgument | null | undefined,
+    orderBy?: ObserverConversionOrderInputArgument | null | undefined
+  }) => ObserverConversion,
+  /**
+   * Get the conferenceUser related to this observerSeat
+   */
+  conferenceUser: (p?: {
+    where?: ConferenceUserWhereInputArgument | null | undefined,
+    orderBy?: ConferenceUserOrderInputArgument | null | undefined
+  }) => ConferenceUser | null,
+  /**
+   * Get the committee related to this observerSeat
+   */
+  committee: (p?: {
+    where?: CommitteeWhereInputArgument | null | undefined,
+    orderBy?: CommitteeOrderInputArgument | null | undefined
+  }) => Committee | null
+};
+
 export type ObserverSeatInput = {
   conferenceUserId: ID,
   committeeId: ID
+};
+
+export type ObserverSeatOrderInputArgument = {
+  createdAt?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  conversionId?: SortingParameter | null | undefined,
+  committeeId?: SortingParameter | null | undefined,
+  /**
+   * Sorts what the other fields leave equal. Says the order where keys may lose theirs
+   */
+  THEN?: ObserverSeatOrderInputArgument | null | undefined
+};
+
+export type ObserverSeatWhereInputArgument = {
+  createdAt?: DateTimeWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined,
+  id?: IDWhereInputArgument | null | undefined,
+  conversionId?: IDWhereInputArgument | null | undefined,
+  committeeId?: IDWhereInputArgument | null | undefined,
+  conversion?: ObserverConversionWhereInputArgument | null | undefined,
+  conferenceUser?: ConferenceUserWhereInputArgument | null | undefined,
+  committee?: CommitteeWhereInputArgument | null | undefined,
+  AND?: ObserverSeatWhereInputArgument[] | null | undefined,
+  OR?: ObserverSeatWhereInputArgument[] | null | undefined,
+  NOT?: ObserverSeatWhereInputArgument | null | undefined
 };
 
 export type OperativeClauseVote = {
@@ -2473,6 +2603,36 @@ export type Query = {
     id: ID
   }) => Representation,
   /**
+   * List all observerConversions
+   */
+  observerConversions: (p?: {
+    where?: ObserverConversionWhereInputArgument | null | undefined,
+    orderBy?: ObserverConversionOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => ObserverConversion[],
+  /**
+   * Get a single observerConversion by its id
+   */
+  observerConversion: (p: {
+    id: ID
+  }) => ObserverConversion,
+  /**
+   * List all observerSeats
+   */
+  observerSeats: (p?: {
+    where?: ObserverSeatWhereInputArgument | null | undefined,
+    orderBy?: ObserverSeatOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => ObserverSeat[],
+  /**
+   * Get a single observerSeat by its id
+   */
+  observerSeat: (p: {
+    id: ID
+  }) => ObserverSeat,
+  /**
    * List all speakersLists
    */
   speakersLists: (p?: {
@@ -2826,11 +2986,17 @@ export type Representation = {
   name: String | null,
   alpha2Code: String | null,
   alpha3Code: String | null,
-  type: RepresentationTypeEnum,
   icon: String | null,
   regionalGroup: RegionalGroupEnum | null,
   managedByDelegator: Boolean,
   conferenceId: ID,
+  /**
+   * Get the observerConversion related to this representation
+   */
+  observerConversion: (p?: {
+    where?: ObserverConversionWhereInputArgument | null | undefined,
+    orderBy?: ObserverConversionOrderInputArgument | null | undefined
+  }) => ObserverConversion | null,
   /**
    * Get the conference related to this representation
    */
@@ -2855,7 +3021,8 @@ export type Representation = {
     orderBy?: CommitteeMemberOrderInputArgument | null | undefined,
     limit?: Int | null | undefined,
     offset?: Int | null | undefined
-  }) => CommitteeMember[]
+  }) => CommitteeMember[],
+  type: RepresentationTypeEnum
 };
 
 export type RepresentationOrderInputArgument = {
@@ -2908,6 +3075,7 @@ export type RepresentationWhereInputArgument = {
   regionalGroup?: RegionalGroupEnumWhereInputArgument | null | undefined,
   managedByDelegator?: BooleanWhereInputArgument | null | undefined,
   conferenceId?: IDWhereInputArgument | null | undefined,
+  observerConversion?: ObserverConversionWhereInputArgument | null | undefined,
   conference?: ConferenceWhereInputArgument | null | undefined,
   conferenceMembers?: ConferenceMemberWhereInputArgument | null | undefined,
   committeeMembers?: CommitteeMemberWhereInputArgument | null | undefined,
@@ -3729,6 +3897,36 @@ export type Subscription = {
   representation: (p: {
     id: ID
   }) => Representation,
+  /**
+   * List all observerConversions, again whenever they change
+   */
+  observerConversions: (p?: {
+    where?: ObserverConversionWhereInputArgument | null | undefined,
+    orderBy?: ObserverConversionOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => ObserverConversion[],
+  /**
+   * Get a single observerConversion by its id, again whenever it changes
+   */
+  observerConversion: (p: {
+    id: ID
+  }) => ObserverConversion,
+  /**
+   * List all observerSeats, again whenever they change
+   */
+  observerSeats: (p?: {
+    where?: ObserverSeatWhereInputArgument | null | undefined,
+    orderBy?: ObserverSeatOrderInputArgument | null | undefined,
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined
+  }) => ObserverSeat[],
+  /**
+   * Get a single observerSeat by its id, again whenever it changes
+   */
+  observerSeat: (p: {
+    id: ID
+  }) => ObserverSeat,
   /**
    * List all speakersLists, again whenever they change
    */

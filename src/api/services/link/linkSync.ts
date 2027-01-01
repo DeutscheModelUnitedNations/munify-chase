@@ -43,6 +43,15 @@ export function requestLinkSync() {
 }
 
 /**
+ * Tells the instance running the link worker that an observer state of a synced conference changed
+ * in CHASE: it writes the conference's mirror again from the tables it holds, with the change.
+ */
+export function observerConversionChanged(conferenceId: string) {
+	if (!linkConfig()) return;
+	instanceSignals.publish('observerConversionChanged', { conferenceId });
+}
+
+/**
  * Asks the linked DELEGATOR to read everything of this instance again, through its own
  * `requestLinkSync`, which accepts this instance's link token (the `chase` role there). The token
  * stays on the server. False while unlinked or when DELEGATOR answers that it has no link; an

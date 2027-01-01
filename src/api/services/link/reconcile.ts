@@ -2,9 +2,10 @@ import { db, schema } from '#api/db/db';
 import { pubsub } from '#api/rumble';
 import { speakersListsOf } from '#api/handlers/helpers/importRows';
 import type { Transaction } from '#api/handlers/helpers/scopedLookups';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { Mirror } from './mirror';
 import { assertNoCollisions, assertPlausible } from './mirrorChecks';
+import { applyObserverConversions } from './observerConversions';
 import { rowChanges, stillSeated } from './rowChanges';
 import { parkUniqueValues, takeOverDoubles } from './takeOver';
 
@@ -25,7 +26,8 @@ const pubsubs = {
 	representation: pubsub({ table: 'representation' }),
 	committeeMember: pubsub({ table: 'committeeMember' }),
 	conferenceMember: pubsub({ table: 'conferenceMember' }),
-	conferenceUser: pubsub({ table: 'conferenceUser' })
+	conferenceUser: pubsub({ table: 'conferenceUser' }),
+	observerSeat: pubsub({ table: 'observerSeat' })
 };
 
 /** Rows written per statement, well below Postgres' limit of parameters. */
@@ -51,12 +53,32 @@ function excluded(column: { name: string }) {
 
 const MANAGED = { managedByDelegator: true } as const;
 
-export async function reconcileConference(mirror: Mirror) {
-	const conferenceId = mirror.conference.id;
+export async function reconcileConference(delegatorMirror: Mirror) {
+	const conferenceId = delegatorMirror.conference.id;
 	const ofConference = { conferenceId };
 	const ofCommittees = { committee: { conferenceId } };
 
-	const { tookOver, addedLists, ...changes } = await db.transaction(async (tx) => {
+	const written = await db.transaction(async (tx) => {
+		// the NSAs CHASE turned into observer states, read with the rows they are applied to
+		const conversions = await tx.query.observerConversion.findMany({
+			where: ofConference,
+			columns: { id: true, alpha2Code: true, alpha3Code: true },
+			with: { seats: { columns: { id: true, committeeId: true } } }
+		});
+		const { mirror, people, skipped } = applyObserverConversions({
+			mirror: delegatorMirror,
+			conversions
+		});
+
+		// An NSA DELEGATOR dropped takes its conversion along, before a nation it added for the same
+		// country takes the row over (`takeOverDoubles`): the conversion's seats would hold the old id
+		const gone = conversions
+			.map((conversion) => conversion.id)
+			.filter((id) => !mirror.representations.some((row) => row.id === id));
+		await inChunks(gone, (ids) =>
+			tx.delete(schema.observerConversion).where(inArray(schema.observerConversion.id, ids))
+		);
+
 		await assertRowsOfConference({ tx, mirror });
 		const tookOver = await takeOverDoubles({ tx, mirror });
 		const [
@@ -326,10 +348,41 @@ export async function reconcileConference(mirror: Mirror) {
 				});
 		});
 
+		// the people of each observer state: a seat for every one of them (none picked for someone
+		// new), none for anybody who left it
+		// every outdated seat goes before any is created: someone moving from one converted NSA to
+		// another keeps their id, and the new seat would otherwise meet the old one
+		const seats = { created: false, removed: gone.length > 0 };
+		for (const [conversionId, ids] of people) {
+			const t = schema.observerSeat;
+			const removed = await tx
+				.delete(t)
+				.where(
+					ids.length > 0
+						? and(eq(t.conversionId, conversionId), notInArray(t.id, ids))
+						: eq(t.conversionId, conversionId)
+				)
+				.returning({ id: t.id });
+			if (removed.length > 0) seats.removed = true;
+		}
+		for (const [conversionId, ids] of people) {
+			const t = schema.observerSeat;
+			await inChunks(ids, async (chunk) => {
+				const created = await tx
+					.insert(t)
+					.values(chunk.map((id) => ({ id, conversionId, committeeId: null })))
+					.onConflictDoNothing()
+					.returning({ id: t.id });
+				if (created.length > 0) seats.created = true;
+			});
+		}
+
 		return {
 			...c,
 			tookOver,
 			addedLists,
+			skippedConversions: skipped,
+			seats,
 			committees: { ...c.committees, write: [...c.committees.write, ...withoutActiveItem] },
 			representations: {
 				...c.representations,
@@ -340,6 +393,7 @@ export async function reconcileConference(mirror: Mirror) {
 		};
 	});
 
+	const { tookOver, addedLists, skippedConversions, seats, ...changes } = written;
 	if (changes.conference.write.length) pubsubs.conference.updated(conferenceId);
 	announce({ pubsub: pubsubs.committee, changes: changes.committees });
 	announce({ pubsub: pubsubs.agendaItem, changes: changes.agendaItems });
@@ -347,6 +401,8 @@ export async function reconcileConference(mirror: Mirror) {
 	announce({ pubsub: pubsubs.committeeMember, changes: changes.committeeMembers });
 	announce({ pubsub: pubsubs.conferenceMember, changes: changes.conferenceMembers });
 	announce({ pubsub: pubsubs.conferenceUser, changes: changes.users });
+	if (seats.created) pubsubs.observerSeat.created();
+	if (seats.removed) pubsubs.observerSeat.removed();
 	if (addedLists) pubsubs.speakersList.created();
 	// ids changed, also in what points at them
 	if (tookOver) {
@@ -361,7 +417,9 @@ export async function reconcileConference(mirror: Mirror) {
 		changed:
 			tookOver ||
 			addedLists ||
-			Object.values(changes).some((table) => table.write.length > 0 || table.remove.length > 0)
+			Object.values(changes).some((table) => table.write.length > 0 || table.remove.length > 0),
+		/** Observer states that could not be applied: their NSA stays as DELEGATOR has it. */
+		skippedConversions
 	};
 }
 

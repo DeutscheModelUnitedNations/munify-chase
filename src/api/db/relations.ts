@@ -172,9 +172,52 @@ export const relations = defineRelations(schema, (r) => ({
 		resolvedRequests: r.many.request({
 			from: r.conferenceUser.id,
 			to: r.request.resolvedByConferenceUserId
+		}),
+		observerSeat: r.one.observerSeat({
+			from: r.conferenceUser.id,
+			to: r.observerSeat.id,
+			optional: true
+		})
+	},
+	observerConversion: {
+		representation: r.one.representation({
+			from: r.observerConversion.id,
+			to: r.representation.id,
+			optional: false
+		}),
+		conference: r.one.conference({
+			from: r.observerConversion.conferenceId,
+			to: r.conference.id,
+			optional: false
+		}),
+		seats: r.many.observerSeat({
+			from: r.observerConversion.id,
+			to: r.observerSeat.conversionId
+		})
+	},
+	observerSeat: {
+		conversion: r.one.observerConversion({
+			from: r.observerSeat.conversionId,
+			to: r.observerConversion.id,
+			optional: false
+		}),
+		conferenceUser: r.one.conferenceUser({
+			from: r.observerSeat.id,
+			to: r.conferenceUser.id,
+			optional: false
+		}),
+		committee: r.one.committee({
+			from: r.observerSeat.committeeId,
+			to: r.committee.id,
+			optional: true
 		})
 	},
 	representation: {
+		observerConversion: r.one.observerConversion({
+			from: r.representation.id,
+			to: r.observerConversion.id,
+			optional: true
+		}),
 		conference: r.one.conference({
 			from: r.representation.conferenceId,
 			to: r.conference.id

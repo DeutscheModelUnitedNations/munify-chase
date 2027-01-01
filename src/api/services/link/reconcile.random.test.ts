@@ -215,7 +215,7 @@ describe('random changes on both sides', () => {
 			const places = seats.map((seat) => `${seat.committeeId}/${seat.representationId}`);
 			expect(new Set(places).size, `seats in round ${round}`).toBe(places.length);
 
-			expect(await reconcileConference(mirror), `again in round ${round}`).toEqual({
+			expect(await reconcileConference(mirror), `again in round ${round}`).toMatchObject({
 				changed: false
 			});
 			for (let i = 0; i < 3; i++) {

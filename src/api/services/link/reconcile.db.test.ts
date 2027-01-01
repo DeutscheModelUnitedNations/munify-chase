@@ -79,7 +79,7 @@ describe('a first sync', () => {
 		await db.delete(schema.speakersList).where(eq(schema.speakersList.type, 'COMMENT_LIST'));
 		const before = await db.query.speakersList.findMany();
 
-		expect(await sync()).toEqual({ changed: true });
+		expect(await sync()).toMatchObject({ changed: true });
 
 		const after = await db.query.speakersList.findMany();
 		expect(after).toHaveLength(6);
@@ -89,7 +89,7 @@ describe('a first sync', () => {
 	it('finds nothing to do the second time, although conferences start at a time of day', async () => {
 		await sync();
 		rumble.announced.length = 0;
-		expect(await sync()).toEqual({ changed: false });
+		expect(await sync()).toMatchObject({ changed: false });
 		expect(rumble.announced).toEqual([]);
 	});
 

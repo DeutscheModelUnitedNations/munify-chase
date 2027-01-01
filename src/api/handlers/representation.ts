@@ -1,14 +1,15 @@
 import { getCountryData } from '#api/db/seedUtils';
 import { observerSeatPlan } from './helpers/observerConversion';
 import { deleteSpeakerAndCloseGap } from './helpers/speakerQueue';
-import {
-	assertNotManagedByDelegator,
-	NOT_MANAGED_BY_DELEGATOR
-} from '#api/services/link/managedRows';
+import { representationTypeForDelegator } from '#api/services/link/delegatorRepresentationType';
+import { observerConversionChanged } from '#api/services/link/linkSync';
+import { NOT_MANAGED_BY_DELEGATOR } from '#api/services/link/managedRows';
+import { committeeMemberId } from '#api/services/link/mirror';
 import { db, schema } from '#api/db/db';
 import { r, enumOf, pubsub as rumblePubsub } from '#api/rumble';
 import {
 	isAdminInConference,
+	isLinkedDelegator,
 	isParticipantInConference,
 	linkedDelegator,
 	SYNCED_CONFERENCE
@@ -50,9 +51,18 @@ r.abilities.representation.allow(['update', 'delete']).when(({ context: ctx }) =
 	return { where: { ...isAdminInConference(ctx), ...NOT_MANAGED_BY_DELEGATOR } };
 });
 
-const ref = r.implementObject({ table: 'representation' });
-
 const representationTypeEnum = enumOf(schema.representationType);
+
+const ref = r.implementObject({
+	table: 'representation',
+	fields: (t) => ({
+		type: t.field({
+			type: representationTypeEnum,
+			resolve: ({ parent, context: ctx }) =>
+				isLinkedDelegator(ctx) ? representationTypeForDelegator(parent.type) : parent.type
+		})
+	})
+});
 
 const pubsub = rumblePubsub({ table: 'representation' });
 r.implementQuery({ table: 'representation' });
@@ -60,6 +70,8 @@ r.implementQuery({ table: 'representation' });
 const committeeMemberPubsub = rumblePubsub({ table: 'committeeMember' });
 const conferenceMemberPubsub = rumblePubsub({ table: 'conferenceMember' });
 const conferenceUserPubsub = rumblePubsub({ table: 'conferenceUser' });
+const observerConversionPubsub = rumblePubsub({ table: 'observerConversion' });
+const observerSeatPubsub = rumblePubsub({ table: 'observerSeat' });
 const speakerOnListPubsub = rumblePubsub({ table: 'speakerOnList' });
 const requestPubsub = rumblePubsub({ table: 'request' });
 
@@ -159,7 +171,10 @@ r.mutationField('createRepresentation', {
 /**
  * Turns a non-state actor into an observer state: the representation becomes the country, each
  * of its people gets a seat in the committee picked for them, and the NSA's conference seat goes,
- * with its speeches, requests and presence.
+ * with its speeches and requests (the people keep their presence). An NSA synced from
+ * DELEGATOR, which knows observer states only as NSAs, is converted the same way and the
+ * conversion is kept (`observerConversion`), so every later sync applies it again
+ * (`applyObserverConversions`).
  */
 r.mutationField('convertNsaToObserver', {
 	type: 'Boolean',
@@ -177,7 +192,7 @@ r.mutationField('convertNsaToObserver', {
 			})
 			.then(assertFindFirstExists);
 		await findUpdatableConference(guarded, rep.conferenceId);
-		assertNotManagedByDelegator({ managed: rep.managedByDelegator });
+		const managed = rep.managedByDelegator;
 
 		const { alpha2Code, alpha3Code } = observerCountry(args.alpha2Code, args.alpha3Code);
 		const taken = await db.query.representation.findFirst({
@@ -232,6 +247,20 @@ r.mutationField('convertNsaToObserver', {
 			if (people.length !== planned.size || people.some((person) => !planned.has(person.id))) {
 				throw new RumbleError('The people of this NSA changed meanwhile, please try again');
 			}
+			if (managed) {
+				await tx
+					.insert(schema.observerConversion)
+					.values({ id: rep.id, conferenceId: rep.conferenceId, alpha2Code, alpha3Code });
+				if (plan.length > 0) {
+					await tx.insert(schema.observerSeat).values(
+						plan.map(({ conferenceUserId, committeeId }) => ({
+							id: conferenceUserId,
+							conversionId: rep.id,
+							committeeId
+						}))
+					);
+				}
+			}
 			// The committee seats the NSA held become the observer state's: the picked committees
 			// keep theirs, the others go. Nobody with the NSA: it is seated later, in the delegations tab
 			const held = await tx
@@ -250,12 +279,16 @@ r.mutationField('convertNsaToObserver', {
 					unpicked.push(seat.id);
 				}
 			}
+			// New seats get the ids the sync gives them, so it finds them in place
 			const missing = committeeIds.filter((committeeId) => !seatIn.has(committeeId));
 			if (missing.length > 0) {
-				const seats = await tx
-					.insert(schema.committeeMember)
-					.values(missing.map((committeeId) => ({ committeeId, representationId: rep.id })))
-					.returning();
+				const seats = missing.map((committeeId) => ({
+					id: committeeMemberId({ roleId: rep.id, committeeId }),
+					committeeId,
+					representationId: rep.id,
+					managedByDelegator: managed
+				}));
+				await tx.insert(schema.committeeMember).values(seats).onConflictDoNothing();
 				for (const seat of seats) seatIn.set(seat.committeeId, seat.id);
 			}
 			// Move the people first: deleting the conference seat would delete them with it
@@ -299,6 +332,12 @@ r.mutationField('convertNsaToObserver', {
 		committeeMemberPubsub.removed();
 		conferenceMemberPubsub.removed();
 		for (const { conferenceUserId } of plan) conferenceUserPubsub.updated(conferenceUserId);
+		if (managed) {
+			// an open seats dialog lists the new rows right away; the sync finds them in place
+			observerConversionPubsub.created();
+			if (plan.length > 0) observerSeatPubsub.created();
+			observerConversionChanged(rep.conferenceId);
+		}
 		// open speakers lists and request queues drop what went with the NSA's seats
 		if (removed.speakers) speakerOnListPubsub.removed();
 		if (removed.seats) requestPubsub.removed();

@@ -20,6 +20,7 @@ import { syncLinkRow } from './linkState';
 import { createRetries } from './conferenceRetries';
 import { createGate, liveTable } from './liveTable';
 import { mirrorConference } from './mirror';
+import { skippedConversionsWarning } from './observerConversions';
 import { reconcileConference, releaseConferencesExcept } from './reconcile';
 import { createReleaseTurns } from './releaseTurns';
 import { syncWorkingPapers } from './workingPaperSync';
@@ -184,17 +185,24 @@ function runWorker(onLost: (error: unknown) => void): Running {
 					retries.failed(conferenceId);
 					return conferenceList.refresh();
 				}
+				let skipped: Awaited<ReturnType<typeof reconcileConference>>['skippedConversions'] = [];
 				const mirrored = await turns.mirror({
 					wanted: () => !stopped && conferences.has(conferenceId),
-					run: () => reconcileConference(mirrorConference(source))
+					run: async () => {
+						({ skippedConversions: skipped } = await reconcileConference(mirrorConference(source)));
+					}
 				});
 				if (!mirrored || stopped) return;
 				// after the mirror: a draft needs its committee, agenda item and seat in place
 				await syncWorkingPapers({ remote, conferenceId, papers });
 				if (stopped) return;
 				retries.done(conferenceId);
-				const warning = leftOutWarning({ title: source.conference.title, missing });
-				if (warning) logger.warn('Rows were left out of a conference', { conferenceId, warning });
+				const { title } = source.conference;
+				const warning = joinWarnings(
+					leftOutWarning({ title, missing }),
+					skippedConversionsWarning({ title, skipped })
+				);
+				if (warning) logger.warn('Parts of a conference were left out', { conferenceId, warning });
 				notes.note({ conferenceId, text: warning });
 				await db
 					.update(schema.instanceLink)
@@ -315,6 +323,16 @@ function runWorker(onLost: (error: unknown) => void): Running {
 			conferenceList.refresh();
 		};
 		reconnected = readAll;
+		// An observer state changed in CHASE (on whichever instance): the mirror is written again
+		// from the tables in memory, nothing is asked of DELEGATOR
+		cleanups.push(
+			followSignal({
+				signals: instanceSignals.subscribe('observerConversionChanged'),
+				onSignal: ({ conferenceId }) => {
+					if (!stopped && watches.has(conferenceId)) schedule(conferenceId);
+				}
+			})
+		);
 		// "Sync now", asked on whichever instance (`requestLinkSync`), reaches this one as a signal
 		cleanups.push(
 			followSyncRequests({
@@ -390,6 +408,25 @@ async function storeIdentityKey({ remote, linkId }: { remote: DelegatorClient; l
 	} catch (error) {
 		await recordError({ linkId, error });
 	}
+}
+
+/** Follows an instance signal until the worker stops. */
+function followSignal<T>({
+	signals,
+	onSignal
+}: {
+	signals: AsyncIterableIterator<T>;
+	onSignal: (signal: T) => void;
+}) {
+	void (async () => {
+		for await (const signal of signals) onSignal(signal);
+	})().catch((error) => logger.warn('Following a signal stopped', error));
+	return () => void signals.return?.();
+}
+
+function joinWarnings(...warnings: (string | undefined)[]) {
+	const text = warnings.filter(Boolean).join(' ');
+	return text.length > 0 ? text : undefined;
 }
 
 /**

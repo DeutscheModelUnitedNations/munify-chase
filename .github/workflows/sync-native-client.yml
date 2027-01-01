@@ -34,7 +34,7 @@ jobs:
     env:
       SYNC_BRANCH: sync/main-into-native-client
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: native-client
           fetch-depth: 0
@@ -123,7 +123,7 @@ jobs:
 
           echo "result=merged" >> "$GITHUB_OUTPUT"
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         if: steps.merge.outputs.result == 'merged'
 
       - name: Regenerate lockfile

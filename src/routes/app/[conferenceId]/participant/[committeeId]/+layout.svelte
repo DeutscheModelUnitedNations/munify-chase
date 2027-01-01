@@ -16,7 +16,7 @@
 	const userId = currentUser?.id ?? '';
 
 	const [conferenceUser] =
-		(await client.liveQuery.conferenceUsers({
+		(await client.subscribe.conferenceUsers({
 			__args: {
 				where: {
 					conference: { id: { eq: page.params.conferenceId } },
@@ -31,7 +31,7 @@
 
 	const isGlobalAdmin = await getIsGlobalAdmin();
 
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: page.params.committeeId! },
 		id: true,
 		abbreviation: true,
@@ -116,9 +116,9 @@
 			</div>
 		{/if}
 		<h1 class="ml-2 flex-1 text-lg font-bold">
-			<span style="view-transition-name: committee-abbr-{committee.id};"
-				>{committee.abbreviation}</span
-			>
+			<span style="view-transition-name: committee-abbr-{committee.id};">
+				{committee.abbreviation}
+			</span>
 			— {committee.name}
 		</h1>
 		<div class="flex-none">

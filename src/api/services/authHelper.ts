@@ -1,7 +1,6 @@
 import type { Context } from '#api/context';
 import { ADMIN_DOMAIN_WHITELIST, ADMIN_EMAIL_WHITELIST } from '$app/env/private';
-import { GraphQLError } from 'graphql';
-import { sql } from 'drizzle-orm';
+import { RumbleError } from '@m1212e/rumble/error';
 
 function isAdminEmail(email: string) {
 	const whitelistEmails = ADMIN_EMAIL_WHITELIST.split(',').filter(Boolean);
@@ -12,14 +11,14 @@ function isAdminEmail(email: string) {
 }
 
 /** A filter no row matches, for a rule that grants nothing. */
-const NO_ROWS = { RAW: sql`false` };
+const NO_ROWS = { id: { isNull: true as const } };
 
 /**
  * A filter every row matches, for a global admin. Not `{}`: inside an `OR` (the paper's update
  * rule) an empty filter is dropped rather than counted as true, which left global admins matching
  * nothing.
  */
-const ANY_ROW = { RAW: sql`true` };
+const ANY_ROW = { id: { isNotNull: true as const } };
 
 /**
  * The signed-in person's user id. The linked DELEGATOR calls without a session, so a rule that
@@ -128,7 +127,7 @@ export function committeeMemberForPaper(
 	committeePredicates: Record<string, unknown> = {}
 ) {
 	const user = ctx.mustBeLoggedIn();
-	if (!user.email) throw new GraphQLError('User email required');
+	if (!user.email) throw new RumbleError('User email required');
 	return {
 		userEmail: user.email,
 		committeeMember: {
@@ -142,7 +141,7 @@ export function committeeMemberForPaper(
 
 export function isAmendmentProposer(ctx: Context) {
 	const user = ctx.mustBeLoggedIn();
-	if (!user.email) throw new GraphQLError('User email required');
+	if (!user.email) throw new RumbleError('User email required');
 	return {
 		proposer: {
 			users: { userEmail: user.email }
@@ -182,5 +181,5 @@ export const SYNCED_CONFERENCE = { managedByDelegator: true } as const;
  * nothing to anybody else.
  */
 export function linkedDelegator<R>(grant: R) {
-	return (ctx: Context) => (isLinkedDelegator(ctx) ? grant : undefined);
+	return ({ context }: { context: Context }) => (isLinkedDelegator(context) ? grant : undefined);
 }

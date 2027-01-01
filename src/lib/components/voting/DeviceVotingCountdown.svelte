@@ -48,10 +48,10 @@
 			style="width: {progress}%"
 		></div>
 	</div>
-	<span class="text-center font-mono text-sm" role="timer"
-		>{Math.max(0, Math.ceil(secondsLeft))}s</span
-	>
-	<span class="sr-only" aria-live="polite"
-		>{closingSoon ? m.a11yVoteClosingSoon({ seconds: String(ANNOUNCE_AT_SECONDS) }) : ''}</span
-	>
+	<span class="text-center font-mono text-sm" role="timer">
+		{Math.max(0, Math.ceil(secondsLeft))}s
+	</span>
+	<span class="sr-only" aria-live="polite">
+		{closingSoon ? m.a11yVoteClosingSoon({ seconds: String(ANNOUNCE_AT_SECONDS) }) : ''}
+	</span>
 </div>

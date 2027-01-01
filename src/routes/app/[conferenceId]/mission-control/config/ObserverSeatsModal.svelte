@@ -17,7 +17,7 @@
 	let { open = $bindable(), conferenceId, observer, committees }: Props = $props();
 
 	// Everybody DELEGATOR has with the NSA, each with the committee picked in CHASE, if any
-	const allSeats = await client.liveQuery.observerSeats({
+	const allSeats = await client.subscribe.observerSeats({
 		__args: { where: { conversion: { conferenceId: { eq: conferenceId } } } },
 		id: true,
 		conversionId: true,
@@ -56,7 +56,7 @@
 			<legend class="fieldset-legend">{m.committees()}</legend>
 			{#each seats as row (`${row.id}:${failedSaves}`)}
 				<PersonCommitteeSelect
-					person={row.conferenceUser.name || row.conferenceUser.userEmail}
+					person={row.conferenceUser?.name || row.conferenceUser?.userEmail || '—'}
 					value={row.committeeId ?? ''}
 					{committees}
 					none={{ label: m.noCommittee(), selectable: true }}

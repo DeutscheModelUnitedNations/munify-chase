@@ -5,9 +5,11 @@
 	import { nanoid } from '#lib/helpers/nanoid';
 	import toast from 'svelte-french-toast';
 	import { promiseToastStrings } from '#lib/utils/toast';
+	import RowActions from './RowActions.svelte';
 
 	interface Committee {
 		id: string;
+		managedByDelegator: boolean;
 		name: string;
 		abbreviation: string;
 		observersVoteOnProcedure: boolean;
@@ -81,6 +83,9 @@
 			savingObservers = savingObservers.filter((saving) => saving !== id);
 		}
 	}
+
+	const lockedReason = (committee: Committee) =>
+		committee.managedByDelegator ? m.lockedByDelegator() : null;
 
 	function startEdit(committee: Committee) {
 		editingId = committee.id;
@@ -177,22 +182,12 @@
 									/>
 								</td>
 								<td>
-									<div class="flex gap-1">
-										<button
-											class="btn btn-ghost btn-sm"
-											onclick={() => startEdit(committee)}
-											aria-label={m.edit()}
-										>
-											<i aria-hidden="true" class="ph-fill ph-pen text-sm"></i>
-										</button>
-										<button
-											class="btn btn-ghost btn-sm text-error"
-											onclick={() => deleteCommittee(committee.id)}
-											aria-label={m.removeMember()}
-										>
-											<i aria-hidden="true" class="ph-fill ph-trash text-sm"></i>
-										</button>
-									</div>
+									<RowActions
+										onEdit={() => startEdit(committee)}
+										onDelete={() => deleteCommittee(committee.id)}
+										deleteLabel={m.removeMember()}
+										lockedReason={lockedReason(committee)}
+									/>
 								</td>
 							{/if}
 						</tr>

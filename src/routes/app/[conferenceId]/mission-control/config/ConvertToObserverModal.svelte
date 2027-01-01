@@ -18,7 +18,7 @@
 	let { open = $bindable(), conferenceId, actor, committees }: Props = $props();
 
 	// The people sitting for the NSA, each of whom needs a committee
-	const users = await client.liveQuery.conferenceUsers({
+	const users = await client.subscribe.conferenceUsers({
 		__args: { where: { conference: { id: { eq: conferenceId } } } },
 		id: true,
 		userEmail: true,
@@ -90,7 +90,7 @@
 			<legend class="fieldset-legend">{m.committees()}</legend>
 			{#each actorUsers as user (user.id)}
 				<PersonCommitteeSelect
-					person={user.name || user.userEmail}
+					person={user.name || user.userEmail || '—'}
 					bind:value={committeeOf[user.id]}
 					{committees}
 					none={{ label: m.committee(), selectable: false }}

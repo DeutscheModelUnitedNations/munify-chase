@@ -53,10 +53,15 @@ Im letzten Schritt **Bearbeiten** klicken Global Admins auf **Konferenz erstelle
 
 Statt Dateien hin- und herzuschieben, lässt sich CHASE mit einer MUNify-DELEGATOR-Instanz verbinden. Die Verbindung wird auf dem Server eingerichtet, nicht in der Oberfläche: Beide Instanzen melden Personen beim selben Anbieter an und kennen sich über ihn. Steht sie, zeigt der Launcher Global Admins ihren Stand. Danach gilt:
 
-- Jede DELEGATOR-Konferenz erscheint hier von selbst, mit Gremien, Tagesordnungspunkten, Rollen, Team und, sobald die Zuteilung veröffentlicht ist, den Teilnehmenden. Der Launcher legt dann keine Konferenzen mehr an und importiert keine.
-- Was aus DELEGATOR kommt, wird dort geändert: Namen, Kürzel, Daten und Personen lassen sich hier weder bearbeiten noch löschen. Sitzungsstand, Präsentationseinstellungen und alles, was du hier ergänzt, bleiben bei dir.
-- DELEGATOR liest die Anwesenheit und die angenommenen Resolutionen zurück, und angenommene Arbeitspapiere kommen hier als Entwürfe an (markiert mit **Aus DELEGATOR, Version n**), bis sie hier jemand ändert.
+- Jede DELEGATOR-Konferenz erscheint hier von selbst, mit Gremien, Tagesordnungspunkten, Rollen, Team und, sobald die Zuteilung veröffentlicht ist, den Teilnehmenden.
+- Eigene Konferenzen legst du weiterhin über **Konferenz erstellen** an. Sie werden komplett in CHASE verwaltet, und DELEGATOR erfährt nichts von ihnen. Global Admins sehen im Launcher an jeder Konferenz, ob sie **Verwaltet in DELEGATOR** oder **Verwaltet in CHASE** ist.
+- Was aus DELEGATOR kommt, wird dort geändert: Namen, Kürzel, Daten und Personen lassen sich hier weder bearbeiten noch löschen, auch nicht die Konferenz selbst. In der Konfiguration sind sie gesperrt. Sitzungsstand, Präsentationseinstellungen und alles, was du hier ergänzt, bleiben bei dir.
+- Liefert DELEGATOR später selbst ein Gremium mit demselben Namen oder ein Land, das du hier ergänzt hast, übernimmt es deinen Eintrag samt allem, was damit schon gelaufen ist. Haben zwei verschiedene Gremien dasselbe Kürzel oder benennt DELEGATOR eines seiner Gremien so um, dass es wie deines heißt, stoppt die Synchronisierung dieser Konferenz, bis du dein Gremium umbenennst oder löschst. Den Fehler sehen Global Admins auf der Verbindungskarte im Launcher.
+- Entfernt DELEGATOR ein Land, dem du hier einen Sitz gegeben hast, bleibt das Land mit diesem Sitz hier, solange es das Gremium noch gibt, und wird ab dann in CHASE verwaltet.
+- DELEGATOR liest die Anwesenheit und die angenommenen Resolutionen zurück, und angenommene Arbeitspapiere kommen hier als Entwürfe an (markiert mit **Aus DELEGATOR, Version n**), bis sie hier jemand ändert. Löschst du so einen Entwurf hier, kommt er nicht wieder.
 - Änderungen kommen von selbst an. Fehlt doch etwas, klicken Global Admins auf **Jetzt synchronisieren**, auf der Verbindungskarte im Launcher oder über den Personen einer Konferenz in der Konfiguration: CHASE fragt alles erneut bei DELEGATOR ab, und DELEGATOR liest CHASE erneut.
+- Endet eine Konferenz in DELEGATOR oder wird sie dort gelöscht, bleibt sie hier und wird ab dann in CHASE verwaltet.
+- Eine Datei einer Konferenz, die schon hier ist, lässt sich nicht noch einmal importieren. Übernimmst du beim Anlegen die Konferenz-ID aus DELEGATOR, gehört die Konferenz DELEGATOR, sobald sie von dort kommt.
 - Wird die Verbindung aus der Einrichtung entfernt, endet all das. Die Einträge bleiben als gewöhnliche lokale erhalten.
 
-Der Dateiimport und der Anwesenheitsexport bleiben unter „Erweitert“ für den Fall ohne Verbindung erhalten.
+Der Dateiimport und der Anwesenheitsexport bleiben für Konferenzen erhalten, die nicht über die Verbindung kommen.

@@ -18,6 +18,9 @@ import { createCerebras } from '@ai-sdk/cerebras';
 import { generateText, type LanguageModel } from 'ai';
 import { logger } from '#lib/logger';
 
+/** For all attempts of a call together, so that a silent provider holds nobody up for longer. */
+const DEADLINE_MS = 120_000;
+
 let currentProviderIndex = 0;
 
 type ProviderConfig = { model: string; apiKey?: string; baseURL?: string };
@@ -79,7 +82,8 @@ export async function makeAICall(
 	maxIterations = 3
 ) {
 	let lastError: unknown;
-	for (let attempt = 1; attempt <= maxIterations; attempt++) {
+	const abortSignal = AbortSignal.timeout(DEADLINE_MS);
+	for (let attempt = 1; attempt <= maxIterations && !abortSignal.aborted; attempt++) {
 		const provider = nextProvider();
 		if (!provider) {
 			throw new Error('No AI providers configured', { cause: lastError });
@@ -87,7 +91,8 @@ export async function makeAICall(
 		try {
 			return await generateText({
 				...params,
-				model: provider.model
+				model: provider.model,
+				abortSignal
 			} as Parameters<typeof generateText>[0]);
 		} catch (error) {
 			logger.error('Calling the AI provider failed', { attempt, err: error });

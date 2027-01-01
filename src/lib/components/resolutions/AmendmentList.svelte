@@ -46,7 +46,7 @@
 		openTriggerId = null
 	}: Props = $props();
 
-	const allReviewItems = await client.liveQuery.amendmentReviewItems({
+	const allReviewItems = await client.subscribe.amendmentReviewItems({
 		__args: { where: { paper: { id: { eq: paperId } } } },
 		id: true,
 		phase: true,
@@ -121,7 +121,7 @@
 		}
 	});
 
-	const amendments = await client.liveQuery.amendments({
+	const amendments = await client.subscribe.amendments({
 		__args: { where: { paper: { id: { eq: paperId } } }, orderBy: { createdAt: 'asc' } },
 		id: true,
 		type: true,

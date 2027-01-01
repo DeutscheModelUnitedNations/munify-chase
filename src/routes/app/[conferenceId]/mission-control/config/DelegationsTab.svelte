@@ -134,13 +134,15 @@
 							<td class="flex gap-1">
 								<ObserverConversionActions
 									conversion={delegation.observerConversion}
-									managedByDelegator={!!delegation.managedByDelegator}
+									managedByDelegator={delegation.managedByDelegator}
 									onSeats={() => openSeatsModal(delegation)}
 								/>
 								<RowActions
 									onEdit={() => openEditModal(delegation)}
 									onDelete={() => deleteDelegation(delegation.id)}
 									deleteLabel={m.deleteRepresentation()}
+									lockedReason={delegation.managedByDelegator ? m.lockedByDelegator() : null}
+									editUnlocked
 								/>
 							</td>
 						</tr>

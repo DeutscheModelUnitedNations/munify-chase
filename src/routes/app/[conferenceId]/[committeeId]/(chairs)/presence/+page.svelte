@@ -17,7 +17,7 @@
 	import RollCallCard from './RollCallCard.svelte';
 	import DelegationPresenceRow from './DelegationPresenceRow.svelte';
 
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: page.params.committeeId! },
 		id: true,
 		totalPresent: true,
@@ -32,7 +32,7 @@
 		stateOfDebate: true,
 		activeAgendaItem: { id: true, title: true },
 		// Active-roll-call status now lives on the committee as a single FK; pull
-		// it alongside the rest so a single liveQuery powers the Start/Resume
+		// it alongside the rest so a single live query powers the Start/Resume
 		// button and the modal's `externalActiveSessionId` prop.
 		activeRollCallSession: {
 			id: true,
@@ -85,7 +85,7 @@
 
 	let activeSession = $derived(committee?.activeRollCallSession ?? null);
 
-	const pastSessions = await client.liveQuery.rollCallSessions({
+	const pastSessions = await client.subscribe.rollCallSessions({
 		__args: {
 			where: { committeeId: { eq: page.params.committeeId! }, completedAt: { isNull: false } },
 			orderBy: { createdAt: 'desc' }

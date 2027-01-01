@@ -1,4 +1,4 @@
-import { CombinedError, type Exchange, type Operation } from '@urql/core';
+import { CombinedError, makeErrorResult, type Exchange, type Operation } from '@urql/core';
 import { empty, filter, fromPromise, fromValue, merge, mergeMap, pipe } from 'wonka';
 import { graphqlMutation, graphqlQuery } from '#api/graphql.remote';
 import { browser } from '$app/env';
@@ -36,13 +36,12 @@ const REMOTE_FUNCTIONS: Partial<
 	Record<Operation['kind'], typeof graphqlQuery | typeof graphqlMutation>
 > = { query: graphqlQuery, mutation: graphqlMutation };
 
-async function remoteResult({
-	operation,
-	caller
-}: {
+type RemoteCall = {
 	operation: Operation;
 	caller: typeof graphqlQuery | typeof graphqlMutation;
-}) {
+};
+
+async function remoteResult({ operation, caller }: RemoteCall) {
 	const result = await caller({
 		query: operation.query,
 		variables: operation.variables as Exclude<typeof operation.variables, void>
@@ -52,22 +51,34 @@ async function remoteResult({
 		operation,
 		data: structuredClone(result.data),
 		error: Array.isArray(result.errors)
-			? new CombinedError({ graphQLErrors: result.errors })
+			? new CombinedError({
+					graphQLErrors: result.errors as ConstructorParameters<
+						typeof CombinedError
+					>[0]['graphQLErrors']
+				})
 			: undefined,
-		extensions: result.extensions ? { ...result.extensions } : undefined,
 		stale: false
 	};
 }
 
 /**
- * Whether the server renders the offline demo. The server's one urql client keeps live
- * queries active across requests and re-runs one when the same query comes in again, after
- * the render that asked has moved on, where `page.url` throws. Demo queries are answered
- * synchronously and never stay active, so such a re-run is always a real conference's.
- * Throwing here instead would end the client's stream, and every later query of every user
- * would wait forever.
+ * A remote function that refuses the call (SvelteKit runs no mutation while a page renders) fails
+ * the operation. wonka's `fromPromise` does not handle rejections, so they are caught here.
  */
-function rendersLocalDemo() {
+function settledRemoteResult(call: RemoteCall) {
+	return remoteResult(call).catch((cause: unknown) => {
+		const networkError = cause instanceof Error ? cause : new Error(String(cause));
+		return makeErrorResult(call.operation, networkError);
+	});
+}
+
+/**
+ * Whether the page being rendered is the offline demo. `page` can only be read while a
+ * component renders, so a query a component starts after an `await` cannot read it and
+ * failed the whole page with a 500 (the participant view). Such a query goes to the remote
+ * function, which answers a demo page itself (`#api/localDemoAnswer`) and never runs the resolvers.
+ */
+function isLocalDemoRender() {
 	try {
 		return isLocalConferenceActive();
 	} catch {
@@ -79,9 +90,9 @@ function serverResult(operation: Operation) {
 	// we cannot do subscriptions on the server yet https://github.com/sveltejs/kit/pull/12973#issuecomment-2981290155
 	// for SSR we return empty here and let the fetchExchange handle it in the browser
 	if (operation.kind === 'subscription') return empty;
-	if (rendersLocalDemo()) return fromValue(localDemoResult(operation));
+	if (isLocalDemoRender()) return fromValue(localDemoResult(operation));
 	const caller = REMOTE_FUNCTIONS[operation.kind];
-	return caller ? fromPromise(remoteResult({ operation, caller })) : empty;
+	return caller ? fromPromise(settledRemoteResult({ operation, caller })) : empty;
 }
 
 /**

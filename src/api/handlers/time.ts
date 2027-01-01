@@ -1,15 +1,9 @@
-import { schemaBuilder } from '#api/rumble';
-import type { Context } from '#api/context';
+import { r } from '#api/rumble';
 
-schemaBuilder.queryFields((t) => {
-	return {
-		serverTime: t.field({
-			type: 'DateTime',
-			nullable: false,
-			resolve: (_root, _args, ctx: Context) => {
-				ctx.mustBeLoggedIn();
-				return new Date();
-			}
-		})
-	};
+r.queryField('serverTime', {
+	type: 'DateTime',
+	resolve: ({ context: ctx }) => {
+		ctx.mustBeLoggedIn();
+		return new Date();
+	}
 });

@@ -19,9 +19,9 @@
 		bind:value
 		onchange={(e) => onpick?.(e.currentTarget.value)}
 	>
-		<option value={none.selectable ? '' : undefined} disabled={!none.selectable}
-			>{none.label}</option
-		>
+		<option value={none.selectable ? '' : undefined} disabled={!none.selectable}>
+			{none.label}
+		</option>
 		{#each committees as committee (committee.id)}
 			<option value={committee.id}>{committee.abbreviation}: {committee.name}</option>
 		{/each}

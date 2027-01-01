@@ -6,7 +6,7 @@
 	import ChairPage from '../ChairPage.svelte';
 	import VotingSetup from '#lib/components/voting/VotingSetup.svelte';
 
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: page.params.committeeId! },
 		id: true,
 		totalPresent: true,

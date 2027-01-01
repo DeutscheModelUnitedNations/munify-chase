@@ -18,9 +18,9 @@
 	// All presence events in the conference, newest first. We subscribe to the
 	// auto-generated query (which supports live updates) and derive the latest
 	// event per user client-side.
-	const allEvents = await client.liveQuery.presenceEvents({
+	const allEvents = await client.subscribe.presenceEvents({
 		__args: {
-			where: { committee: { conference: { id: { eq: conferenceId } } }, type: 'NSA_SCAN' },
+			where: { committee: { conference: { id: { eq: conferenceId } } }, type: { eq: 'NSA_SCAN' } },
 			orderBy: { timestamp: 'desc' }
 		},
 		id: true,

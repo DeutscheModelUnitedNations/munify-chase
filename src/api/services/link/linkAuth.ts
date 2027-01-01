@@ -113,41 +113,46 @@ const tokenResponseSchema = z.object({
 	expires_in: z.number().optional()
 });
 
-let outbound: Promise<{ token: string; renewAt: number }> | undefined;
+let current: { token: string; renewAt: number } | undefined;
+let renewing: Promise<string> | undefined;
 
 /** An access token for the other instance's API, kept until shortly before it expires. */
-export async function linkAccessToken(config: LinkConfig) {
-	const current = await outbound?.catch(() => undefined);
-	if (current && Date.now() < current.renewAt) return current.token;
+export function linkAccessToken(config: LinkConfig): Promise<string> {
+	if (current && Date.now() < current.renewAt) return Promise.resolve(current.token);
+	// one request for all who ask meanwhile: a worker starting up opens dozens of queries at once
+	renewing ??= requestToken(config).finally(() => {
+		renewing = undefined;
+	});
+	return renewing;
+}
 
-	outbound = (async () => {
-		const { token_endpoint } = await oidcProvider();
-		const response = await fetch(token_endpoint, {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded',
-				Authorization: `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}`
-			},
-			body: new URLSearchParams({
-				grant_type: 'client_credentials',
-				resource: config.remoteResource,
-				// the role the other instance knows this one by, as Logto grants an M2M app's permissions
-				scope: REMOTE_LINK_ROLE
-			}),
-			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-		});
-		if (!response.ok) {
-			throw new Error(
-				`The link's token request failed: ${response.status} ${(await response.text()).slice(0, 500)}`
-			);
-		}
-		const { access_token, expires_in = 300 } = tokenResponseSchema.parse(await response.json());
-		return {
-			token: access_token,
-			renewAt: Date.now() + Math.max(expires_in * 1000 - RENEW_BEFORE_MS, 0)
-		};
-	})();
-	return (await outbound).token;
+async function requestToken(config: LinkConfig) {
+	const { token_endpoint } = await oidcProvider();
+	const response = await fetch(token_endpoint, {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/x-www-form-urlencoded',
+			Authorization: `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}`
+		},
+		body: new URLSearchParams({
+			grant_type: 'client_credentials',
+			resource: config.remoteResource,
+			// the role the other instance knows this one by, as Logto grants an M2M app's permissions
+			scope: REMOTE_LINK_ROLE
+		}),
+		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+	});
+	if (!response.ok) {
+		throw new Error(
+			`The link's token request failed: ${response.status} ${(await response.text()).slice(0, 500)}`
+		);
+	}
+	const { access_token, expires_in = 300 } = tokenResponseSchema.parse(await response.json());
+	current = {
+		token: access_token,
+		renewAt: Date.now() + Math.max(expires_in * 1000 - RENEW_BEFORE_MS, 0)
+	};
+	return access_token;
 }
 
 /** The app roles a token grants: those its role claim names, and those it holds as scopes. */

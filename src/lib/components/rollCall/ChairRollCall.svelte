@@ -271,5 +271,5 @@
 				<i aria-hidden="true" class="ph-duotone ph-x"></i>
 			</button>
 		</div>
-	</div></Modal
->
+	</div>
+</Modal>

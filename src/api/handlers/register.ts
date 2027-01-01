@@ -32,17 +32,17 @@ import './statistics';
 import './missionControlPulse';
 import './instanceLink';
 import { building, dev } from '$app/env';
-import { buildSchema, clientCreator } from '#api/rumble';
+import { r } from '#api/rumble';
 import { writeSchemaFile } from '#api/services/schemaFile';
 
 if (dev || building) {
-	await clientCreator({
+	await r.clientCreator({
 		outputPath: 'src/lib/api/rumbleClient',
 		apiUrl: '/api/graphql',
-		useExternalUrqlClient: '../client',
+		useExternalUrqlClient: '../clientSource',
 		removeExisting: false,
 		autoIncludeIdField: false
 	});
 	// The linked DELEGATOR generates its client of this API from it (`bun run link:client` there).
-	await writeSchemaFile({ schema: buildSchema(), path: 'schema.graphql' });
+	await writeSchemaFile({ sdl: r.sdl(), path: 'schema.graphql' });
 }

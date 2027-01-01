@@ -137,7 +137,9 @@ describe('the author of a comment', () => {
 			id: 'paper',
 			committeeId: 'ga',
 			agendaItemId: 'item',
-			creatorCommitteeMemberId: 'ga-deu'
+			creatorCommitteeMemberId: 'ga-deu',
+			// a working paper's comments are its authors' alone
+			status: 'SUBMITTED'
 		});
 		await db.insert(schema.resolutionComment).values(
 			['anna', 'claire'].map((author) => ({

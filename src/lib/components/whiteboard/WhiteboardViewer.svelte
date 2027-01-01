@@ -10,7 +10,7 @@
 
 <div class="prose leading-6">
 	{#if data && data !== '<p></p>'}
-		<!-- eslint-disable-next-line svelte/no-at-html-tags -- whiteboard content is sanitized server-side -->
+		<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the server (cleanWhiteboard) -->
 		{@html data}
 	{:else}
 		<p class="text-center opacity-60">

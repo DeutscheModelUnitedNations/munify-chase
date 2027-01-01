@@ -1,10 +1,10 @@
 import { db, schema } from '#api/db/db';
 import { r, enumOf, pubsub as rumblePubsub, type Guarded } from '#api/rumble';
-import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
+import { isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists } from '#api/services/rows';
 import { chosenId } from '#lib/helpers/nanoid';
 import { RumbleError } from '@m1212e/rumble/error';
-import { paperWithAbility } from './helpers/paperAccess';
+import { paperWithAbility, paperVisibleTo } from './helpers/paperAccess';
 import { assertMayCommentWith } from './helpers/paperRules';
 
 r.abilities.resolutionComment.allow('read').when(({ context: ctx }) => {
@@ -13,7 +13,7 @@ r.abilities.resolutionComment.allow('read').when(({ context: ctx }) => {
 			OR: [
 				{
 					visibility: 'PUBLIC',
-					paper: { committee: isParticipantInConference(ctx) }
+					paper: paperVisibleTo(ctx)
 				},
 				{
 					visibility: 'TEAM_ONLY',

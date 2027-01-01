@@ -4,6 +4,7 @@ import {
 	isTeamInConference,
 	isParticipantInConference,
 	linkedDelegator,
+	sessionUserId,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '#api/services/rows';
@@ -37,8 +38,29 @@ r.abilities.votingSession.allow('update').when(({ context: ctx }) => ({
 }));
 
 r.abilities.votingVote.allow('read').when(({ context: ctx }) => ({
-	where: { votingSession: { committee: isParticipantInConference(ctx) } }
+	where: { votingSession: { committee: isTeamInConference(ctx) } }
 }));
+
+// The delegates vote on their devices at the same time, so nobody sees the others' votes before the
+// evaluation. A roll call is called out aloud.
+r.abilities.votingVote.allow('read').when(({ context: ctx }) => ({
+	where: {
+		votingSession: {
+			committee: isParticipantInConference(ctx),
+			OR: [
+				{ mode: { ne: 'DEVICE_BASED' as const } },
+				{ currentStage: 'EVALUATION' as const },
+				{ completedAt: { isNotNull: true as const } }
+			]
+		}
+	}
+}));
+
+// One's own vote, shown on the device right after casting it
+r.abilities.votingVote.allow('read').when(({ context: ctx }) => {
+	const userId = sessionUserId(ctx);
+	return userId ? { where: { committeeMember: { users: { user: { id: userId } } } } } : undefined;
+});
 
 r.abilities.votingVote.allow('update').when(({ context: ctx }) => ({
 	where: { votingSession: { committee: isTeamInConference(ctx) } }

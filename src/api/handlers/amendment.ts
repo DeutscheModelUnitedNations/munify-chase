@@ -2,7 +2,6 @@ import { db, schema } from '#api/db/db';
 import { r, enumOf, pubsub as rumblePubsub, type Guarded } from '#api/rumble';
 import {
 	isAmendmentProposer,
-	isParticipantInConference,
 	isTeamInConference,
 	committeeMemberForPaper
 } from '#api/services/authHelper';
@@ -15,7 +14,7 @@ import {
 	yDocToJson,
 	replaceResolution
 } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
-import { chairedPaper, paperWithAbility } from './helpers/paperAccess';
+import { chairedPaper, paperWithAbility, paperVisibleTo } from './helpers/paperAccess';
 import {
 	acceptedStatus,
 	amendmentTargets,
@@ -29,7 +28,7 @@ import type { Context } from '#api/context';
 r.abilities.amendment.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
-			paper: { committee: isParticipantInConference(ctx) }
+			paper: paperVisibleTo(ctx)
 		}
 	};
 });

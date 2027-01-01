@@ -7,8 +7,10 @@ import {
 	isParticipantInConference,
 	isTeamInConference,
 	linkedDelegator,
+	sessionUserId,
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
+import type { Context } from '#api/context';
 import { RumbleError } from '@m1212e/rumble/error';
 import { assertFirstEntryExists } from '#api/services/rows';
 import { emailValidation } from '#api/services/emailValidation';
@@ -121,6 +123,21 @@ r.abilities.conferenceUser.allow(['update', 'delete']).when(({ context: ctx }) =
 	where: { ...isAdminInConference(ctx), ...NOT_MANAGED_BY_DELEGATOR }
 }));
 
+/** Somebody's latest check-in or check-out, for the team and themselves; nobody else is told. */
+function latestPresence({ ctx, conferenceUserId }: { ctx: Context; conferenceUserId: string }) {
+	const userId = sessionUserId(ctx);
+	return db.query.presenceEvent.findFirst({
+		where: {
+			conferenceUserId,
+			OR: [
+				{ committee: isTeamInConference(ctx) },
+				...(userId ? [{ conferenceUser: { user: { id: userId } } }] : [])
+			]
+		},
+		orderBy: { timestamp: 'desc' }
+	});
+}
+
 const ConferenceUserRef = r.implementObject({
 	table: 'conferenceUser',
 	fields: (t) => ({
@@ -136,33 +153,24 @@ const ConferenceUserRef = r.implementObject({
 		// query in presenceEvent.ts is provided for live overview tabs.
 		isCheckedIn: t.field({
 			type: 'Boolean',
-			resolve: async ({ parent }) => {
-				const latest = await db.query.presenceEvent.findFirst({
-					where: { conferenceUserId: parent.id },
-					orderBy: { timestamp: 'desc' }
-				});
+			resolve: async ({ parent, context: ctx }) => {
+				const latest = await latestPresence({ ctx, conferenceUserId: parent.id });
 				return latest?.present ?? false;
 			}
 		}),
 		currentCommitteeId: t.field({
 			type: 'String',
 			nullable: true,
-			resolve: async ({ parent }) => {
-				const latest = await db.query.presenceEvent.findFirst({
-					where: { conferenceUserId: parent.id },
-					orderBy: { timestamp: 'desc' }
-				});
+			resolve: async ({ parent, context: ctx }) => {
+				const latest = await latestPresence({ ctx, conferenceUserId: parent.id });
 				return latest?.present ? latest.committeeId : null;
 			}
 		}),
 		currentCheckedInSince: t.field({
 			type: 'DateTime',
 			nullable: true,
-			resolve: async ({ parent }) => {
-				const latest = await db.query.presenceEvent.findFirst({
-					where: { conferenceUserId: parent.id },
-					orderBy: { timestamp: 'desc' }
-				});
+			resolve: async ({ parent, context: ctx }) => {
+				const latest = await latestPresence({ ctx, conferenceUserId: parent.id });
 				return latest?.present ? latest.timestamp : null;
 			}
 		})

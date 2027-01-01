@@ -22,6 +22,7 @@ import {
 	applyAmendment,
 	isUndecided
 } from './helpers/amendmentRules';
+import { takeOffProjector } from './helpers/projector';
 import { requiredSponsors } from './helpers/paperRules';
 import { assertSeatIn, countPresentDelegations } from './helpers/scopedLookups';
 import type { Context } from '#api/context';
@@ -59,7 +60,7 @@ const statusEnum = enumOf(schema.amendmentStatus);
 
 type AmendmentRow = typeof schema.amendment.$inferSelect;
 
-/** Sets the status as far as the caller may update the amendment. */
+/** Sets the status as far as the caller may update the amendment; false when they may not. */
 async function setStatus({
 	guarded,
 	id,
@@ -69,11 +70,13 @@ async function setStatus({
 	id: string;
 	status: AmendmentRow['status'];
 }) {
-	await db
+	const updated = await db
 		.update(schema.amendment)
 		.set({ status })
-		.where(and(eq(schema.amendment.id, id), (await guarded.amendment.sql('update'))()));
+		.where(and(eq(schema.amendment.id, id), (await guarded.amendment.sql('update'))()))
+		.returning({ id: schema.amendment.id });
 	pubsub.updated(id);
+	return updated.length > 0;
 }
 
 /** The proposer and status of a new amendment: the chair names them, a member is the proposer. */
@@ -318,6 +321,7 @@ r.mutationField('acceptAmendment', {
 		});
 
 		await reviewSiblingsOf(amendment);
+		await takeOffProjector(args.id);
 
 		snapshotPubsub.created();
 		pubsub.updated(args.id);
@@ -332,7 +336,8 @@ r.mutationField('rejectAmendment', {
 		id: 'ID'
 	},
 	resolve: async ({ args, guarded }) => {
-		await setStatus({ guarded, id: args.id, status: 'REJECTED' });
+		const rejected = await setStatus({ guarded, id: args.id, status: 'REJECTED' });
+		if (rejected) await takeOffProjector(args.id);
 		return args.id;
 	}
 });
@@ -349,6 +354,7 @@ r.mutationField('deleteAmendment', {
 			.where(and(eq(schema.amendment.id, args.id), (await guarded.amendment.sql('delete'))()));
 		if (!existing) throw new RumbleError('Amendment not found or not authorized');
 
+		await takeOffProjector(existing.id);
 		if (existing.status === 'PENDING') {
 			// Hard delete is safe for drafts — they have never been formally submitted
 			// and carry no training-data value yet.

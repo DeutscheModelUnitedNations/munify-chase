@@ -3,6 +3,7 @@ import { r, enumOf, pubsub as rumblePubsub } from '#api/rumble';
 import { isParticipantInConference, isTeamInConference } from '#api/services/authHelper';
 import { assertFindFirstExists } from '#api/services/rows';
 import { eq } from 'drizzle-orm';
+import { takeOffProjector } from './helpers/projector';
 import { reviewItemChanges } from './helpers/amendmentReviewRules';
 
 r.abilities.amendmentReviewItem.allow('read').when(({ context: ctx }) => {
@@ -16,6 +17,7 @@ r.abilities.amendmentReviewItem.allow('update').when(({ context: ctx }) => {
 r.implementObject({ table: 'amendmentReviewItem' });
 r.implementQuery({ table: 'amendmentReviewItem' });
 const pubsub = rumblePubsub({ table: 'amendmentReviewItem' });
+const amendmentPubsub = rumblePubsub({ table: 'amendment' });
 const phaseEnum = enumOf(schema.amendmentReviewPhase);
 
 r.mutationField('updateAmendmentReviewItem', {
@@ -68,6 +70,8 @@ r.mutationField('updateAmendmentReviewItem', {
 				.where(eq(schema.amendmentReviewItem.id, item.id));
 		});
 
+		if (withdrawSubject) await takeOffProjector(item.subjectAmendmentId);
+		if (withdrawSubject || rewriteTo != null) amendmentPubsub.updated(item.subjectAmendmentId);
 		pubsub.updated(item.id);
 		return true;
 	}

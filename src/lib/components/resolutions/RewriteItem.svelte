@@ -106,7 +106,7 @@
 	{:else}
 		<button
 			class="btn btn-success btn-sm cursor-pointer"
-			disabled={busy || draft.unchanged}
+			disabled={busy}
 			onclick={() => onresolve()}
 		>
 			{#if busy}<AiSpinner size="xs" />{/if}

@@ -25,12 +25,12 @@ describe('applyAmendment', () => {
 		).toEqual(['a', 'c']);
 	});
 
-	test('adds a clause at the position, clamped to the end', () => {
+	test('adds a clause after the position, clamped to the end', () => {
 		const added = applyAmendment(resolution, {
 			...none,
 			type: 'ADD',
 			newContent: 'Requests more',
-			targetPosition: 1
+			targetPosition: 0
 		});
 		expect(added.next?.operative).toHaveLength(4);
 		expect(added.next?.operative[0].id).toBe('a');
@@ -45,6 +45,16 @@ describe('applyAmendment', () => {
 		expect(appended.next?.operative[3].id).not.toMatch(/^[abc]$/);
 	});
 
+	test('adds a clause at the beginning', () => {
+		const added = applyAmendment(resolution, {
+			...none,
+			type: 'ADD',
+			newContent: 'Requests more',
+			targetPosition: -1
+		});
+		expect(ids(added)?.slice(1)).toEqual(['a', 'b', 'c']);
+	});
+
 	test('replaces a clause’s text, keeping its id and the old text', () => {
 		const altered = applyAmendment(resolution, {
 			...none,
@@ -57,17 +67,14 @@ describe('applyAmendment', () => {
 		expect(altered.oldContent).toBe(JSON.stringify(resolution.operative[1]));
 	});
 
-	test('moves a clause', () => {
-		expect(
-			ids(
-				applyAmendment(resolution, {
-					...none,
-					type: 'ALTER_POSITION',
-					targetClauseId: 'a',
-					targetPosition: 2
-				})
-			)
-		).toEqual(['b', 'c', 'a']);
+	test.each([
+		['a', 1, ['b', 'a', 'c']],
+		['a', 2, ['b', 'c', 'a']],
+		['c', 0, ['a', 'c', 'b']],
+		['c', -1, ['c', 'a', 'b']]
+	])('moves clause %s after position %i', (targetClauseId, targetPosition, expected) => {
+		const change = { ...none, type: 'ALTER_POSITION' as const, targetClauseId, targetPosition };
+		expect(ids(applyAmendment(resolution, change))).toEqual(expected);
 	});
 
 	test('leaves the text alone when the amendment cannot apply', () => {

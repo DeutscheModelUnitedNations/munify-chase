@@ -12,4 +12,7 @@
 	);
 </script>
 
-<PaperPage {paperId} {backHref} />
+<!-- Its queries and document belong to one paper, so another one gets a page of its own -->
+{#key paperId}
+	<PaperPage {paperId} {backHref} />
+{/key}

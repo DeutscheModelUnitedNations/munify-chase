@@ -26,7 +26,10 @@
 {#if layout.resolutionPreview && activePaperId}
 	{@const gridProps = layout.resolutionPreview}
 	<GridItem {...gridProps} class="card bg-base-100 overflow-auto p-4" id="resolution-preview">
-		<PresentationResolutionPreview paperId={activePaperId} {resolutionFontSize} {...preview} />
+		<!-- Its queries belong to one paper, so another one gets a preview of its own -->
+		{#key activePaperId}
+			<PresentationResolutionPreview paperId={activePaperId} {resolutionFontSize} {...preview} />
+		{/key}
 	</GridItem>
 {/if}
 {#if layout.requests}

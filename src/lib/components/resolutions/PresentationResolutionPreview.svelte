@@ -17,7 +17,12 @@
 	import { rejectedClauseIdsOf } from './paperPageState';
 	import { fetchClauseVoteOutcomes, fetchOverlayAmendments } from './paperOverlays';
 	import { delegationName, resolutionHeaderData } from './resolutionHeader';
-	import { amendmentClauseIndex, presentationAmendmentType } from './presentationAmendment';
+	import {
+		amendmentClauseIndex,
+		insertionLabel,
+		moveLabel,
+		presentationAmendmentType
+	} from './presentationAmendment';
 	import Flag from '#lib/components/Flag.svelte';
 	import { m } from '#lib/paraglide/messages';
 
@@ -260,7 +265,7 @@
 	<div class="mx-auto flex w-fit items-center gap-2 rounded-full bg-green-700 px-4 py-2 text-white">
 		<i aria-hidden="true" class="ph-fill ph-plus text-lg"></i>
 		<span class="text-lg font-semibold">
-			{m.insertAfterPresentation({ index: (amendment.targetPosition ?? 0) + 1 })}
+			{insertionLabel(amendment.targetPosition)}
 		</span>
 	</div>
 	<div class="flex-1 overflow-auto p-4">
@@ -295,9 +300,7 @@
 		<div class="flex items-center gap-3 rounded-full bg-info px-6 py-3 text-info-content">
 			<i aria-hidden="true" class="ph-fill ph-arrow-down text-2xl"></i>
 			<span class="text-xl font-semibold">
-				{m.moveToPositionPresentation({
-					position: (amendment.targetPosition ?? 0) + 1
-				})}
+				{moveLabel({ from: resolvedActiveAmendIdx, after: amendment.targetPosition })}
 			</span>
 		</div>
 	</div>

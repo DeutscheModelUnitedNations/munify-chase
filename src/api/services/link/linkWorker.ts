@@ -45,6 +45,8 @@ const DEBOUNCE_MAX_MS = 5_000;
 const RESTART_MS = 10_000;
 /** First answers awaited at once, so starting up does not ask DELEGATOR for everything at once. */
 const FIRST_ANSWERS_AT_ONCE = 4;
+/** While DELEGATOR refuses the link token, it is asked again this often. */
+const REFUSED_RETRY_MS = 60_000;
 
 const CONFERENCE = {
 	title: true,
@@ -164,6 +166,29 @@ function runWorker(onLost: (error: unknown) => void): Running {
 			await writeMirror({ conferenceId, source, papers, missing });
 		};
 
+		// DELEGATOR answers a caller it doesn't take for the link (the token was revoked, its provider
+		// is misconfigured) like anybody: the public conferences, without their people. Mirroring that
+		// would delete everybody, so nothing is written until every table answered to the link again.
+		let refusedRetry: ReturnType<typeof setTimeout> | undefined;
+		cleanups.push(() => clearTimeout(refusedRetry));
+		const waitForLink = () => {
+			clearTimeout(refusedRetry);
+			refusedRetry = setTimeout(async () => {
+				const recognised = await recognisesLink(remote).catch(() => false);
+				if (stopped) return;
+				if (recognised) reconnected();
+				else waitForLink();
+			}, REFUSED_RETRY_MS);
+		};
+		const mayWrite = async (conferenceId: string) => {
+			if (refusedRetry) return false;
+			if ((await recognisesLink(remote)) || !(await hasManagedPeople(conferenceId))) return true;
+			if (stopped) return false;
+			waitForLink();
+			failed(new Error('DELEGATOR does not accept the link token, so nothing is synced'));
+			return false;
+		};
+
 		const turns = createReleaseTurns();
 		const notes = conferenceNotes();
 		const writeMirror = async ({
@@ -184,6 +209,7 @@ function runWorker(onLost: (error: unknown) => void): Running {
 					retries.failed(conferenceId);
 					return conferenceList.refresh();
 				}
+				if (!(await mayWrite(conferenceId)) || stopped) return;
 				const mirrored = await turns.mirror({
 					wanted: () => !stopped && conferences.has(conferenceId),
 					run: () => reconcileConference(mirrorConference(source))
@@ -311,6 +337,8 @@ function runWorker(onLost: (error: unknown) => void): Running {
 		const readAll = () => {
 			// rows still missing get their one more ask (`tablesToAskAgain`) again
 			askedAgain.clear();
+			clearTimeout(refusedRetry);
+			refusedRetry = undefined;
 			for (const tables of watches.values()) tables.refresh();
 			conferenceList.refresh();
 		};
@@ -359,6 +387,19 @@ async function awaitLeadership({
 	});
 	await leadership.query('select pg_advisory_lock($1)', [LEADER_LOCK_KEY]);
 	return true;
+}
+
+/** Whether DELEGATOR takes us for the link: nobody else is shown every conference's team. */
+async function recognisesLink(remote: DelegatorClient) {
+	return (await remote.query.teamMembers({ __args: { limit: 1 }, id: true })).length > 0;
+}
+
+/** Whether CHASE holds people of the conference that DELEGATOR brought. */
+async function hasManagedPeople(conferenceId: string) {
+	return !!(await db.query.conferenceUser.findFirst({
+		where: { conferenceId, managedByDelegator: true },
+		columns: { id: true }
+	}));
 }
 
 /** The configured link and its row, or undefined while there is none. */

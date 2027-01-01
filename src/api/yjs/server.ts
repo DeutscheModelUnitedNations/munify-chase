@@ -35,7 +35,7 @@ const REAUTH_INTERVAL_MS = 30_000;
 
 // `ctx` is undefined when upgrade-time auth failed (native client without a
 // session cookie); onAuthenticate resolves it from the in-band Bearer token.
-export interface YjsConnectionContext {
+interface YjsConnectionContext {
 	ctx: Context | undefined;
 }
 
@@ -305,8 +305,13 @@ export const hocuspocus = new Hocuspocus<YjsConnectionContext>({
 
 	// A draft taken over from DELEGATOR becomes CHASE's own on the first edit somebody makes; the
 	// link's own text updates come through a direct connection, which carries no session.
+	// Hocuspocus calls this without waiting for it, so a rejection would end the process; the next
+	// edit tries again.
 	onChange: async ({ documentName: paperId, context }) => {
-		if (context?.ctx) await detachFromDelegator(paperId);
+		if (!context?.ctx) return;
+		await detachFromDelegator(paperId).catch((err) =>
+			yjsLogger.error('Detaching a draft from DELEGATOR failed', { paperId, err })
+		);
 	},
 
 	// In Hocuspocus v4.x onConnect runs BEFORE onAuthenticate. For web clients

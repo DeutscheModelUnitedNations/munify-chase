@@ -3,12 +3,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { SCREENSHOT_THEMES } from '../../src/lib/docs/screenshots';
-import { SHOTS } from './shots';
+import { localesOf, screenshotFile, shotsToCapture, wantsVideo } from './marketing';
+import { recordVideo, VIDEO_LOCALES } from './marketingVideo';
+import { MARKETING_SHOTS, SHOTS } from './shots';
 import { stage } from './stage';
 import { ROLE_LOGINS, type MessageKey, type Role, type Shot, type Translate } from './types';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const OUT_DIR = join(ROOT, 'static/docs-assets/screenshots');
+// Shots for munify.cloud, gitignored: the Website screenshots workflow copies them over
+const MARKETING_DIR = join(ROOT, 'marketing-screenshots');
 // DOCS_LOCALES / DOCS_THEMES (comma separated) narrow a run while working on a shot
 const LOCALES = process.env.DOCS_LOCALES?.split(',') ?? ['en', 'de', 'pt'];
 const THEMES = process.env.DOCS_THEMES?.split(',') ?? SCREENSHOT_THEMES;
@@ -69,9 +73,11 @@ async function newContext(
 	role: Role,
 	shot?: Shot
 ) {
+	const { viewport = DEFAULT_VIEWPORT, scale = 1, storage } = shot ?? {};
 	const context = await browser.newContext({
 		storageState: states[role],
-		viewport: shot?.viewport ?? DEFAULT_VIEWPORT,
+		viewport,
+		deviceScaleFactor: scale,
 		colorScheme: colorScheme(theme),
 		reducedMotion: 'reduce',
 		locale
@@ -81,13 +87,18 @@ async function newContext(
 		(entries) => {
 			for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
 		},
-		{ theme, ...shot?.storage }
+		{ theme, ...storage }
 	);
 	return context;
 }
 
 async function saveScreenshot(page: Page, shot: Shot, options: CaptureOptions) {
-	const path = join(OUT_DIR, options.locale, options.theme, `${shot.id}.jpg`);
+	const path = screenshotFile({
+		id: shot.id,
+		locale: options.locale,
+		theme: options.theme,
+		dirs: { manual: OUT_DIR, marketing: MARKETING_DIR }
+	});
 	await mkdir(dirname(path), { recursive: true });
 	const screenshot = { path, type: 'jpeg', quality: 82 } as const;
 	if (typeof shot.clip === 'function') await shot.clip(page, options.t).screenshot(screenshot);
@@ -105,6 +116,16 @@ async function openPage(
 	contexts.push(context);
 	const page = await context.newPage();
 	await page.goto(`${options.baseUrl}${path}`, { waitUntil: 'load' });
+	// The first visit of a cold dev server renders late; a fixed settle time alone caught it blank
+	await page
+		.waitForFunction(
+			() => (document.querySelector('main')?.textContent?.trim().length ?? 0) > 0,
+			null,
+			{
+				timeout: 20_000
+			}
+		)
+		.catch(() => console.warn(`${path}: <main> stayed empty`));
 	return page;
 }
 
@@ -123,16 +144,17 @@ async function captureShot(shot: Shot, options: CaptureOptions) {
 		// Live queries keep connections open, so there is no network idle to wait for
 		await page.waitForTimeout(SETTLE_MS);
 
-		await shot.prepare?.({
+		const ctx = {
 			page,
 			ids,
 			t: options.t,
-			openAs: async (role, path) => {
+			openAs: async (role: Role, path: string) => {
 				const otherPage = await openPage(options, contexts, { role, path });
 				await otherPage.waitForTimeout(SETTLE_MS);
 				return otherPage;
 			}
-		});
+		};
+		await shot.prepare?.(ctx);
 		await page.evaluate(() => document.fonts.ready);
 		await page.waitForTimeout(400);
 		await saveScreenshot(page, shot, options);
@@ -143,17 +165,31 @@ async function captureShot(shot: Shot, options: CaptureOptions) {
 
 /**
  * Captures every shot in every locale and theme. `filter` limits the run to ids
- * starting with it, e.g. `chair/`.
+ * starting with it, e.g. `chair/`; the shots for munify.cloud run only when it asks
+ * for them (`marketing/`).
  */
+// fallow-ignore-next-line complexity -- drives a running app in a browser; only a recording run (docs:screenshots marketing/) exercises it
 export async function capture(baseUrl: string, filter?: string) {
-	const shots = SHOTS.filter((s) => s.id.startsWith(filter ?? ''));
-	const browser = await chromium.launch();
+	const shots = shotsToCapture({
+		shots: [...SHOTS, ...MARKETING_SHOTS],
+		filter
+	});
 	const failures: string[] = [];
+	const browser = await chromium.launch();
 	try {
 		const states = await loginAll(browser, baseUrl);
 		for (const shot of shots) {
 			failures.push(...(await captureVariants(shot, { browser, baseUrl, states })));
 			console.info(`captured ${shot.id}`);
+		}
+		if (wantsVideo(filter)) {
+			for (const locale of VIDEO_LOCALES) {
+				try {
+					await recordVideo({ browser, baseUrl, states, locale, t: await translator(locale) });
+				} catch (error) {
+					failures.push(`video (${locale}): ${String(error)}`);
+				}
+			}
 		}
 	} finally {
 		await browser.close();
@@ -175,7 +211,8 @@ async function captureVariants(
 	base: Pick<CaptureOptions, 'browser' | 'baseUrl' | 'states'>
 ) {
 	const failures: string[] = [];
-	for (const locale of LOCALES) {
+	const locales = localesOf({ id: shot.id, locales: LOCALES });
+	for (const locale of locales) {
 		const t = await translator(locale);
 		for (const theme of THEMES) {
 			const options = { ...base, locale, theme, t };

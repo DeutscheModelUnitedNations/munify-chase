@@ -14,7 +14,9 @@ type Representation = {
 
 export interface ConferenceUserRow {
 	id: string;
-	userEmail: string;
+	/** Synced from a linked DELEGATOR, and changed there. */
+	managedByDelegator: boolean;
+	userEmail: string | null;
 	name: string | null;
 	conferenceUserType: string;
 	user: { givenName: string; familyName: string } | null;

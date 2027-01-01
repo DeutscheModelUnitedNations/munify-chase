@@ -75,12 +75,12 @@ type LocalDemoRepresentation = {
 } & Record<string, unknown>;
 
 const localDemoCommitteeMembers: {
-	__typename: 'Committeemember';
+	__typename: 'CommitteeMember';
 	id: string;
 	present: boolean;
 	representation: LocalDemoRepresentation;
 }[] = LOCAL_DEMO_DELEGATION_CODES.map(({ alpha2Code, present }) => ({
-	__typename: 'Committeemember' as const,
+	__typename: 'CommitteeMember' as const,
 	id: `committeemember-${alpha2Code.toLowerCase()}`,
 	present,
 	representation: delegationRepresentation(alpha2Code)
@@ -110,14 +110,14 @@ const localDemoUnRepresentation: LocalDemoRepresentation = {
 
 // An observer state: speaks, votes on procedure in this General Assembly, never on substance
 localDemoCommitteeMembers.push({
-	__typename: 'Committeemember' as const,
+	__typename: 'CommitteeMember' as const,
 	id: 'committeemember-va',
 	present: true,
 	representation: { ...delegationRepresentation('VA'), type: 'OBSERVER' }
 });
 
 localDemoCommitteeMembers.push({
-	__typename: 'Committeemember' as const,
+	__typename: 'CommitteeMember' as const,
 	id: 'committeemember-icrc',
 	present: true,
 	representation: localDemoNsaRepresentation
@@ -133,7 +133,7 @@ const localDemoRepresentations: LocalDemoRepresentation[] = [
 
 const localDemoUniqueConferenceMembers = [
 	{
-		__typename: 'Conferencemember' as const,
+		__typename: 'ConferenceMember' as const,
 		id: 'conferencemember-un-secretariat',
 		representation: localDemoUnRepresentation
 	}
@@ -144,13 +144,13 @@ const localDemoTotalPresent = localDemoCommitteeMembers.filter(
 ).length;
 
 const localDemoAgendaItem = {
-	__typename: 'Agendaitem' as const,
+	__typename: 'AgendaItem' as const,
 	id: 'localagendaitem',
 	title: 'General Debate'
 };
 
 const localDemoSpeakersList = {
-	__typename: 'Speakerslist' as const,
+	__typename: 'SpeakersList' as const,
 	id: 'localspeakerslist',
 	type: 'SPEAKERS_LIST' as const,
 	isClosed: false,
@@ -182,7 +182,7 @@ const localDemoCommentList = {
 };
 
 type LocalDemoAgendaItemEntry = {
-	__typename: 'Agendaitem';
+	__typename: 'AgendaItem';
 	id: string;
 	title: string;
 	speakersList: unknown[];
@@ -201,7 +201,7 @@ type LocalDemoCommittee = {
 	activeVotingSession: Record<string, unknown> | null;
 	activeVotingSessionId: string | null;
 	activeDraftResolutionId: string | null;
-	activeDraftResolution: { __typename: 'Resolutionpaper'; id: string } | null;
+	activeDraftResolution: { __typename: 'ResolutionPaper'; id: string } | null;
 	activeAmendmentId: string | null;
 	activeAmendment: { __typename: 'Amendment'; id: string } | null;
 	members: unknown[];
@@ -368,7 +368,7 @@ const localDemoEntitiesById = new Map<string, Record<string, unknown>>([
 	[`Conference:${localDemoConference.id}`, localDemoConference],
 	[`Committee:${localDemoCommittee.id}`, localDemoCommittee],
 	...localDemoCommitteeMembers.map(
-		(member) => [`Committeemember:${member.id}`, member] as [string, Record<string, unknown>]
+		(member) => [`CommitteeMember:${member.id}`, member] as [string, Record<string, unknown>]
 	),
 	...localDemoRepresentations.map(
 		(rep) => [`Representation:${rep.id}`, rep] as [string, Record<string, unknown>]
@@ -435,7 +435,7 @@ function loadPersistedLocalDemoRollCallSessions() {
 		}
 		localDemoRollCallSessions.push(session);
 		if (typeof session.id === 'string') {
-			localDemoEntitiesById.set(`Rollcallsession:${session.id}`, session);
+			localDemoEntitiesById.set(`RollCallSession:${session.id}`, session);
 		}
 	}
 }
@@ -454,7 +454,7 @@ function committeeDateReviver(key: string, value: unknown) {
 }
 
 /**
- * Keeps `Committeemember:<id>` entries in localDemoEntitiesById pointing at the member
+ * Keeps `CommitteeMember:<id>` entries in localDemoEntitiesById pointing at the member
  * objects actually nested inside `committee.members` — commitLocalDemoEntity resolves
  * mutation targets (e.g. setPresenceForCommitteeMembers) through that map, so a member
  * object that only exists inside the committee tree (never registered here) would have
@@ -462,7 +462,7 @@ function committeeDateReviver(key: string, value: unknown) {
  */
 function registerCommitteeMembers(committee: LocalDemoCommittee) {
 	for (const member of committee.members as { id: string }[]) {
-		localDemoEntitiesById.set(`Committeemember:${member.id}`, member as Record<string, unknown>);
+		localDemoEntitiesById.set(`CommitteeMember:${member.id}`, member as Record<string, unknown>);
 	}
 }
 
@@ -501,7 +501,7 @@ function loadPersistedLocalDemoCommittees() {
 
 	localDemoCommittees.length = 0;
 	localDemoCommittees.push(...persisted);
-	forgetLocalDemoEntities('Committee:', 'Committeemember:');
+	forgetLocalDemoEntities('Committee:', 'CommitteeMember:');
 	for (const committee of localDemoCommittees) {
 		// JSON turns the shared agenda item into two copies
 		committee.activeAgendaItem = activeAgendaItemEntry(committee, committee.activeAgendaItemId);
@@ -610,7 +610,7 @@ function shiftedSpeakerPositions<T extends { id: unknown; position: number }>({
 }
 
 /**
- * Like createAgendaItem's own effect, `commitLocalDemoEntity` skips `Speakerslist.speakers`
+ * Like createAgendaItem's own effect, `commitLocalDemoEntity` skips `SpeakersList.speakers`
  * entirely (it's a 'list' field), so a newly added/removed/moved speaker only ever lives in
  * graphcache's own cache — never in the seed snapshot the "committee"/"conference" queries
  * fall back to for any query operation that hasn't been freshly answered yet (a different
@@ -715,7 +715,7 @@ const localDemoExtraMutationEffects: Record<
 		if (!session) {
 			session = entity;
 			localDemoRollCallSessions.push(session);
-			localDemoEntitiesById.set(`Rollcallsession:${entity.id}`, session);
+			localDemoEntitiesById.set(`RollCallSession:${entity.id}`, session);
 			persistLocalDemoRollCallSessions();
 		}
 		// The cache only learns about the open roll call through the updates handler,
@@ -743,7 +743,7 @@ const localDemoExtraMutationEffects: Record<
 		if (!entity?.id) return;
 		const committee = findLocalDemoCommittee(args.committeeId as string);
 		if (!committee) return;
-		const key = `Votingsession:${entity.id}`;
+		const key = `VotingSession:${entity.id}`;
 		const session = localDemoEntitiesById.get(key) ?? entity;
 		localDemoEntitiesById.set(key, session);
 		committee.activeVotingSessionId = entity.id as string;
@@ -791,7 +791,7 @@ const localDemoExtraMutationEffects: Record<
 		if (!committee) return;
 		if ((committee.members as { id: string }[]).some((m) => m.id === entity.id)) return;
 		committee.members.push(entity);
-		localDemoEntitiesById.set(`Committeemember:${entity.id}`, entity as Record<string, unknown>);
+		localDemoEntitiesById.set(`CommitteeMember:${entity.id}`, entity as Record<string, unknown>);
 		persistLocalDemoCommittees();
 	},
 	deleteCommitteeMember: (args) => {
@@ -800,7 +800,7 @@ const localDemoExtraMutationEffects: Record<
 			const index = (committee.members as { id: string }[]).findIndex((m) => m.id === id);
 			if (index !== -1) {
 				committee.members.splice(index, 1);
-				localDemoEntitiesById.delete(`Committeemember:${id}`);
+				localDemoEntitiesById.delete(`CommitteeMember:${id}`);
 				persistLocalDemoCommittees();
 				return;
 			}
@@ -850,7 +850,7 @@ const localDemoExtraMutationEffects: Record<
 		if (!committee) return;
 		if (committee.agendaItems.some((item) => item.id === entity.id)) return;
 		committee.agendaItems.push({
-			__typename: 'Agendaitem',
+			__typename: 'AgendaItem',
 			id: entity.id as string,
 			title: entity.title as string,
 			// optimistic.createAgendaItem now builds the two child speakersList rows
@@ -868,7 +868,7 @@ const localDemoExtraMutationEffects: Record<
 		addLocalDemoSpeaker(args.speakersListId as string, entity);
 	},
 	// removeSpeakerOnList/selfRemoveFromSpeakersList's optimistic handlers already return the
-	// full recomputed Speakerslist (id + densified speakers), so there's no separate args-based
+	// full recomputed SpeakersList (id + densified speakers), so there's no separate args-based
 	// list id to look up — the produced entity's own id IS the speakersListId.
 	removeSpeakerOnList: (_args, [entity]) => {
 		if (!entity?.id) return;
@@ -1207,7 +1207,7 @@ function commitSpeakersList({
 	entity: LocalDemoCommittableEntity;
 	plan: CommitPlan;
 }) {
-	if (entity.__typename !== 'Speakerslist' || plan.scalars.length === 0) return;
+	if (entity.__typename !== 'SpeakersList' || plan.scalars.length === 0) return;
 	const list = findLocalDemoSpeakersList(entity.id as string);
 	if (!list) return;
 	for (const name of plan.scalars) list[name] = entity[name];

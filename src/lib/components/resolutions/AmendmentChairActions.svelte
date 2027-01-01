@@ -29,9 +29,9 @@
 </script>
 
 {#if active}
-	<button class="btn btn-xs btn-primary" disabled={busy || unpresenting} onclick={onunpresent}
-		>{m.stopPresenting()}</button
-	>
+	<button class="btn btn-xs btn-primary" disabled={busy || unpresenting} onclick={onunpresent}>
+		{m.stopPresenting()}
+	</button>
 {:else}
 	<button class="btn btn-xs btn-ghost" disabled={busy || pending} onclick={onpresent}>
 		<i aria-hidden="true" class="ph-fill ph-eye"></i>

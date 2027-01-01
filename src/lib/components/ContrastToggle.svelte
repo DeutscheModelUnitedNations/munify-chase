@@ -8,7 +8,7 @@
 		type ContrastChoice
 	} from '#lib/helpers/contrast';
 
-	// `src/app.html` already set the attribute before the first paint; this only keeps it current
+	// `static/before-paint.js` already set the attribute before the first paint; this only keeps it current
 	let more = $state(false);
 
 	function readChoice(): ContrastChoice | null {

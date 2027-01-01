@@ -14,9 +14,9 @@
 				<div class="min-w-0 leading-tight">
 					<div class="flex items-baseline gap-2">
 						<span class="flex-none font-bold">{adoption.committeeAbbreviation}</span>
-						<span class="truncate"
-							>{adoption.documentNumber || adoption.paperTitle || m.unknown()}</span
-						>
+						<span class="truncate">
+							{adoption.documentNumber || adoption.paperTitle || m.unknown()}
+						</span>
 					</div>
 					<p class="text-base-content/60 truncate text-xl">
 						{adoption.agendaItemTitle}

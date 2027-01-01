@@ -8,7 +8,7 @@
 	import * as m from '#lib/paraglide/messages';
 	import ManagedByDelegatorBadge from '#lib/components/delegatorLink/ManagedByDelegatorBadge.svelte';
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: page.params.conferenceId! },
 		id: true,
 		committees: {

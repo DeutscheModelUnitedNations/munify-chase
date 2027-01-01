@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 
 type ConferenceUserType = 'ADMIN' | 'TEAM' | 'SPECTATOR' | 'DELEGATE' | 'NON_STATE_ACTOR';
 
@@ -17,7 +17,7 @@ export function assertNotDemotingSelf({
 		conferenceUser.conferenceUserType === 'ADMIN' &&
 		newType !== 'ADMIN'
 	) {
-		throw new GraphQLError('You cannot demote yourself from ADMIN');
+		throw new RumbleError('You cannot demote yourself from ADMIN');
 	}
 }
 

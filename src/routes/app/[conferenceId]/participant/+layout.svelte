@@ -13,7 +13,7 @@
 	// `page.url`, see isLocalConferenceActive) would throw and 500 the page.
 	const currentUser = await getCurrentUser();
 
-	await client.liveQuery.conferenceUsers({
+	await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				conference: { id: { eq: page.params.conferenceId } },

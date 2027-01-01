@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from './schema';
 import { reset } from 'drizzle-seed';
-import { assertFirstEntryExists } from '@m1212e/rumble';
+import { assertFirstEntryExists } from '../services/rows';
 import { load as loadYaml } from 'js-yaml';
 import type { SeedData } from './seed-data/schema';
 import * as fs from 'fs';

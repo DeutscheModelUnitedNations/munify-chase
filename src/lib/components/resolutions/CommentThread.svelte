@@ -18,7 +18,7 @@
 
 	let { paperId, selectedClauseId, viewer }: Props = $props();
 
-	const comments = await client.liveQuery.resolutionComments({
+	const comments = await client.subscribe.resolutionComments({
 		__args: { where: { paper: { id: { eq: paperId } } }, orderBy: { createdAt: 'asc' } },
 		id: true,
 		content: true,

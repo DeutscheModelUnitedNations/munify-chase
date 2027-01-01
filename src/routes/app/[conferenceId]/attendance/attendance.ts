@@ -30,11 +30,11 @@ type Representation = { id?: string; name?: string | null; icon?: string | null 
 type NsaUser = {
 	id: string;
 	name?: string | null;
-	userEmail: string;
+	userEmail: string | null;
 	conferenceMember?: { representation?: Representation | null } | null;
 };
 
-export type NsaOrg<U> = { orgId: string; name: string; icon: string | null; users: U[] };
+type NsaOrg<U> = { orgId: string; name: string; icon: string | null; users: U[] };
 
 /** NSA users grouped by their organisation, sorted by its name. */
 export function groupNsaUsersByOrg<U extends NsaUser>({
@@ -85,7 +85,7 @@ export function nsaSheetRows<U extends NsaUser>({
 		for (const user of org.users) {
 			const latest = latestByUser.get(user.id);
 			const inCommittee = latest?.present ? (committeeNames.get(latest.committeeId) ?? '') : '';
-			rows.push([user.id, user.name ?? '', user.userEmail, org.name, inCommittee]);
+			rows.push([user.id, user.name ?? '', user.userEmail ?? '', org.name, inCommittee]);
 		}
 	}
 	return rows;
@@ -97,7 +97,7 @@ export function nsaSheetFileName({ title, date }: { title?: string | null; date:
 }
 
 function nsaSortName(user: NsaUser) {
-	return user.name ?? user.conferenceMember?.representation?.name ?? user.userEmail;
+	return user.name ?? user.conferenceMember?.representation?.name ?? user.userEmail ?? '';
 }
 
 /** The NSAs not checked in anywhere, optionally only those who ever were. */

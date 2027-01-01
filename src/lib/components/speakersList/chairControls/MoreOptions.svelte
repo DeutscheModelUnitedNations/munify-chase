@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { client, type SpeakerslistcategoryEnum } from '#lib/api/rumbleClient/client';
+	import { client, type SpeakersListCategoryEnum } from '#lib/api/rumbleClient/client';
 	import { registerCommands } from '#lib/commands/registry.svelte';
 	import Popover from '#lib/components/Popover.svelte';
 	import { m } from '#lib/paraglide/messages';
@@ -19,7 +19,7 @@
 	} from './listOptions';
 
 	interface Props {
-		type: SpeakerslistcategoryEnum;
+		type: SpeakersListCategoryEnum;
 		speakersList?: {
 			id: string;
 			type: string;

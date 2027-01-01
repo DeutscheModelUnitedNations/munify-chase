@@ -15,6 +15,7 @@ import {
 	idsByVote,
 	membersByVote,
 	nextShowOfHandsStage,
+	nextToVote,
 	presentDelegations,
 	presentationTally,
 	previousShowOfHandsStage,
@@ -91,11 +92,36 @@ describe('finishVote', () => {
 		expect(finishVote({ completed: true, ...tally, votesFor: 4 }).outcome).toBe('REJECTED');
 	});
 
+	it('rejects a vote without a single vote in favour', () => {
+		// Everybody abstained, so a simple majority of the votes cast is zero
+		const abstained = { majorityAmount: 0, votesFor: 0, votesAgainst: 0, votesAbstain: 5 };
+		expect(finishVote({ completed: true, ...abstained }).outcome).toBe('REJECTED');
+	});
+
 	it('cancels a vote closed early', () => {
 		expect(finishVote({ completed: false, ...tally })).toEqual({
 			outcome: null,
 			result: { votesFor: 0, votesAgainst: 0, votesAbstain: 0, cancelled: true }
 		});
+	});
+});
+
+describe('nextToVote', () => {
+	const members = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+	const next = (after: number, PRO: string[]) =>
+		nextToVote({ members, votes: { PRO, CON: [], ABSTAIN: [] }, after });
+
+	it('is the next delegation without a vote', () => {
+		expect(next(0, ['a'])).toBe(1);
+		expect(next(0, ['a', 'b'])).toBe(2);
+	});
+
+	it('comes back to one that turned up behind the roll call', () => {
+		expect(next(3, ['a', 'c', 'd'])).toBe(1);
+	});
+
+	it('is nobody once everybody voted', () => {
+		expect(next(3, ['a', 'b', 'c', 'd'])).toBe(-1);
 	});
 });
 

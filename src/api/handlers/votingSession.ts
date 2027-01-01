@@ -7,11 +7,15 @@ import {
 	SYNCED_CONFERENCE
 } from '#api/services/authHelper';
 import { assertFindFirstExists, assertFirstEntryExists } from '#api/services/rows';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { RumbleError } from '@m1212e/rumble/error';
 import { chosenId } from '#lib/helpers/nanoid';
 import { findUpdatableCommittee, type Transaction } from './helpers/scopedLookups';
-import { sessionStartColumns, setActiveSession } from './helpers/committeeSessions';
+import {
+	clearActiveSession,
+	sessionStartColumns,
+	setActiveSession
+} from './helpers/committeeSessions';
 import { givenFields, hasFields } from './helpers/givenFields';
 import {
 	votingSessionStart,
@@ -224,7 +228,7 @@ r.mutationField('updateVotingSession', {
 
 		if (hasFields(updateSet)) {
 			await guarded.votingSession.update({
-				where: { id: args.id },
+				where: { id: args.id, completedAt: { isNull: true } },
 				set: updateSet,
 				returning: false
 			});
@@ -316,14 +320,18 @@ r.mutationField('completeVotingSession', {
 		});
 
 		await db.transaction(async (tx) => {
+			// The first result stands: another chair may close the same vote's dialog later
 			await tx
 				.update(schema.votingSession)
 				.set({ completedAt: new Date(), outcome: args.outcome ?? null })
-				.where(eq(schema.votingSession.id, session.id));
-			await setActiveSession({
+				.where(
+					and(eq(schema.votingSession.id, session.id), isNull(schema.votingSession.completedAt))
+				);
+			await clearActiveSession({
 				tx,
 				committeeId: session.committeeId,
-				active: { activeVotingSessionId: null }
+				kind: 'activeVotingSessionId',
+				sessionId: session.id
 			});
 		});
 

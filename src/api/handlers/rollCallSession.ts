@@ -4,8 +4,12 @@ import { isTeamInConference, isParticipantInConference } from '#api/services/aut
 import { assertFirstEntryExists } from '#api/services/rows';
 import { chosenId } from '#lib/helpers/nanoid';
 import { findUpdatableCommittee } from './helpers/scopedLookups';
-import { sessionStartColumns, setActiveSession } from './helpers/committeeSessions';
-import { eq } from 'drizzle-orm';
+import {
+	clearActiveSession,
+	sessionStartColumns,
+	setActiveSession
+} from './helpers/committeeSessions';
+import { and, eq, isNull } from 'drizzle-orm';
 
 r.abilities.rollCallSession.allow('read').when(({ context: ctx }) => ({
 	where: { committee: isParticipantInConference(ctx) }
@@ -101,11 +105,14 @@ r.mutationField('completeRollCallSession', {
 			await tx
 				.update(schema.rollCallSession)
 				.set({ completedAt: new Date() })
-				.where(eq(schema.rollCallSession.id, session.id));
-			await setActiveSession({
+				.where(
+					and(eq(schema.rollCallSession.id, session.id), isNull(schema.rollCallSession.completedAt))
+				);
+			await clearActiveSession({
 				tx,
 				committeeId: session.committeeId,
-				active: { activeRollCallSessionId: null }
+				kind: 'activeRollCallSessionId',
+				sessionId: session.id
 			});
 		});
 

@@ -180,6 +180,8 @@
 					completeVotingSession({ id: result.id });
 					return;
 				}
+				// The vote just started: what the chair counted meanwhile is newer than the answer
+				if (result.id === id) return;
 				// Server may resume an existing session under a different id; adopt it.
 				sessionId = result.id;
 				const resumed = resumedShowOfHands(result);
@@ -196,6 +198,8 @@
 			(document.activeElement as HTMLElement | null)?.blur();
 			hotkeys('enter, esc, backspace, up, down, space', 'showOfHandsVote', (event, handler) => {
 				event.preventDefault();
+				// A held key repeats: that may count on, but not run through the stages to the end
+				if (event.repeat && !['up', 'down'].includes(handler.key)) return;
 				hotkeyActions[handler.key]?.();
 			});
 			hotkeys.setScope('showOfHandsVote');

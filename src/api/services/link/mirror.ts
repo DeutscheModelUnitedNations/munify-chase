@@ -236,8 +236,8 @@ export function mirrorConference(source: MirrorSource) {
 			id: conferenceId,
 			title: source.conference.title,
 			location: source.conference.location ?? null,
-			startDate: source.conference.startConference,
-			endDate: source.conference.endConference
+			startDate: dayOf(source.conference.startConference),
+			endDate: dayOf(source.conference.endConference)
 		},
 		committees: source.committees.map((committee) => ({
 			id: committee.id,
@@ -271,6 +271,11 @@ export function mirrorConference(source: MirrorSource) {
 }
 
 export type Mirror = ReturnType<typeof mirrorConference>;
+
+/** CHASE keeps days: with its time, a date would differ from the stored one on every sync. */
+function dayOf(date: Date) {
+	return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
 
 function countryOf(alpha2Code: string) {
 	try {

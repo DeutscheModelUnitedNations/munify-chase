@@ -1,10 +1,10 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 import type { schema } from '#api/db/db';
 
 type ReviewItemUpdate = Partial<typeof schema.amendmentReviewItem.$inferInsert>;
 type Phase = typeof schema.amendmentReviewItem.$inferSelect.phase;
 
-export interface ReviewItemArgs {
+interface ReviewItemArgs {
 	phase?: Phase | null;
 	verdictObsolete?: boolean | null;
 	verdictRewrite?: string | null;
@@ -28,17 +28,17 @@ function aiFields(args: ReviewItemArgs): ReviewItemUpdate {
 function phaseFields({ from, args }: { from: Phase; args: ReviewItemArgs }): ReviewItemUpdate {
 	const phase = args.phase;
 	if (phase == null) return {};
-	if (from === 'RESOLVED') throw new GraphQLError('Review item is already resolved');
+	if (from === 'RESOLVED') throw new RumbleError('Review item is already resolved');
 	if (phase === 'REWRITE') {
 		if (from !== 'OBSOLESCENCE') {
-			throw new GraphQLError('Can only advance to REWRITE from OBSOLESCENCE');
+			throw new RumbleError('Can only advance to REWRITE from OBSOLESCENCE');
 		}
 		return { phase, verdictObsolete: false };
 	}
 	if (phase !== 'RESOLVED') return { phase };
 	if (from === 'OBSOLESCENCE') {
 		if (args.verdictObsolete == null) {
-			throw new GraphQLError('verdictObsolete is required when resolving from OBSOLESCENCE');
+			throw new RumbleError('verdictObsolete is required when resolving from OBSOLESCENCE');
 		}
 		return { phase, verdictObsolete: args.verdictObsolete };
 	}

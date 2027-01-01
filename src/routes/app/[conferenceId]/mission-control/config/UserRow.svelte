@@ -21,6 +21,10 @@
 	let { user, isSelf, onEdit, onRemove }: Props = $props();
 
 	let representation = $derived(assignmentRepresentation(user));
+	let lockedReason = $derived.by(() => {
+		if (user.managedByDelegator) return m.lockedByDelegator();
+		return isSelf ? m.youCannotEditYourself() : null;
+	});
 </script>
 
 <tr>
@@ -56,11 +60,6 @@
 		{/if}
 	</td>
 	<td>
-		<RowActions
-			{onEdit}
-			onDelete={onRemove}
-			deleteLabel={m.removeMember()}
-			lockedReason={isSelf ? m.youCannotEditYourself() : null}
-		/>
+		<RowActions {onEdit} onDelete={onRemove} deleteLabel={m.removeMember()} {lockedReason} />
 	</td>
 </tr>

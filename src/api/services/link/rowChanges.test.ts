@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displacedExtras, rowChanges } from './rowChanges';
+import { rowChanges, stillSeated } from './rowChanges';
 
 const managed = { managedByDelegator: true };
 const none: { id: string; name: string }[] = [];
@@ -62,28 +62,13 @@ describe('rowChanges', () => {
 	});
 });
 
-describe('displacedExtras', () => {
-	const mirrored = [{ id: 'm1', userEmail: 'a@example.org' }];
-
-	it('names a local extra sharing a mirrored address', () => {
-		expect(
-			displacedExtras({
-				current: [{ id: 'x', userEmail: 'a@example.org', managedByDelegator: false }],
-				mirrored
-			})
-		).toEqual(['x']);
-	});
-
-	it('keeps managed rows, the mirrored row itself and other addresses', () => {
-		expect(
-			displacedExtras({
-				current: [
-					{ id: 'm1', userEmail: 'a@example.org', managedByDelegator: false },
-					{ id: 'm2', userEmail: 'a@example.org', managedByDelegator: true },
-					{ id: 'y', userEmail: 'b@example.org', managedByDelegator: false }
-				],
-				mirrored
-			})
-		).toEqual([]);
+describe('stillSeated', () => {
+	it('names the removed representations a seat added in CHASE holds', () => {
+		const seats = [
+			{ representationId: 'peru', managedByDelegator: false },
+			{ representationId: 'chad', managedByDelegator: true },
+			{ representationId: 'mali', managedByDelegator: false }
+		];
+		expect([...stillSeated({ representationIds: ['peru', 'chad'], seats })]).toEqual(['peru']);
 	});
 });

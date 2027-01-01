@@ -57,7 +57,7 @@
 	// state alone would go stale the moment another device votes. Live-query the committee
 	// (same pattern as DeviceBasedVotingPresentation.svelte) so tallies/non-voters update in
 	// real time regardless of who cast the vote.
-	const committeeWithVote = await client.liveQuery.committee({
+	const committeeWithVote = await client.subscribe.committee({
 		__args: { id: committee.id },
 		id: true,
 		activeVotingSession: {
@@ -188,7 +188,11 @@
 				hotkeys.deleteScope('deviceBasedVote');
 			};
 		} else {
-			untrack(() => closeSession(null));
+			// Only a vote this chair opened: `sessionId` is the committee's running vote, whichever
+			// chair or mode runs it, so opening the page would cancel it
+			untrack(() => {
+				if (mintedSessionId) closeSession(null);
+			});
 		}
 	});
 </script>

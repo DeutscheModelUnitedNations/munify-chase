@@ -50,6 +50,6 @@ A separate **Attendance** page (avatar menu, outside any single committee) gives
 - **Not present**: NSAs not currently checked in anywhere, and absent delegates grouped by committee. This tab opens first.
 - **By committee**: presence counts and live NSA check-ins per committee, flagging anyone checked in for more than 4 hours without a checkout (a likely forgotten badge scan).
 - **By NSA**: every NSA with their status and QR card, plus **Print all cards** and **Export CSV**.
-- **NSA history & corrections**: the full NSA presence log, with filters, an **Add entry** button, and an edit button per row for corrections.
+- **NSA history & corrections**: the full NSA presence log, with filters. Conference admins also see an **Add entry** button and an edit button per row for corrections.
 
 Admins export attendance for MUNify DELEGATOR with **Download for MUNify Delegator** on the Statistics page.

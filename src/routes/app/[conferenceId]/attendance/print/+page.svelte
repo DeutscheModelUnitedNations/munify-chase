@@ -8,28 +8,36 @@
 	const conferenceId = page.params.conferenceId!;
 	const filterId = page.url.searchParams.get('id');
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: conferenceId },
 		title: true,
 		managedByDelegator: true
 	});
 
-	// Signed by this instance; a conference synced from DELEGATOR gets its cards there.
-	const cards = conference.managedByDelegator
-		? []
-		: await client.mutate.issueNsaCards({
-				__args: { conferenceId, conferenceUserIds: filterId ? [filterId] : undefined },
-				conferenceUserId: true,
-				code: true,
-				name: true,
-				nsaName: true,
-				cardNumber: true
-			});
+	// Signed by this instance; people synced from DELEGATOR get their cards there.
+	const issueCards = () =>
+		client.mutate.issueNsaCards({
+			__args: { conferenceId, conferenceUserIds: filterId ? [filterId] : undefined },
+			conferenceUserId: true,
+			code: true,
+			name: true,
+			nsaName: true,
+			cardNumber: true
+		});
 
-	onMount(() => {
+	let cards = $state.raw<Awaited<ReturnType<typeof issueCards>>>();
+	let error = $state<string>();
+
+	// Only in the browser: a mutation cannot run while the server renders the page.
+	onMount(async () => {
+		try {
+			cards = await issueCards();
+		} catch (err) {
+			error = err instanceof Error ? err.message : String(err);
+			return;
+		}
 		// Auto-print on demand via ?autoprint=1 — caller can decide.
-		const url = new URL(window.location.href);
-		if (url.searchParams.get('autoprint') === '1') {
+		if (page.url.searchParams.get('autoprint') === '1') {
 			setTimeout(() => window.print(), 600);
 		}
 	});
@@ -42,17 +50,30 @@
 <div class="no-print sticky top-0 z-10 flex items-center gap-3 bg-base-100 p-4 shadow-sm">
 	<h1 class="flex-1 text-xl font-bold">{m.printAllCards()}</h1>
 	<span class="text-base-content/60 text-sm">
-		{cards.length}
-		{m.cards()}
+		{#if cards}
+			{cards.length}
+			{m.cards()}
+		{:else if !error}
+			<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+			<span class="sr-only">{m.toastLoading({ targetName: m.cards() })}</span>
+		{/if}
 	</span>
-	<button class="btn btn-primary" onclick={() => window.print()}>
+	<button class="btn btn-primary" disabled={!cards} onclick={() => window.print()}>
 		<i aria-hidden="true" class="ph-fill ph-printer mr-2"></i>{m.print()}
 	</button>
 </div>
 
 {#if conference.managedByDelegator}
-	<p class="p-6">{m.nsaCardsFromDelegator()}</p>
-{:else}
+	<p class="no-print p-6">{m.nsaCardsFromDelegator()}</p>
+{/if}
+{#if error}
+	<div class="no-print p-6">
+		<div class="alert alert-error" role="alert">
+			{m.toastError({ targetName: m.cards() })}: {error}
+		</div>
+	</div>
+{/if}
+{#if cards?.length}
 	<div class="cards-grid p-6">
 		{#each cards as card (card.conferenceUserId)}
 			<NsaCard {card} conferenceTitle={conference?.title ?? ''} />

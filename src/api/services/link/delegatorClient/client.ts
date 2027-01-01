@@ -4,11 +4,16 @@
 // biome-ignore-all lint: This file is auto-generated
 // biome-ignore-all assist: This file is auto-generated
 // biome-ignore-all syntax: This file is auto-generated
-import { Client, fetchExchange } from '@urql/core';
+import { Client as UrqlClient, fetchExchange } from '@urql/core';
 import { cacheExchange } from '@urql/exchange-graphcache';
-import { nativeDateExchange } from '@m1212e/rumble/client';
-import { schema } from './schema';
-import { makeLiveQuery, makeMutation, makeSubscription, makeQuery } from '@m1212e/rumble/client';
+import { schema } from './schema.js';
+import {
+	makeMutation,
+	makeSubscription,
+	makeQuery,
+	ResettableClient,
+	rumbleExchange
+} from '@m1212e/rumble/client';
 
 export type Address = {
 	countryCode: String | null;
@@ -59,7 +64,7 @@ export type ApplicationBlocker = {
 export type ID = string;
 
 export type AssignmentSplitPartInput = {
-	memberIds?: ID[] | undefined;
+	memberIds: ID[];
 };
 
 export type AssignmentexperienceeffectEnum = 'SEATING_ONLY' | 'WISHES_AND_SEATING';
@@ -118,9 +123,9 @@ export type AssignmentreviewOrderInputArgument = {
 };
 
 export type AssignmentreviewWhereInputArgument = {
-	AND?: AssignmentreviewWhereInputArgument[] | undefined;
+	AND?: AssignmentreviewWhereInputArgument[] | null | undefined;
 	NOT?: AssignmentreviewWhereInputArgument | null | undefined;
-	OR?: AssignmentreviewWhereInputArgument[] | undefined;
+	OR?: AssignmentreviewWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -165,9 +170,9 @@ export type AssignmentsingleroleOrderInputArgument = {
 };
 
 export type AssignmentsingleroleWhereInputArgument = {
-	AND?: AssignmentsingleroleWhereInputArgument[] | undefined;
+	AND?: AssignmentsingleroleWhereInputArgument[] | null | undefined;
 	NOT?: AssignmentsingleroleWhereInputArgument | null | undefined;
-	OR?: AssignmentsingleroleWhereInputArgument[] | undefined;
+	OR?: AssignmentsingleroleWhereInputArgument[] | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	id?: IDWhereInputArgument | null | undefined;
 	role?: ConferenceroleWhereInputArgument | null | undefined;
@@ -222,9 +227,9 @@ export type AssignmentunitOrderInputArgument = {
 };
 
 export type AssignmentunitWhereInputArgument = {
-	AND?: AssignmentunitWhereInputArgument[] | undefined;
+	AND?: AssignmentunitWhereInputArgument[] | null | undefined;
 	NOT?: AssignmentunitWhereInputArgument | null | undefined;
-	OR?: AssignmentunitWhereInputArgument[] | undefined;
+	OR?: AssignmentunitWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -269,9 +274,9 @@ export type AssignmentunitmemberOrderInputArgument = {
 };
 
 export type AssignmentunitmemberWhereInputArgument = {
-	AND?: AssignmentunitmemberWhereInputArgument[] | undefined;
+	AND?: AssignmentunitmemberWhereInputArgument[] | null | undefined;
 	NOT?: AssignmentunitmemberWhereInputArgument | null | undefined;
-	OR?: AssignmentunitmemberWhereInputArgument[] | undefined;
+	OR?: AssignmentunitmemberWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	delegationMember?: DelegationmemberWhereInputArgument | null | undefined;
@@ -314,9 +319,9 @@ export type AssignmentweightsOrderInputArgument = {
 };
 
 export type AssignmentweightsWhereInputArgument = {
-	AND?: AssignmentweightsWhereInputArgument[] | undefined;
+	AND?: AssignmentweightsWhereInputArgument[] | null | undefined;
 	NOT?: AssignmentweightsWhereInputArgument | null | undefined;
-	OR?: AssignmentweightsWhereInputArgument[] | undefined;
+	OR?: AssignmentweightsWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -366,9 +371,9 @@ export type AttendanceentryOrderInputArgument = {
 };
 
 export type AttendanceentryWhereInputArgument = {
-	AND?: AttendanceentryWhereInputArgument[] | undefined;
+	AND?: AttendanceentryWhereInputArgument[] | null | undefined;
 	NOT?: AttendanceentryWhereInputArgument | null | undefined;
-	OR?: AttendanceentryWhereInputArgument[] | undefined;
+	OR?: AttendanceentryWhereInputArgument[] | null | undefined;
 	checkPassed?: BooleanWhereInputArgument | null | undefined;
 	conferenceParticipant?: ConferenceparticipantWhereInputArgument | null | undefined;
 	conferenceParticipantId?: IDWhereInputArgument | null | undefined;
@@ -433,9 +438,9 @@ export type AttendancesessionOrderInputArgument = {
 };
 
 export type AttendancesessionWhereInputArgument = {
-	AND?: AttendancesessionWhereInputArgument[] | undefined;
+	AND?: AttendancesessionWhereInputArgument[] | null | undefined;
 	NOT?: AttendancesessionWhereInputArgument | null | undefined;
-	OR?: AttendancesessionWhereInputArgument[] | undefined;
+	OR?: AttendancesessionWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -454,37 +459,37 @@ export type AttendancesessionWhereInputArgument = {
 
 export type AttendancesessionmodeEnum = 'CHECK' | 'RECORD';
 
-export type BigInt = unknown;
+export type BigInt = number | bigint;
 
 export type BigIntWhereInputArgument = {
-	AND?: BigIntWhereInputArgument[] | undefined;
+	AND?: BigIntWhereInputArgument[] | null | undefined;
 	NOT?: BigIntWhereInputArgument | null | undefined;
-	OR?: BigIntWhereInputArgument[] | undefined;
-	eq?: BigInt | null | undefined;
-	gt?: BigInt | null | undefined;
-	gte?: BigInt | null | undefined;
-	in?: BigInt[] | undefined;
+	OR?: BigIntWhereInputArgument[] | null | undefined;
+	eq?: BigInt | bigint | null | undefined;
+	gt?: BigInt | bigint | null | undefined;
+	gte?: BigInt | bigint | null | undefined;
+	in?: (BigInt | bigint)[] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
-	lt?: BigInt | null | undefined;
-	lte?: BigInt | null | undefined;
-	ne?: BigInt | null | undefined;
-	notIn?: BigInt[] | undefined;
+	lt?: BigInt | bigint | null | undefined;
+	lte?: BigInt | bigint | null | undefined;
+	ne?: BigInt | bigint | null | undefined;
+	notIn?: (BigInt | bigint)[] | null | undefined;
 };
 
 export type BooleanWhereInputArgument = {
-	AND?: BooleanWhereInputArgument[] | undefined;
+	AND?: BooleanWhereInputArgument[] | null | undefined;
 	NOT?: BooleanWhereInputArgument | null | undefined;
-	OR?: BooleanWhereInputArgument[] | undefined;
-	arrayContained?: Boolean[] | undefined;
-	arrayContains?: Boolean[] | undefined;
-	arrayOverlaps?: Boolean[] | undefined;
+	OR?: BooleanWhereInputArgument[] | null | undefined;
+	arrayContained?: Boolean[] | null | undefined;
+	arrayContains?: Boolean[] | null | undefined;
+	arrayOverlaps?: Boolean[] | null | undefined;
 	eq?: Boolean | null | undefined;
-	in?: Boolean[] | undefined;
+	in?: Boolean[] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
 	ne?: Boolean | null | undefined;
-	notIn?: Boolean[] | undefined;
+	notIn?: Boolean[] | null | undefined;
 };
 
 export type Bytes = unknown;
@@ -527,9 +532,9 @@ export type CalendardayOrderInputArgument = {
 };
 
 export type CalendardayWhereInputArgument = {
-	AND?: CalendardayWhereInputArgument[] | undefined;
+	AND?: CalendardayWhereInputArgument[] | null | undefined;
 	NOT?: CalendardayWhereInputArgument | null | undefined;
-	OR?: CalendardayWhereInputArgument[] | undefined;
+	OR?: CalendardayWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -595,9 +600,9 @@ export type CalendarentryOrderInputArgument = {
 };
 
 export type CalendarentryWhereInputArgument = {
-	AND?: CalendarentryWhereInputArgument[] | undefined;
+	AND?: CalendarentryWhereInputArgument[] | null | undefined;
 	NOT?: CalendarentryWhereInputArgument | null | undefined;
-	OR?: CalendarentryWhereInputArgument[] | undefined;
+	OR?: CalendarentryWhereInputArgument[] | null | undefined;
 	calendarDay?: CalendardayWhereInputArgument | null | undefined;
 	calendarDayId?: IDWhereInputArgument | null | undefined;
 	color?: CalendarentrycolorEnum | null | undefined;
@@ -673,9 +678,9 @@ export type CalendartrackOrderInputArgument = {
 };
 
 export type CalendartrackWhereInputArgument = {
-	AND?: CalendartrackWhereInputArgument[] | undefined;
+	AND?: CalendartrackWhereInputArgument[] | null | undefined;
 	NOT?: CalendartrackWhereInputArgument | null | undefined;
-	OR?: CalendartrackWhereInputArgument[] | undefined;
+	OR?: CalendartrackWhereInputArgument[] | null | undefined;
 	calendarDays?: CalendardayWhereInputArgument | null | undefined;
 	committees?: CommitteeWhereInputArgument | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
@@ -824,9 +829,9 @@ export type CommitteePaperGroup = {
 };
 
 export type CommitteeWhereInputArgument = {
-	AND?: CommitteeWhereInputArgument[] | undefined;
+	AND?: CommitteeWhereInputArgument[] | null | undefined;
 	NOT?: CommitteeWhereInputArgument | null | undefined;
-	OR?: CommitteeWhereInputArgument[] | undefined;
+	OR?: CommitteeWhereInputArgument[] | null | undefined;
 	abbreviation?: StringWhereInputArgument | null | undefined;
 	agendaItems?: CommitteeagendaitemWhereInputArgument | null | undefined;
 	calendarTracks?: CalendartrackWhereInputArgument | null | undefined;
@@ -878,9 +883,9 @@ export type CommitteeagendaitemOrderInputArgument = {
 };
 
 export type CommitteeagendaitemWhereInputArgument = {
-	AND?: CommitteeagendaitemWhereInputArgument[] | undefined;
+	AND?: CommitteeagendaitemWhereInputArgument[] | null | undefined;
 	NOT?: CommitteeagendaitemWhereInputArgument | null | undefined;
-	OR?: CommitteeagendaitemWhereInputArgument[] | undefined;
+	OR?: CommitteeagendaitemWhereInputArgument[] | null | undefined;
 	committee?: CommitteeWhereInputArgument | null | undefined;
 	committeeId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -1175,9 +1180,9 @@ export type ConferenceSchools = {
 };
 
 export type ConferenceWhereInputArgument = {
-	AND?: ConferenceWhereInputArgument[] | undefined;
+	AND?: ConferenceWhereInputArgument[] | null | undefined;
 	NOT?: ConferenceWhereInputArgument | null | undefined;
-	OR?: ConferenceWhereInputArgument[] | undefined;
+	OR?: ConferenceWhereInputArgument[] | null | undefined;
 	WaitingListEntry?: WaitinglistentryWhereInputArgument | null | undefined;
 	applicationDeadline?: DateTimeWhereInputArgument | null | undefined;
 	assignmentReleased?: BooleanWhereInputArgument | null | undefined;
@@ -1284,9 +1289,9 @@ export type ConferenceemailfooterOrderInputArgument = {
 };
 
 export type ConferenceemailfooterWhereInputArgument = {
-	AND?: ConferenceemailfooterWhereInputArgument[] | undefined;
+	AND?: ConferenceemailfooterWhereInputArgument[] | null | undefined;
 	NOT?: ConferenceemailfooterWhereInputArgument | null | undefined;
-	OR?: ConferenceemailfooterWhereInputArgument[] | undefined;
+	OR?: ConferenceemailfooterWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -1320,9 +1325,9 @@ export type ConferenceemailsettingOrderInputArgument = {
 };
 
 export type ConferenceemailsettingWhereInputArgument = {
-	AND?: ConferenceemailsettingWhereInputArgument[] | undefined;
+	AND?: ConferenceemailsettingWhereInputArgument[] | null | undefined;
 	NOT?: ConferenceemailsettingWhereInputArgument | null | undefined;
-	OR?: ConferenceemailsettingWhereInputArgument[] | undefined;
+	OR?: ConferenceemailsettingWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -1362,9 +1367,9 @@ export type ConferenceemailtextOrderInputArgument = {
 };
 
 export type ConferenceemailtextWhereInputArgument = {
-	AND?: ConferenceemailtextWhereInputArgument[] | undefined;
+	AND?: ConferenceemailtextWhereInputArgument[] | null | undefined;
 	NOT?: ConferenceemailtextWhereInputArgument | null | undefined;
-	OR?: ConferenceemailtextWhereInputArgument[] | undefined;
+	OR?: ConferenceemailtextWhereInputArgument[] | null | undefined;
 	body?: StringWhereInputArgument | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
@@ -1455,9 +1460,9 @@ export type ConferenceparticipantOrderInputArgument = {
 };
 
 export type ConferenceparticipantWhereInputArgument = {
-	AND?: ConferenceparticipantWhereInputArgument[] | undefined;
+	AND?: ConferenceparticipantWhereInputArgument[] | null | undefined;
 	NOT?: ConferenceparticipantWhereInputArgument | null | undefined;
-	OR?: ConferenceparticipantWhereInputArgument[] | undefined;
+	OR?: ConferenceparticipantWhereInputArgument[] | null | undefined;
 	accessCardId?: IDWhereInputArgument | null | undefined;
 	assignedDocumentNumber?: IntWhereInputArgument | null | undefined;
 	attendanceEntries?: AttendanceentryWhereInputArgument | null | undefined;
@@ -1563,9 +1568,9 @@ export type ConferenceroleOrderInputArgument = {
 };
 
 export type ConferenceroleWhereInputArgument = {
-	AND?: ConferenceroleWhereInputArgument[] | undefined;
+	AND?: ConferenceroleWhereInputArgument[] | null | undefined;
 	NOT?: ConferenceroleWhereInputArgument | null | undefined;
-	OR?: ConferenceroleWhereInputArgument[] | undefined;
+	OR?: ConferenceroleWhereInputArgument[] | null | undefined;
 	abbreviation?: StringWhereInputArgument | null | undefined;
 	appliedSingleParticipants?: SingleparticipantWhereInputArgument | null | undefined;
 	assignedDelegations?: DelegationWhereInputArgument | null | undefined;
@@ -1650,9 +1655,9 @@ export type ConferencesupervisorOrderInputArgument = {
 };
 
 export type ConferencesupervisorWhereInputArgument = {
-	AND?: ConferencesupervisorWhereInputArgument[] | undefined;
+	AND?: ConferencesupervisorWhereInputArgument[] | null | undefined;
 	NOT?: ConferencesupervisorWhereInputArgument | null | undefined;
-	OR?: ConferencesupervisorWhereInputArgument[] | undefined;
+	OR?: ConferencesupervisorWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceParticipantId?: IDWhereInputArgument | null | undefined;
 	connectionCode?: StringWhereInputArgument | null | undefined;
@@ -1702,42 +1707,42 @@ export type DataTablePage = {
 	hasMore: Boolean;
 	ids: ID[];
 	total: Int;
-	values: JSON[];
+	values: JSON[] | null;
 };
 
 export type DateTime = Date;
 
 export type DateTimeWhereInputArgument = {
-	AND?: DateTimeWhereInputArgument[] | undefined;
+	AND?: DateTimeWhereInputArgument[] | null | undefined;
 	NOT?: DateTimeWhereInputArgument | null | undefined;
-	OR?: DateTimeWhereInputArgument[] | undefined;
-	arrayContained?: DateTime[] | undefined;
-	arrayContains?: DateTime[] | undefined;
-	arrayOverlaps?: DateTime[] | undefined;
+	OR?: DateTimeWhereInputArgument[] | null | undefined;
+	arrayContained?: DateTime[] | null | undefined;
+	arrayContains?: DateTime[] | null | undefined;
+	arrayOverlaps?: DateTime[] | null | undefined;
 	eq?: DateTime | null | undefined;
 	gt?: DateTime | null | undefined;
 	gte?: DateTime | null | undefined;
-	in?: DateTime[] | undefined;
+	in?: DateTime[] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
 	lt?: DateTime | null | undefined;
 	lte?: DateTime | null | undefined;
 	ne?: DateTime | null | undefined;
-	notIn?: DateTime[] | undefined;
+	notIn?: DateTime[] | null | undefined;
 };
 
 export type DateWhereInputArgument = {
-	AND?: DateWhereInputArgument[] | undefined;
+	AND?: DateWhereInputArgument[] | null | undefined;
 	NOT?: DateWhereInputArgument | null | undefined;
-	OR?: DateWhereInputArgument[] | undefined;
-	arrayContained?: Date[] | undefined;
-	arrayContains?: Date[] | undefined;
-	arrayOverlaps?: Date[] | undefined;
+	OR?: DateWhereInputArgument[] | null | undefined;
+	arrayContained?: Date[] | null | undefined;
+	arrayContains?: Date[] | null | undefined;
+	arrayOverlaps?: Date[] | null | undefined;
 	eq?: Date | null | undefined;
 	gt?: Date | null | undefined;
 	gte?: Date | null | undefined;
 	ilike?: String | null | undefined;
-	in?: Date[] | undefined;
+	in?: Date[] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
 	like?: String | null | undefined;
@@ -1745,7 +1750,7 @@ export type DateWhereInputArgument = {
 	lte?: Date | null | undefined;
 	ne?: Date | null | undefined;
 	notIlike?: String | null | undefined;
-	notIn?: Date[] | undefined;
+	notIn?: Date[] | null | undefined;
 	notLike?: String | null | undefined;
 };
 
@@ -1824,9 +1829,9 @@ export type DelegationPreview = {
 };
 
 export type DelegationWhereInputArgument = {
-	AND?: DelegationWhereInputArgument[] | undefined;
+	AND?: DelegationWhereInputArgument[] | null | undefined;
 	NOT?: DelegationWhereInputArgument | null | undefined;
-	OR?: DelegationWhereInputArgument[] | undefined;
+	OR?: DelegationWhereInputArgument[] | null | undefined;
 	applied?: BooleanWhereInputArgument | null | undefined;
 	appliedForRoles?: RoleapplicationWhereInputArgument | null | undefined;
 	assignedRole?: ConferenceroleWhereInputArgument | null | undefined;
@@ -1898,9 +1903,9 @@ export type DelegationmemberOrderInputArgument = {
 };
 
 export type DelegationmemberWhereInputArgument = {
-	AND?: DelegationmemberWhereInputArgument[] | undefined;
+	AND?: DelegationmemberWhereInputArgument[] | null | undefined;
 	NOT?: DelegationmemberWhereInputArgument | null | undefined;
-	OR?: DelegationmemberWhereInputArgument[] | undefined;
+	OR?: DelegationmemberWhereInputArgument[] | null | undefined;
 	assignedCommittee?: CommitteeWhereInputArgument | null | undefined;
 	assignedCommitteeId?: IDWhereInputArgument | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
@@ -2006,9 +2011,9 @@ export type EmaillogOrderInputArgument = {
 };
 
 export type EmaillogWhereInputArgument = {
-	AND?: EmaillogWhereInputArgument[] | undefined;
+	AND?: EmaillogWhereInputArgument[] | null | undefined;
 	NOT?: EmaillogWhereInputArgument | null | undefined;
-	OR?: EmaillogWhereInputArgument[] | undefined;
+	OR?: EmaillogWhereInputArgument[] | null | undefined;
 	attempts?: IntWhereInputArgument | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
@@ -2075,17 +2080,17 @@ export type FlagType = 'NATION' | 'NSA';
 export type FlagTypeForUnlock = 'NATION' | 'NSA';
 
 export type FloatWhereInputArgument = {
-	AND?: FloatWhereInputArgument[] | undefined;
+	AND?: FloatWhereInputArgument[] | null | undefined;
 	NOT?: FloatWhereInputArgument | null | undefined;
-	OR?: FloatWhereInputArgument[] | undefined;
-	arrayContained?: Float[] | undefined;
-	arrayContains?: Float[] | undefined;
-	arrayOverlaps?: Float[] | undefined;
+	OR?: FloatWhereInputArgument[] | null | undefined;
+	arrayContained?: Float[] | null | undefined;
+	arrayContains?: Float[] | null | undefined;
+	arrayOverlaps?: Float[] | null | undefined;
 	eq?: Float | null | undefined;
 	gt?: Float | null | undefined;
 	gte?: Float | null | undefined;
 	ilike?: String | null | undefined;
-	in?: Float[] | undefined;
+	in?: Float[] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
 	like?: String | null | undefined;
@@ -2093,7 +2098,7 @@ export type FloatWhereInputArgument = {
 	lte?: Float | null | undefined;
 	ne?: Float | null | undefined;
 	notIlike?: String | null | undefined;
-	notIn?: Float[] | undefined;
+	notIn?: Float[] | null | undefined;
 	notLike?: String | null | undefined;
 };
 
@@ -2102,17 +2107,17 @@ export type FoodpreferenceEnum = 'OMNIVORE' | 'VEGAN' | 'VEGETARIAN';
 export type GenderEnum = 'DIVERSE' | 'FEMALE' | 'MALE' | 'NO_STATEMENT';
 
 export type IDWhereInputArgument = {
-	AND?: IDWhereInputArgument[] | undefined;
+	AND?: IDWhereInputArgument[] | null | undefined;
 	NOT?: IDWhereInputArgument | null | undefined;
-	OR?: IDWhereInputArgument[] | undefined;
-	arrayContained?: ID[] | undefined;
-	arrayContains?: ID[] | undefined;
-	arrayOverlaps?: ID[] | undefined;
+	OR?: IDWhereInputArgument[] | null | undefined;
+	arrayContained?: ID[] | null | undefined;
+	arrayContains?: ID[] | null | undefined;
+	arrayOverlaps?: ID[] | null | undefined;
 	eq?: ID | null | undefined;
 	gt?: ID | null | undefined;
 	gte?: ID | null | undefined;
 	ilike?: String | null | undefined;
-	in?: ID[] | undefined;
+	in?: ID[] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
 	like?: String | null | undefined;
@@ -2120,7 +2125,7 @@ export type IDWhereInputArgument = {
 	lte?: ID | null | undefined;
 	ne?: ID | null | undefined;
 	notIlike?: String | null | undefined;
-	notIn?: ID[] | undefined;
+	notIn?: ID[] | null | undefined;
 	notLike?: String | null | undefined;
 };
 
@@ -2160,9 +2165,9 @@ export type InstancelinkOrderInputArgument = {
 };
 
 export type InstancelinkWhereInputArgument = {
-	AND?: InstancelinkWhereInputArgument[] | undefined;
+	AND?: InstancelinkWhereInputArgument[] | null | undefined;
 	NOT?: InstancelinkWhereInputArgument | null | undefined;
-	OR?: InstancelinkWhereInputArgument[] | undefined;
+	OR?: InstancelinkWhereInputArgument[] | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	id?: IDWhereInputArgument | null | undefined;
 	lastError?: StringWhereInputArgument | null | undefined;
@@ -2173,32 +2178,32 @@ export type InstancelinkWhereInputArgument = {
 };
 
 export type IntArrayWhereInputArgument = {
-	AND?: IntArrayWhereInputArgument[] | undefined;
+	AND?: IntArrayWhereInputArgument[] | null | undefined;
 	NOT?: IntArrayWhereInputArgument | null | undefined;
-	OR?: IntArrayWhereInputArgument[] | undefined;
-	arrayContained?: Int[] | undefined;
-	arrayContains?: Int[] | undefined;
-	arrayOverlaps?: Int[] | undefined;
-	eq?: Int[] | undefined;
-	in?: Int[] | undefined;
+	OR?: IntArrayWhereInputArgument[] | null | undefined;
+	arrayContained?: Int[] | null | undefined;
+	arrayContains?: Int[] | null | undefined;
+	arrayOverlaps?: Int[] | null | undefined;
+	eq?: Int[] | null | undefined;
+	in?: Int[][] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
-	ne?: Int[] | undefined;
-	notIn?: Int[] | undefined;
+	ne?: Int[] | null | undefined;
+	notIn?: Int[][] | null | undefined;
 };
 
 export type IntWhereInputArgument = {
-	AND?: IntWhereInputArgument[] | undefined;
+	AND?: IntWhereInputArgument[] | null | undefined;
 	NOT?: IntWhereInputArgument | null | undefined;
-	OR?: IntWhereInputArgument[] | undefined;
-	arrayContained?: Int[] | undefined;
-	arrayContains?: Int[] | undefined;
-	arrayOverlaps?: Int[] | undefined;
+	OR?: IntWhereInputArgument[] | null | undefined;
+	arrayContained?: Int[] | null | undefined;
+	arrayContains?: Int[] | null | undefined;
+	arrayOverlaps?: Int[] | null | undefined;
 	eq?: Int | null | undefined;
 	gt?: Int | null | undefined;
 	gte?: Int | null | undefined;
 	ilike?: String | null | undefined;
-	in?: Int[] | undefined;
+	in?: Int[] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
 	like?: String | null | undefined;
@@ -2206,7 +2211,7 @@ export type IntWhereInputArgument = {
 	lte?: Int | null | undefined;
 	ne?: Int | null | undefined;
 	notIlike?: String | null | undefined;
-	notIn?: Int[] | undefined;
+	notIn?: Int[] | null | undefined;
 	notLike?: String | null | undefined;
 };
 
@@ -2218,18 +2223,18 @@ export type InvitationError = {
 export type JSON = any;
 
 export type JSONWhereInputArgument = {
-	AND?: JSONWhereInputArgument[] | undefined;
+	AND?: JSONWhereInputArgument[] | null | undefined;
 	NOT?: JSONWhereInputArgument | null | undefined;
-	OR?: JSONWhereInputArgument[] | undefined;
-	arrayContained?: JSON[] | undefined;
-	arrayContains?: JSON[] | undefined;
-	arrayOverlaps?: JSON[] | undefined;
+	OR?: JSONWhereInputArgument[] | null | undefined;
+	arrayContained?: JSON[] | null | undefined;
+	arrayContains?: JSON[] | null | undefined;
+	arrayOverlaps?: JSON[] | null | undefined;
 	eq?: JSON | null | undefined;
-	in?: JSON[] | undefined;
+	in?: JSON[] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
 	ne?: JSON | null | undefined;
-	notIn?: JSON[] | undefined;
+	notIn?: JSON[] | null | undefined;
 };
 
 export type JWK = {
@@ -2242,7 +2247,7 @@ export type JWK = {
 
 export type LayoutDocument = 'certificate' | 'contract' | 'guardianConsent' | 'mediaConsent';
 
-export type Locale = string;
+export type Locale = unknown;
 
 export type Mcpauditentry = {
 	arguments: JSON;
@@ -2280,9 +2285,9 @@ export type McpauditentryOrderInputArgument = {
 };
 
 export type McpauditentryWhereInputArgument = {
-	AND?: McpauditentryWhereInputArgument[] | undefined;
+	AND?: McpauditentryWhereInputArgument[] | null | undefined;
 	NOT?: McpauditentryWhereInputArgument | null | undefined;
-	OR?: McpauditentryWhereInputArgument[] | undefined;
+	OR?: McpauditentryWhereInputArgument[] | null | undefined;
 	arguments?: JSONWhereInputArgument | null | undefined;
 	clientId?: IDWhereInputArgument | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
@@ -2965,9 +2970,9 @@ export type NationOrderInputArgument = {
 };
 
 export type NationWhereInputArgument = {
-	AND?: NationWhereInputArgument[] | undefined;
+	AND?: NationWhereInputArgument[] | null | undefined;
 	NOT?: NationWhereInputArgument | null | undefined;
-	OR?: NationWhereInputArgument[] | undefined;
+	OR?: NationWhereInputArgument[] | null | undefined;
 	alpha2Code?: StringWhereInputArgument | null | undefined;
 	alpha3Code?: StringWhereInputArgument | null | undefined;
 	conferenceRoles?: ConferenceroleWhereInputArgument | null | undefined;
@@ -2993,11 +2998,11 @@ export type OfflineUser = {
 	given_name: String | null;
 	hasPassword: Boolean | null;
 	locale: String | null;
-	mfaVerificationFactors: String[];
+	mfaVerificationFactors: String[] | null;
 	phone: String | null;
 	preferred_username: String | null;
-	socialIdentities: String[];
-	ssoIdentities: () => OfflineUserSsoIdentity[];
+	socialIdentities: String[] | null;
+	ssoIdentities: () => OfflineUserSsoIdentity[] | null;
 	sub: String;
 };
 
@@ -3075,9 +3080,9 @@ export type PaperOrderInputArgument = {
 };
 
 export type PaperWhereInputArgument = {
-	AND?: PaperWhereInputArgument[] | undefined;
+	AND?: PaperWhereInputArgument[] | null | undefined;
 	NOT?: PaperWhereInputArgument | null | undefined;
-	OR?: PaperWhereInputArgument[] | undefined;
+	OR?: PaperWhereInputArgument[] | null | undefined;
 	agendaItem?: CommitteeagendaitemWhereInputArgument | null | undefined;
 	agendaItemId?: IDWhereInputArgument | null | undefined;
 	author?: UserWhereInputArgument | null | undefined;
@@ -3125,9 +3130,9 @@ export type PaperreviewOrderInputArgument = {
 };
 
 export type PaperreviewWhereInputArgument = {
-	AND?: PaperreviewWhereInputArgument[] | undefined;
+	AND?: PaperreviewWhereInputArgument[] | null | undefined;
 	NOT?: PaperreviewWhereInputArgument | null | undefined;
-	OR?: PaperreviewWhereInputArgument[] | undefined;
+	OR?: PaperreviewWhereInputArgument[] | null | undefined;
 	comments?: JSONWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	id?: IDWhereInputArgument | null | undefined;
@@ -3175,9 +3180,9 @@ export type PaperversionOrderInputArgument = {
 };
 
 export type PaperversionWhereInputArgument = {
-	AND?: PaperversionWhereInputArgument[] | undefined;
+	AND?: PaperversionWhereInputArgument[] | null | undefined;
 	NOT?: PaperversionWhereInputArgument | null | undefined;
-	OR?: PaperversionWhereInputArgument[] | undefined;
+	OR?: PaperversionWhereInputArgument[] | null | undefined;
 	content?: JSONWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	id?: IDWhereInputArgument | null | undefined;
@@ -3227,9 +3232,9 @@ export type PaymenttransactionOrderInputArgument = {
 };
 
 export type PaymenttransactionWhereInputArgument = {
-	AND?: PaymenttransactionWhereInputArgument[] | undefined;
+	AND?: PaymenttransactionWhereInputArgument[] | null | undefined;
 	NOT?: PaymenttransactionWhereInputArgument | null | undefined;
-	OR?: PaymenttransactionWhereInputArgument[] | undefined;
+	OR?: PaymenttransactionWhereInputArgument[] | null | undefined;
 	amount?: FloatWhereInputArgument | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -3302,9 +3307,9 @@ export type PlaceOrderInputArgument = {
 };
 
 export type PlaceWhereInputArgument = {
-	AND?: PlaceWhereInputArgument[] | undefined;
+	AND?: PlaceWhereInputArgument[] | null | undefined;
 	NOT?: PlaceWhereInputArgument | null | undefined;
-	OR?: PlaceWhereInputArgument[] | undefined;
+	OR?: PlaceWhereInputArgument[] | null | undefined;
 	address?: StringWhereInputArgument | null | undefined;
 	calendarEntries?: CalendarentryWhereInputArgument | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
@@ -3381,9 +3386,9 @@ export type PossibleduplicateOrderInputArgument = {
 };
 
 export type PossibleduplicateWhereInputArgument = {
-	AND?: PossibleduplicateWhereInputArgument[] | undefined;
+	AND?: PossibleduplicateWhereInputArgument[] | null | undefined;
 	NOT?: PossibleduplicateWhereInputArgument | null | undefined;
-	OR?: PossibleduplicateWhereInputArgument[] | undefined;
+	OR?: PossibleduplicateWhereInputArgument[] | null | undefined;
 	candidate?: UserWhereInputArgument | null | undefined;
 	candidateId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -3943,9 +3948,9 @@ export type ResolutionOrderInputArgument = {
 };
 
 export type ResolutionWhereInputArgument = {
-	AND?: ResolutionWhereInputArgument[] | undefined;
+	AND?: ResolutionWhereInputArgument[] | null | undefined;
 	NOT?: ResolutionWhereInputArgument | null | undefined;
-	OR?: ResolutionWhereInputArgument[] | undefined;
+	OR?: ResolutionWhereInputArgument[] | null | undefined;
 	chasePaperId?: IDWhereInputArgument | null | undefined;
 	chaseSnapshotId?: IDWhereInputArgument | null | undefined;
 	committee?: CommitteeWhereInputArgument | null | undefined;
@@ -3991,9 +3996,9 @@ export type ReviewersnippetOrderInputArgument = {
 };
 
 export type ReviewersnippetWhereInputArgument = {
-	AND?: ReviewersnippetWhereInputArgument[] | undefined;
+	AND?: ReviewersnippetWhereInputArgument[] | null | undefined;
 	NOT?: ReviewersnippetWhereInputArgument | null | undefined;
-	OR?: ReviewersnippetWhereInputArgument[] | undefined;
+	OR?: ReviewersnippetWhereInputArgument[] | null | undefined;
 	content?: JSONWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	id?: IDWhereInputArgument | null | undefined;
@@ -4033,9 +4038,9 @@ export type RoleapplicationOrderInputArgument = {
 };
 
 export type RoleapplicationWhereInputArgument = {
-	AND?: RoleapplicationWhereInputArgument[] | undefined;
+	AND?: RoleapplicationWhereInputArgument[] | null | undefined;
 	NOT?: RoleapplicationWhereInputArgument | null | undefined;
-	OR?: RoleapplicationWhereInputArgument[] | undefined;
+	OR?: RoleapplicationWhereInputArgument[] | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	delegation?: DelegationWhereInputArgument | null | undefined;
 	delegationId?: IDWhereInputArgument | null | undefined;
@@ -4150,9 +4155,9 @@ export type SchoolOrderInputArgument = {
 };
 
 export type SchoolWhereInputArgument = {
-	AND?: SchoolWhereInputArgument[] | undefined;
+	AND?: SchoolWhereInputArgument[] | null | undefined;
 	NOT?: SchoolWhereInputArgument | null | undefined;
-	OR?: SchoolWhereInputArgument[] | undefined;
+	OR?: SchoolWhereInputArgument[] | null | undefined;
 	apartment?: StringWhereInputArgument | null | undefined;
 	city?: StringWhereInputArgument | null | undefined;
 	contactEmail?: StringWhereInputArgument | null | undefined;
@@ -4206,9 +4211,9 @@ export type SchoolsuggestionOrderInputArgument = {
 };
 
 export type SchoolsuggestionWhereInputArgument = {
-	AND?: SchoolsuggestionWhereInputArgument[] | undefined;
+	AND?: SchoolsuggestionWhereInputArgument[] | null | undefined;
 	NOT?: SchoolsuggestionWhereInputArgument | null | undefined;
-	OR?: SchoolsuggestionWhereInputArgument[] | undefined;
+	OR?: SchoolsuggestionWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -4248,9 +4253,9 @@ export type SchoolsuggestionvariantOrderInputArgument = {
 };
 
 export type SchoolsuggestionvariantWhereInputArgument = {
-	AND?: SchoolsuggestionvariantWhereInputArgument[] | undefined;
+	AND?: SchoolsuggestionvariantWhereInputArgument[] | null | undefined;
 	NOT?: SchoolsuggestionvariantWhereInputArgument | null | undefined;
-	OR?: SchoolsuggestionvariantWhereInputArgument[] | undefined;
+	OR?: SchoolsuggestionvariantWhereInputArgument[] | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	id?: IDWhereInputArgument | null | undefined;
 	school?: SchoolWhereInputArgument | null | undefined;
@@ -4285,9 +4290,9 @@ export type SearchhistoryOrderInputArgument = {
 };
 
 export type SearchhistoryWhereInputArgument = {
-	AND?: SearchhistoryWhereInputArgument[] | undefined;
+	AND?: SearchhistoryWhereInputArgument[] | null | undefined;
 	NOT?: SearchhistoryWhereInputArgument | null | undefined;
-	OR?: SearchhistoryWhereInputArgument[] | undefined;
+	OR?: SearchhistoryWhereInputArgument[] | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	id?: IDWhereInputArgument | null | undefined;
@@ -4432,9 +4437,9 @@ export type SingleparticipantOrderInputArgument = {
 };
 
 export type SingleparticipantWhereInputArgument = {
-	AND?: SingleparticipantWhereInputArgument[] | undefined;
+	AND?: SingleparticipantWhereInputArgument[] | null | undefined;
 	NOT?: SingleparticipantWhereInputArgument | null | undefined;
-	OR?: SingleparticipantWhereInputArgument[] | undefined;
+	OR?: SingleparticipantWhereInputArgument[] | null | undefined;
 	applied?: BooleanWhereInputArgument | null | undefined;
 	appliedForRoles?: ConferenceroleWhereInputArgument | null | undefined;
 	assignedRole?: ConferenceroleWhereInputArgument | null | undefined;
@@ -4797,9 +4802,9 @@ export type StoredfileOrderInputArgument = {
 };
 
 export type StoredfileWhereInputArgument = {
-	AND?: StoredfileWhereInputArgument[] | undefined;
+	AND?: StoredfileWhereInputArgument[] | null | undefined;
 	NOT?: StoredfileWhereInputArgument | null | undefined;
-	OR?: StoredfileWhereInputArgument[] | undefined;
+	OR?: StoredfileWhereInputArgument[] | null | undefined;
 	certificateOf?: ConferenceWhereInputArgument | null | undefined;
 	contractOf?: ConferenceWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -4822,32 +4827,32 @@ export type StoredfileWhereInputArgument = {
 };
 
 export type StringArrayWhereInputArgument = {
-	AND?: StringArrayWhereInputArgument[] | undefined;
+	AND?: StringArrayWhereInputArgument[] | null | undefined;
 	NOT?: StringArrayWhereInputArgument | null | undefined;
-	OR?: StringArrayWhereInputArgument[] | undefined;
-	arrayContained?: String[] | undefined;
-	arrayContains?: String[] | undefined;
-	arrayOverlaps?: String[] | undefined;
-	eq?: String[] | undefined;
-	in?: String[] | undefined;
+	OR?: StringArrayWhereInputArgument[] | null | undefined;
+	arrayContained?: String[] | null | undefined;
+	arrayContains?: String[] | null | undefined;
+	arrayOverlaps?: String[] | null | undefined;
+	eq?: String[] | null | undefined;
+	in?: String[][] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
-	ne?: String[] | undefined;
-	notIn?: String[] | undefined;
+	ne?: String[] | null | undefined;
+	notIn?: String[][] | null | undefined;
 };
 
 export type StringWhereInputArgument = {
-	AND?: StringWhereInputArgument[] | undefined;
+	AND?: StringWhereInputArgument[] | null | undefined;
 	NOT?: StringWhereInputArgument | null | undefined;
-	OR?: StringWhereInputArgument[] | undefined;
-	arrayContained?: String[] | undefined;
-	arrayContains?: String[] | undefined;
-	arrayOverlaps?: String[] | undefined;
+	OR?: StringWhereInputArgument[] | null | undefined;
+	arrayContained?: String[] | null | undefined;
+	arrayContains?: String[] | null | undefined;
+	arrayOverlaps?: String[] | null | undefined;
 	eq?: String | null | undefined;
 	gt?: String | null | undefined;
 	gte?: String | null | undefined;
 	ilike?: String | null | undefined;
-	in?: String[] | undefined;
+	in?: String[] | null | undefined;
 	isNotNull?: Boolean | null | undefined;
 	isNull?: Boolean | null | undefined;
 	like?: String | null | undefined;
@@ -4855,7 +4860,7 @@ export type StringWhereInputArgument = {
 	lte?: String | null | undefined;
 	ne?: String | null | undefined;
 	notIlike?: String | null | undefined;
-	notIn?: String[] | undefined;
+	notIn?: String[] | null | undefined;
 	notLike?: String | null | undefined;
 };
 
@@ -5259,9 +5264,9 @@ export type SurveyanswerOrderInputArgument = {
 };
 
 export type SurveyanswerWhereInputArgument = {
-	AND?: SurveyanswerWhereInputArgument[] | undefined;
+	AND?: SurveyanswerWhereInputArgument[] | null | undefined;
 	NOT?: SurveyanswerWhereInputArgument | null | undefined;
-	OR?: SurveyanswerWhereInputArgument[] | undefined;
+	OR?: SurveyanswerWhereInputArgument[] | null | undefined;
 	conferenceParticipantId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	id?: IDWhereInputArgument | null | undefined;
@@ -5322,9 +5327,9 @@ export type SurveyoptionOrderInputArgument = {
 };
 
 export type SurveyoptionWhereInputArgument = {
-	AND?: SurveyoptionWhereInputArgument[] | undefined;
+	AND?: SurveyoptionWhereInputArgument[] | null | undefined;
 	NOT?: SurveyoptionWhereInputArgument | null | undefined;
-	OR?: SurveyoptionWhereInputArgument[] | undefined;
+	OR?: SurveyoptionWhereInputArgument[] | null | undefined;
 	attendanceSessions?: AttendancesessionWhereInputArgument | null | undefined;
 	calendarEntries?: CalendarentryWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -5384,9 +5389,9 @@ export type SurveyquestionOrderInputArgument = {
 };
 
 export type SurveyquestionWhereInputArgument = {
-	AND?: SurveyquestionWhereInputArgument[] | undefined;
+	AND?: SurveyquestionWhereInputArgument[] | null | undefined;
 	NOT?: SurveyquestionWhereInputArgument | null | undefined;
-	OR?: SurveyquestionWhereInputArgument[] | undefined;
+	OR?: SurveyquestionWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -5440,9 +5445,9 @@ export type TableviewOrderInputArgument = {
 };
 
 export type TableviewWhereInputArgument = {
-	AND?: TableviewWhereInputArgument[] | undefined;
+	AND?: TableviewWhereInputArgument[] | null | undefined;
 	NOT?: TableviewWhereInputArgument | null | undefined;
-	OR?: TableviewWhereInputArgument[] | undefined;
+	OR?: TableviewWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -5488,9 +5493,9 @@ export type TableviewdefaultOrderInputArgument = {
 };
 
 export type TableviewdefaultWhereInputArgument = {
-	AND?: TableviewdefaultWhereInputArgument[] | undefined;
+	AND?: TableviewdefaultWhereInputArgument[] | null | undefined;
 	NOT?: TableviewdefaultWhereInputArgument | null | undefined;
-	OR?: TableviewdefaultWhereInputArgument[] | undefined;
+	OR?: TableviewdefaultWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -5533,9 +5538,9 @@ export type TeammemberOrderInputArgument = {
 };
 
 export type TeammemberWhereInputArgument = {
-	AND?: TeammemberWhereInputArgument[] | undefined;
+	AND?: TeammemberWhereInputArgument[] | null | undefined;
 	NOT?: TeammemberWhereInputArgument | null | undefined;
-	OR?: TeammemberWhereInputArgument[] | undefined;
+	OR?: TeammemberWhereInputArgument[] | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
@@ -5591,9 +5596,9 @@ export type TeammemberinvitationOrderInputArgument = {
 };
 
 export type TeammemberinvitationWhereInputArgument = {
-	AND?: TeammemberinvitationWhereInputArgument[] | undefined;
+	AND?: TeammemberinvitationWhereInputArgument[] | null | undefined;
 	NOT?: TeammemberinvitationWhereInputArgument | null | undefined;
-	OR?: TeammemberinvitationWhereInputArgument[] | undefined;
+	OR?: TeammemberinvitationWhereInputArgument[] | null | undefined;
 	acceptedBy?: UserWhereInputArgument | null | undefined;
 	acceptedById?: IDWhereInputArgument | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
@@ -5817,9 +5822,9 @@ export type UserOrderInputArgument = {
 };
 
 export type UserWhereInputArgument = {
-	AND?: UserWhereInputArgument[] | undefined;
+	AND?: UserWhereInputArgument[] | null | undefined;
 	NOT?: UserWhereInputArgument | null | undefined;
-	OR?: UserWhereInputArgument[] | undefined;
+	OR?: UserWhereInputArgument[] | null | undefined;
 	apartment?: StringWhereInputArgument | null | undefined;
 	birthday?: DateWhereInputArgument | null | undefined;
 	city?: StringWhereInputArgument | null | undefined;
@@ -5894,9 +5899,9 @@ export type UserreferenceinpaymenttransactionOrderInputArgument = {
 };
 
 export type UserreferenceinpaymenttransactionWhereInputArgument = {
-	AND?: UserreferenceinpaymenttransactionWhereInputArgument[] | undefined;
+	AND?: UserreferenceinpaymenttransactionWhereInputArgument[] | null | undefined;
 	NOT?: UserreferenceinpaymenttransactionWhereInputArgument | null | undefined;
-	OR?: UserreferenceinpaymenttransactionWhereInputArgument[] | undefined;
+	OR?: UserreferenceinpaymenttransactionWhereInputArgument[] | null | undefined;
 	conferenceParticipantId?: IDWhereInputArgument | null | undefined;
 	createdAt?: DateTimeWhereInputArgument | null | undefined;
 	id?: IDWhereInputArgument | null | undefined;
@@ -5949,9 +5954,9 @@ export type WaitinglistentryOrderInputArgument = {
 };
 
 export type WaitinglistentryWhereInputArgument = {
-	AND?: WaitinglistentryWhereInputArgument[] | undefined;
+	AND?: WaitinglistentryWhereInputArgument[] | null | undefined;
 	NOT?: WaitinglistentryWhereInputArgument | null | undefined;
-	OR?: WaitinglistentryWhereInputArgument[] | undefined;
+	OR?: WaitinglistentryWhereInputArgument[] | null | undefined;
 	assignedAt?: DateTimeWhereInputArgument | null | undefined;
 	conference?: ConferenceWhereInputArgument | null | undefined;
 	conferenceId?: IDWhereInputArgument | null | undefined;
@@ -5968,149 +5973,182 @@ export type WaitinglistentryWhereInputArgument = {
 	userId?: IDWhereInputArgument | null | undefined;
 };
 
-export const defaultOptions: ConstructorParameters<Client>[0] = {
+export const defaultOptions: ConstructorParameters<typeof UrqlClient>[0] = {
 	url: 'http://delegator.invalid/api/graphql',
 	fetchSubscriptions: true,
-	exchanges: [cacheExchange({ schema }), nativeDateExchange, fetchExchange],
+	exchanges: [
+		cacheExchange({
+			schema,
+			keys: {
+				Address: () => null,
+				AgeNotice: () => null,
+				AgendaItemPaperGroup: () => null,
+				ApplicationBlocker: () => null,
+				Certificate: () => null,
+				ChasePresence: () => null,
+				ChasePresenceParticipant: () => null,
+				CollectiveGroup: () => null,
+				CollectiveGroupMember: () => null,
+				CommitteePaperGroup: () => null,
+				ConferenceSchools: () => null,
+				CreateInvitationsResult: () => null,
+				CreatePaperReviewResult: () => null,
+				DataTableGroup: () => null,
+				DataTablePage: () => null,
+				EmailKindStats: () => null,
+				EmailPreview: () => null,
+				EmailStatusResult: () => null,
+				FlagCollectionData: () => null,
+				FlagCollectionStats: () => null,
+				ImpersonationStatus: () => null,
+				ImpersonationUser: () => null,
+				InvitationError: () => null,
+				JWK: () => null,
+				MyReviewStats: () => null,
+				NametagBin: () => null,
+				NametagBinGroup: () => null,
+				Nation: () => null,
+				NsaCard: () => null,
+				OfflineUser: () => null,
+				OfflineUserRefresh: () => null,
+				OfflineUserSsoIdentity: () => null,
+				OpenEmailCount: () => null,
+				OwnNametagTable: () => null,
+				PersonEmail: () => null,
+				PlausibilityResult: () => null,
+				PossibleDuplicateAttendance: () => null,
+				PreviewConferenceSupervisor: () => null,
+				RegeneratedInvitation: () => null,
+				ReviewerStat: () => null,
+				ScanLookupResult: () => null,
+				SchoolConferenceMetrics: () => null,
+				SeatPlanningAssignedRole: () => null,
+				SeatPlanningAssignments: () => null,
+				SeatPlanningCommitteeSeat: () => null,
+				SendPersonEmailResult: () => null,
+				SightingDeck: () => null,
+				SightingDeckCounts: () => null,
+				SightingSchool: () => null,
+				SignedCode: () => null,
+				SignedCodeKey: () => null,
+				StatisticsResult: () => null,
+				StatisticsResultAddresses: () => null,
+				StatisticsResultAge: () => null,
+				StatisticsResultAgeCategoryBreakdown: () => null,
+				StatisticsResultAgeCategoryStats: () => null,
+				StatisticsResultAgeCommitteeStats: () => null,
+				StatisticsResultAgeDistributionEntry: () => null,
+				StatisticsResultAgeOverall: () => null,
+				StatisticsResultCommitteeFillRate: () => null,
+				StatisticsResultCountdowns: () => null,
+				StatisticsResultNationality: () => null,
+				StatisticsResultPaperStats: () => null,
+				StatisticsResultPapersByCommittee: () => null,
+				StatisticsResultPapersByStatus: () => null,
+				StatisticsResultPapersByType: () => null,
+				StatisticsResultPostalPaymentProgress: () => null,
+				StatisticsResultRegistered: () => null,
+				StatisticsResultRegisteredDelegationMembers: () => null,
+				StatisticsResultRegisteredDelegations: () => null,
+				StatisticsResultRegisteredParticipantDiet: () => null,
+				StatisticsResultRegisteredParticipantDietVariations: () => null,
+				StatisticsResultRegisteredParticipantGender: () => null,
+				StatisticsResultRegisteredParticipantGenderVariations: () => null,
+				StatisticsResultRegisteredSingleParticipants: () => null,
+				StatisticsResultRegisteredSingleParticipantsByRole: () => null,
+				StatisticsResultRegistrationTimeline: () => null,
+				StatisticsResultRoleBased: () => null,
+				StatisticsResultSchool: () => null,
+				StatisticsResultSupervisorStats: () => null,
+				StatisticsResultWaitingList: () => null,
+				UnlockedPieceData: () => null,
+				UpdateAllConferenceParticipantsResponse: () => null
+			}
+		}),
+		rumbleExchange,
+		fetchExchange
+	],
 	fetchOptions: {
 		credentials: 'include'
 	},
 	requestPolicy: 'cache-and-network'
 };
 
-const urqlClient = new Client(defaultOptions);
-
-export const client = {
+const clientOn = (urqlClient: UrqlClient | ResettableClient) => ({
 	/**
-	 * A query and subscription combination. First queries and if exists, also subscribes to a subscription of the same name.
-	 * Combines the results of both, so the result is first the query result and then live updates from the subscription.
-	 * Assumes that the query and subscription return the same fields as per default when using the rumble query helpers.
-	 * If no subscription with the same name exists, this will just be a query.
+	 * Runs a mutation. Pass its arguments under `__args` and pick the fields
+	 * to return.
 	 *
-	 * Internally, this does some magic to make the data reactive with Svelte's reactivity system. But it can be used with other frameworks as well.
-	 */
-	liveQuery: makeLiveQuery<Query, false, 'id'>({
-		urqlClient,
-		availableSubscriptions: new Set([
-			'assignmentReview',
-			'assignmentReviews',
-			'assignmentReviewsCount',
-			'assignmentSingleRole',
-			'assignmentSingleRoles',
-			'assignmentUnit',
-			'assignmentUnits',
-			'assignmentWeight',
-			'assignmentWeights',
-			'attendanceEntries',
-			'attendanceEntry',
-			'attendanceSession',
-			'attendanceSessions',
-			'calendarDay',
-			'calendarDays',
-			'calendarEntries',
-			'calendarEntry',
-			'calendarTrack',
-			'calendarTracks',
-			'committee',
-			'committeeAgendaItem',
-			'committeeAgendaItems',
-			'committees',
-			'conference',
-			'conferenceEmailFooter',
-			'conferenceEmailFooters',
-			'conferenceEmailSetting',
-			'conferenceEmailSettings',
-			'conferenceEmailText',
-			'conferenceEmailTexts',
-			'conferenceParticipant',
-			'conferenceParticipants',
-			'conferenceRole',
-			'conferenceRoles',
-			'conferenceSupervisor',
-			'conferenceSupervisors',
-			'conferences',
-			'delegation',
-			'delegationMember',
-			'delegationMembers',
-			'delegations',
-			'delegationsCount',
-			'emailLog',
-			'emailLogs',
-			'instanceLink',
-			'instanceLinks',
-			'mcpAuditEntries',
-			'mcpAuditEntry',
-			'nation',
-			'nations',
-			'paper',
-			'papers',
-			'papersCount',
-			'paymentTransaction',
-			'paymentTransactions',
-			'place',
-			'places',
-			'possibleDuplicate',
-			'possibleDuplicates',
-			'resolution',
-			'resolutions',
-			'reviewerSnippet',
-			'reviewerSnippets',
-			'roleApplication',
-			'roleApplications',
-			'school',
-			'schoolSuggestion',
-			'schoolSuggestions',
-			'schools',
-			'searchHistories',
-			'searchHistory',
-			'singleParticipant',
-			'singleParticipants',
-			'surveyAnswer',
-			'surveyAnswers',
-			'surveyOption',
-			'surveyOptions',
-			'surveyQuestion',
-			'surveyQuestions',
-			'tableView',
-			'tableViewDefault',
-			'tableViewDefaults',
-			'tableViews',
-			'teamMember',
-			'teamMemberInvitation',
-			'teamMemberInvitations',
-			'teamMembers',
-			'teamMembersCount',
-			'user',
-			'users',
-			'waitingListEntries',
-			'waitingListEntriesCount',
-			'waitingListEntry'
-		]),
-		schema,
-		autoIncludeIdField: 'id'
-	}),
-	/**
-	 * A mutation that can be used to e.g. create, update or delete data.
+	 * @example
+	 * ```ts
+	 * await client.mutate.updateUser({ __args: { id, name }, id: true });
+	 * ```
 	 */
 	mutate: makeMutation<Mutation, 'id'>({
 		urqlClient,
 		schema,
 		autoIncludeIdField: 'id'
 	}),
+
 	/**
-	 * A continuous stream of results that updates when the server sends new data.
+	 * Subscribes to updates. The queries of a table have a twin here that sends
+	 * its result again whenever it changes. Await it for the first result,
+	 * subscribe to it for the rest.
+	 *
+	 * @example
+	 * ```ts
+	 * const users = await client.subscribe.users({ id: true, name: true });
+	 * users.subscribe((u) => console.log(u));
+	 * ```
 	 */
-	subscribe: makeSubscription<Subscription, 'id'>({
+	subscribe: makeSubscription<Subscription, false, 'id'>({
 		urqlClient,
 		schema,
 		autoIncludeIdField: 'id'
 	}),
+
 	/**
-	 * A one-time fetch of data.
+	 * Fetches data. Pick the fields you need.
+	 *
+	 * @example
+	 * ```ts
+	 * const users = await client.query.users({ id: true, name: true });
+	 * ```
 	 */
 	query: makeQuery<Query, false, 'id'>({
 		urqlClient,
 		schema,
 		autoIncludeIdField: 'id'
 	})
-};
+});
+
+const resettable = (urqlClient: ResettableClient) => ({
+	...clientOn(urqlClient),
+
+	/**
+	 * Forgets everything the API answered so far. Call it when the user changes,
+	 * after a login or logout: open queries and subscriptions ask again with the
+	 * new cookies, and answers still on their way to the old user are dropped.
+	 */
+	reset: () => urqlClient.reset()
+});
+
+/**
+ * Makes a client with a cache of its own. A server that renders pages makes one
+ * per request. The options go over `defaultOptions`.
+ *
+ * @example
+ * ```ts
+ * const client = createClient({
+ *   fetchOptions: { headers: { cookie: request.headers.get("cookie") ?? "" } },
+ * });
+ * ```
+ */
+export const createClient = (options: Partial<typeof defaultOptions> = {}) =>
+	resettable(new ResettableClient({ ...defaultOptions, ...options }));
+
+/**
+ * The client of the page. Where there is none, as on a server, its requests
+ * share nothing, not even a cache: use `createClient` there.
+ */
+export const client = resettable(new ResettableClient(defaultOptions, { isForBrowser: true }));

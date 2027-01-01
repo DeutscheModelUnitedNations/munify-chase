@@ -19,7 +19,7 @@
 		smallScreen: m.layoutPresetSmallScreen
 	};
 
-	const committeeData = await client.liveQuery.committee({
+	const committeeData = await client.subscribe.committee({
 		__args: { id: committeeId },
 		id: true,
 		presentationLayout: true,

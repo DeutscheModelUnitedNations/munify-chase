@@ -21,11 +21,14 @@ export interface DelegatorWorkingPaper {
 	versions: readonly { id: string; version: number }[];
 }
 
-export interface ExistingDraft {
+interface ExistingDraft {
 	id: string;
 	delegatorPaperId: string;
 	delegatorVersion: number | null;
 	detachedAt: Date | null;
+	committeeId: string;
+	agendaItemId: string;
+	creatorCommitteeMemberId: string;
 }
 
 /** A paper whose latest version goes across: a new draft, or the text of `draftId`. */
@@ -75,14 +78,19 @@ function target({
 export function workingPaperChanges({
 	papers,
 	existing,
-	seats
+	seats,
+	dismissed = new Set()
 }: {
 	papers: readonly DelegatorWorkingPaper[];
 	existing: readonly ExistingDraft[];
 	/** The committee member ids of the conference's seats. */
 	seats: ReadonlySet<string>;
+	/** Papers whose draft somebody deleted in CHASE: they do not come back. */
+	dismissed?: ReadonlySet<string>;
 }) {
-	const results = papers.map((paper) => target({ paper, seats }));
+	const results = papers
+		.filter((paper) => !dismissed.has(paper.id))
+		.map((paper) => target({ paper, seats }));
 	const targets = results.filter((result) => 'versionId' in result);
 	const leftBehind = results.filter((result) => 'reason' in result);
 	const drafts = new Map(existing.map((draft) => [draft.delegatorPaperId, draft]));
@@ -94,6 +102,17 @@ export function workingPaperChanges({
 			if (!draft) return [paper];
 			if (draft.detachedAt || (draft.delegatorVersion ?? 0) >= paper.version) return [];
 			return [{ ...paper, draftId: draft.id }];
+		}),
+		/** Drafts DELEGATOR put elsewhere: on another agenda item, or their delegation on another seat. */
+		move: targets.flatMap((paper) => {
+			const draft = drafts.get(paper.delegatorPaperId);
+			if (!draft || draft.detachedAt) return [];
+			const { committeeId, agendaItemId, creatorCommitteeMemberId } = paper;
+			const same =
+				draft.committeeId === committeeId &&
+				draft.agendaItemId === agendaItemId &&
+				draft.creatorCommitteeMemberId === creatorCommitteeMemberId;
+			return same ? [] : [{ id: draft.id, committeeId, agendaItemId, creatorCommitteeMemberId }];
 		}),
 		remove: existing
 			.filter((draft) => !draft.detachedAt && !present.has(draft.delegatorPaperId))

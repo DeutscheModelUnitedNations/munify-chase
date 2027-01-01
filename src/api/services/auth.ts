@@ -6,7 +6,7 @@ import { requestOrigin, toHeaders } from './nodeHeaders';
 import { OIDC } from './OIDC';
 import { context } from '#api/context';
 
-function getRequestOrigin(headers: IncomingMessage['headers']): string {
+export function getRequestOrigin(headers: IncomingMessage['headers']): string {
 	return requestOrigin({
 		headers,
 		origin: ORIGIN,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createPubSub } from 'graphql-yoga';
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 import type { Context } from '#api/context';
 
 const config = vi.hoisted(() => ({ current: undefined as { remoteUrl: string } | undefined }));
@@ -55,16 +55,16 @@ describe('who may ask for a sync', () => {
 	test('global admins and the linked DELEGATOR, nobody else', () => {
 		expect(() => assertCanRequestLinkSync(caller({ globalAdmin: true }))).not.toThrow();
 		expect(() => assertCanRequestLinkSync(caller({ roles: ['delegator'] }))).not.toThrow();
-		expect(() => assertCanRequestLinkSync(caller())).toThrow(GraphQLError);
-		expect(() => assertCanRequestLinkSync(caller({ roles: ['member'] }))).toThrow(GraphQLError);
+		expect(() => assertCanRequestLinkSync(caller())).toThrow(RumbleError);
+		expect(() => assertCanRequestLinkSync(caller({ roles: ['member'] }))).toThrow(RumbleError);
 	});
 
 	test('only global admins make this instance ask DELEGATOR, never DELEGATOR itself', () => {
 		expect(() => assertCanRequestRemoteLinkSync(caller({ globalAdmin: true }))).not.toThrow();
 		expect(() => assertCanRequestRemoteLinkSync(caller({ roles: ['delegator'] }))).toThrow(
-			GraphQLError
+			RumbleError
 		);
-		expect(() => assertCanRequestRemoteLinkSync(caller())).toThrow(GraphQLError);
+		expect(() => assertCanRequestRemoteLinkSync(caller())).toThrow(RumbleError);
 	});
 });
 
@@ -126,8 +126,8 @@ describe('requestRemoteLinkSync', () => {
 		]);
 		expect(local).toEqual({ status: 'fulfilled', value: true });
 		expect(other.status).toBe('rejected');
-		const error = (other as PromiseRejectedResult).reason as GraphQLError;
-		expect(error.extensions.code).toBe('CONFLICT');
+		const error = (other as PromiseRejectedResult).reason as RumbleError;
+		expect(error.code).toBe('CONFLICT');
 		expect(error.message).toContain('ECONNREFUSED');
 		expect(remote.dispose).toHaveBeenCalledOnce();
 		await settled();

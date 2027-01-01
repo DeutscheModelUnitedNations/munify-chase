@@ -6,7 +6,7 @@ const live = vi.hoisted(() => {
 	return { state, list: new Proxy([], { get: (_, key) => Reflect.get(state.entries, key) }) };
 });
 vi.mock('#lib/api/rumbleClient/client', () => ({
-	client: { liveQuery: { conferenceUsers: () => Promise.resolve(live.list) } }
+	client: { subscribe: { conferenceUsers: () => Promise.resolve(live.list) } }
 }));
 vi.mock('#lib/state/currentUser.svelte', () => ({
 	getCurrentUser: () => Promise.resolve({ id: 'me' })

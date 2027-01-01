@@ -1,6 +1,7 @@
 import { schema } from '#api/db/db';
 import { and, eq } from 'drizzle-orm';
-import { findOwnConferenceUser, type HandlerContext, type Transaction } from './scopedLookups';
+import type { Context } from '#api/context';
+import { findOwnConferenceUser, type Transaction } from './scopedLookups';
 
 type ActiveSession = Partial<
 	Pick<typeof schema.committee.$inferInsert, 'activeVotingSessionId' | 'activeRollCallSessionId'>
@@ -46,7 +47,7 @@ export async function sessionStartColumns<Id>({
 	id,
 	committee
 }: {
-	ctx: HandlerContext;
+	ctx: Context;
 	id: Id;
 	committee: { id: string; conferenceId: string };
 }) {

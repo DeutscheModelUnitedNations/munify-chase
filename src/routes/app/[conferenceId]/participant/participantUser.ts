@@ -9,7 +9,7 @@ import { participantSelection } from '../selections';
  */
 export async function loadParticipantUsers(conferenceId: string | undefined) {
 	const currentUser = await getCurrentUser();
-	return client.liveQuery.conferenceUsers({
+	return client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				conference: { id: { eq: conferenceId } },

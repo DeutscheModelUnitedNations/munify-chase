@@ -1,17 +1,16 @@
 import { db, schema } from '#api/db/db';
-import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
+import { r, pubsub as rumblePubsub } from '#api/rumble';
 import { isTeamInConference, linkedDelegator, SYNCED_CONFERENCE } from '#api/services/authHelper';
-import { assertFindFirstExists } from '@m1212e/rumble';
-import { nanoid, nanoidValidation } from '#lib/helpers/nanoid';
-import { GraphQLError } from 'graphql';
+import { nanoid, chosenId } from '#lib/helpers/nanoid';
+import { RumbleError } from '@m1212e/rumble/error';
 import { applyServerMutation, readPaperJson } from '#api/yjs/server';
 import { replaceResolution } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
-import { paperWithAbility } from './helpers/paperAccess';
+import { assertChairsPaper, paperWithAbility } from './helpers/paperAccess';
 
 // Snapshots are immutable: read-only at the ability level. The create/
 // restore mutations gate authorization on `resolutionPaper.update` (chair).
-abilityBuilder.paperContentSnapshot.allow('read').when((ctx) => {
+r.abilities.paperContentSnapshot.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
 			paper: { committee: isTeamInConference(ctx) }
@@ -20,7 +19,7 @@ abilityBuilder.paperContentSnapshot.allow('read').when((ctx) => {
 });
 
 // The linked DELEGATOR reads the text a vote adopted (`docs/plans/delegator-link.md`).
-abilityBuilder.paperContentSnapshot.allow('read').when(
+r.abilities.paperContentSnapshot.allow('read').when(
 	linkedDelegator({
 		where: {
 			trigger: 'VOTE_CONCLUDED' as const,
@@ -30,87 +29,67 @@ abilityBuilder.paperContentSnapshot.allow('read').when(
 	})
 );
 
-const ref = object({ table: 'paperContentSnapshot' });
-query({ table: 'paperContentSnapshot' });
+const ref = r.implementObject({ table: 'paperContentSnapshot' });
+r.implementQuery({ table: 'paperContentSnapshot' });
 const pubsub = rumblePubsub({ table: 'paperContentSnapshot' });
 
-schemaBuilder.mutationFields((t) => ({
-	createManualSnapshot: t.drizzleField({
-		type: ref,
-		args: {
-			id: t.arg.id().validate(nanoidValidation),
-			paperId: t.arg.id({ required: true })
-		},
-		resolve: async (query, _root, args, ctx) => {
-			await paperWithAbility({ ctx, paperId: args.paperId, action: 'update' });
+r.mutationField('createManualSnapshot', {
+	type: ref,
+	args: {
+		id: { type: 'ID', nullable: true },
+		paperId: 'ID'
+	},
+	resolve: async ({ args, context: ctx }) => {
+		const id = chosenId(args.id);
+		// the team keeps the history, and nobody else reads it
+		await assertChairsPaper({ ctx, paperId: args.paperId });
 
-			const content = await readPaperJson(args.paperId);
-			await db.insert(schema.paperContentSnapshot).values({
-				id: args.id,
-				paperId: args.paperId,
-				content,
-				trigger: 'MANUAL'
-			});
+		const content = await readPaperJson(args.paperId);
+		await db.insert(schema.paperContentSnapshot).values({
+			id,
+			paperId: args.paperId,
+			content,
+			trigger: 'MANUAL'
+		});
 
-			pubsub.created();
+		pubsub.created();
 
-			return db.query.paperContentSnapshot
-				.findFirst(
-					query(
-						(await ctx.abilities.paperContentSnapshot.filter('read')).merge({
-							where: { id: args.id }
-						}).query.single
-					)
-				)
-				.then(assertFindFirstExists);
+		return id;
+	}
+});
+
+r.mutationField('restorePaperFromSnapshot', {
+	type: ref,
+	args: {
+		snapshotId: 'ID'
+	},
+	resolve: async ({ args, guarded }) => {
+		const snapshot = await guarded.paperContentSnapshot.findFirstOrThrow({
+			where: { id: args.snapshotId }
+		});
+
+		await paperWithAbility({ guarded, paperId: snapshot.paperId, action: 'update' });
+
+		const currentContent = await readPaperJson(snapshot.paperId);
+		await db.insert(schema.paperContentSnapshot).values({
+			id: nanoid(),
+			paperId: snapshot.paperId,
+			content: currentContent,
+			trigger: 'MANUAL'
+		});
+
+		let parsed: Resolution;
+		try {
+			parsed = JSON.parse(snapshot.content) as Resolution;
+		} catch {
+			throw new RumbleError('Snapshot content is invalid JSON, cannot restore');
 		}
-	}),
+		await applyServerMutation(snapshot.paperId, (doc) => {
+			replaceResolution(doc, parsed);
+		});
 
-	restorePaperFromSnapshot: t.drizzleField({
-		type: ref,
-		args: {
-			snapshotId: t.arg.id({ required: true })
-		},
-		resolve: async (query, _root, args, ctx) => {
-			const snapshot = await db.query.paperContentSnapshot
-				.findFirst(
-					(await ctx.abilities.paperContentSnapshot.filter('read')).merge({
-						where: { id: args.snapshotId }
-					}).query.single
-				)
-				.then(assertFindFirstExists);
+		pubsub.created();
 
-			await paperWithAbility({ ctx, paperId: snapshot.paperId, action: 'update' });
-
-			const currentContent = await readPaperJson(snapshot.paperId);
-			await db.insert(schema.paperContentSnapshot).values({
-				id: nanoid(),
-				paperId: snapshot.paperId,
-				content: currentContent,
-				trigger: 'MANUAL'
-			});
-
-			let parsed: Resolution;
-			try {
-				parsed = JSON.parse(snapshot.content) as Resolution;
-			} catch {
-				throw new GraphQLError('Snapshot content is invalid JSON, cannot restore');
-			}
-			await applyServerMutation(snapshot.paperId, (doc) => {
-				replaceResolution(doc, parsed);
-			});
-
-			pubsub.created();
-
-			return db.query.paperContentSnapshot
-				.findFirst(
-					query(
-						(await ctx.abilities.paperContentSnapshot.filter('read')).merge({
-							where: { id: args.snapshotId }
-						}).query.single
-					)
-				)
-				.then(assertFindFirstExists);
-		}
-	})
-}));
+		return args.snapshotId;
+	}
+});

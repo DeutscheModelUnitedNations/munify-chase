@@ -1,0 +1,26 @@
+diff --git a/src/cli.js b/src/cli.js
+index c7a6710..ec88f70 100755
+--- a/src/cli.js
++++ b/src/cli.js
+@@ -14,7 +14,7 @@ function handle_error(e) {
+ 
+ 	console.error(styleText(['bold', 'red'], `> ${error.message}`));
+ 	if (error.stack) {
+-		console.error(styleText('grey', error.stack.split('\n').slice(1).join('\n')));
++		console.error(styleText('gray', error.stack.split('\n').slice(1).join('\n')));
+ 	}
+ 
+ 	process.exit(1);
+diff --git a/src/core/utils.js b/src/core/utils.js
+index 4155ac0..595bfac 100644
+--- a/src/core/utils.js
++++ b/src/core/utils.js
+@@ -49,7 +49,7 @@ export function logger({ verbose } = { verbose: true }) {
+ 	log.success = (msg) => log(styleText('green', `✔ ${msg}`));
+ 	log.error = (msg) => err(styleText(['bold', 'red'], msg));
+ 	log.warn = (msg) => console.warn(styleText(['bold', 'yellow'], msg));
+-	log.minor = verbose ? (msg) => log(styleText('grey', msg)) : noop;
++	log.minor = verbose ? (msg) => log(styleText('gray', msg)) : noop;
+ 	log.info = verbose ? log : noop;
+ 	log.err = err;
+ 

@@ -10,7 +10,7 @@
 
 	let { paperId }: Props = $props();
 
-	const codes = await client.liveQuery.paperShareCodes({
+	const codes = await client.subscribe.paperShareCodes({
 		__args: { where: { paper: { id: { eq: paperId } } } },
 		id: true,
 		code: true,

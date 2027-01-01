@@ -2,24 +2,20 @@ import { client } from '#lib/api/rumbleClient/client';
 
 /** Where the linked MUNify DELEGATOR is, while one is linked; everybody may read that much. */
 export async function fetchActiveDelegatorLink() {
-	const links = await client.liveQuery.instanceLinks({
+	const links = await client.subscribe.instanceLinks({
 		id: true,
 		remoteUrl: true
 	});
 	return links.at(0);
 }
 
-/** A page of the linked DELEGATOR for a conference. */
-export function delegatorUrl({
-	remoteUrl,
-	conferenceId,
-	path = ''
-}: {
-	remoteUrl: string;
-	conferenceId: string;
-	path?: string;
-}) {
-	return `${remoteUrl.replace(/\/+$/, '')}/dashboard/${conferenceId}${path}`;
+/** The linked DELEGATOR, and whether the conference is synced from it, both kept live. */
+export async function fetchConferenceLink(conferenceId: string) {
+	const [link, conference] = await Promise.all([
+		fetchActiveDelegatorLink(),
+		client.subscribe.conference({ __args: { id: conferenceId }, managedByDelegator: true })
+	]);
+	return { link, conference };
 }
 
 /**

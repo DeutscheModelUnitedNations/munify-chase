@@ -211,7 +211,7 @@ async function delegateApis({ baseUrl, countries }: { baseUrl: string; countries
 	return delegates;
 }
 
-const CAST_VOTE = `mutation ($sessionId: ID!, $vote: VotechoiceEnum!) {
+const CAST_VOTE = `mutation ($sessionId: ID!, $vote: VoteChoiceEnum!) {
 	castDeviceVote(sessionId: $sessionId, vote: $vote) { id }
 }`;
 

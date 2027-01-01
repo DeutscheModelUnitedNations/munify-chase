@@ -2,7 +2,9 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { nanoid } from '#lib/helpers/nanoid';
 import { db, schema } from '#api/db/db';
-import { GET } from '../../routes/api/graphql/+server';
+import { r } from '#api/rumble';
+import '#api/handlers/register';
+import { context } from '#api/context';
 
 // Asks the provider for its configuration when it loads; the test makes its sessions itself
 vi.mock('#api/services/OIDC', () => ({ OIDC: { core: {} } }));
@@ -15,17 +17,16 @@ const chair = {
 	email: `chair-${ids.conference}@example.org`.toLowerCase()
 };
 
-async function graphql(source: string) {
-	const enveloped = GET.getEnveloped({
+/** The context of a request by them, as the OIDC handle leaves it */
+const callerContext = () =>
+	context({
 		locals: { oidc: { user: chair, tokens: {} } },
 		request: new Request('http://localhost/api/graphql')
-	} as unknown as Parameters<typeof GET.getEnveloped>[0]);
-	const result = await enveloped.execute({
-		schema: enveloped.schema,
-		document: enveloped.parse(source),
-		contextValue: await enveloped.contextFactory()
-	});
-	expect(result.errors).toBeUndefined();
+	} as unknown as Parameters<typeof context>[0]);
+
+async function graphql(source: string) {
+	const { errors } = await r.execute({ query: source }, callerContext());
+	expect(errors).toBeUndefined();
 }
 
 const startVote = (id: string) =>

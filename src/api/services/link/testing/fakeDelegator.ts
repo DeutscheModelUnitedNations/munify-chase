@@ -25,6 +25,19 @@ const TABLES = [
 ] as const;
 type Table = (typeof TABLES)[number];
 
+/** The lists the link asks for within a row; what DELEGATOR takes for one without a limit. */
+const NESTED_LISTS = ['roles', 'versions'];
+const DEFAULT_LIMIT = 1000;
+const MAX_ROWS = 250_000;
+
+/** How many rows a request could answer, as DELEGATOR counts them: every list at its limit. */
+function countRows({ __args: { limit = DEFAULT_LIMIT } = {}, ...selection }: Args): number {
+	const nested = Object.entries(selection as Record<string, Args>)
+		.filter(([key]) => NESTED_LISTS.includes(key))
+		.map(([, list]) => countRows(list));
+	return limit * (1 + nested.reduce((sum, rows) => sum + rows, 0));
+}
+
 function matchesValue(value: unknown, condition: unknown): boolean {
 	if (typeof condition !== 'object' || condition === null) return value === condition;
 	return Object.entries(condition).every(([key, wanted]) => {
@@ -48,11 +61,13 @@ export function fakeDelegator() {
 	let mayRead = true;
 	const asked: Table[] = [];
 
-	const answer = (name: Table, { __args: args = {} }: Args) => {
+	const answer = (name: Table, input: Args) => {
+		const { __args: args = {} } = input;
 		if (failure) throw failure;
+		if (countRows(input) > MAX_ROWS) throw new Error(`${name}: too many rows asked for`);
 		asked.push(name);
 		if (!mayRead) return [];
-		const { where = {}, offset = 0, limit = 1000 } = args;
+		const { where = {}, offset = 0, limit = DEFAULT_LIMIT } = args;
 		return tables[name]
 			.filter((row) => matchesValue(row, where))
 			.sort((a, b) => (a.id < b.id ? -1 : 1))

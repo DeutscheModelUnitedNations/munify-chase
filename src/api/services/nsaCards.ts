@@ -1,6 +1,7 @@
+import { NOT_MANAGED_BY_DELEGATOR } from './link/managedRows';
 import { db, schema } from '#api/db/db';
 import { and, eq, lt, sql } from 'drizzle-orm';
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 import { identifyNsa, type IdentityKeys, type NsaScanFailure } from '#lib/helpers/nsaScan';
 import { signCode, signedCodeKeys } from './signingKeys';
 
@@ -16,7 +17,7 @@ function cardExpiry(endDate: Date) {
 
 /**
  * NSA attendance by signed codes (`docs/plans/delegator-link.md`): DELEGATOR's digital nametags,
- * the NSA cards DELEGATOR prints while linked, and the cards this instance prints otherwise.
+ * the NSA cards DELEGATOR prints for its conferences, and the cards this instance prints for its own.
  */
 
 /**
@@ -58,7 +59,7 @@ async function scannedNsa<T extends { id: string; userId: string | null; cardNum
 	nsas: readonly T[];
 }) {
 	const scan = await identifyNsa({ code, keys: await identityKeys(), conferenceId, nsas });
-	if (!scan.found) throw new GraphQLError(SCAN_FAILURES[scan.reason]);
+	if (!scan.found) throw new RumbleError(SCAN_FAILURES[scan.reason]);
 	return scan.nsa;
 }
 
@@ -102,13 +103,13 @@ function pickedNsa<T>({
 	conferenceUserId?: string | null;
 }) {
 	const [nsa] = conferenceUserId ? nsas : [];
-	if (!nsa) throw new GraphQLError('NSA user not found for this conference');
+	if (!nsa) throw new RumbleError('NSA user not found for this conference');
 	return nsa;
 }
 
 /**
- * The cards of a conference's NSAs, signed by this instance, or those of the given people. Only
- * for a conference of this instance's own: a synced one's cards are DELEGATOR's.
+ * The cards of a conference's NSAs, signed by this instance, or those of the given people. Without
+ * the people synced from DELEGATOR, which prints their cards.
  */
 export async function ownNsaCards({
 	conferenceId,
@@ -117,11 +118,11 @@ export async function ownNsaCards({
 	conferenceId: string;
 	conferenceUserIds?: readonly string[] | null;
 }) {
-	const endDate = await printableConference(conferenceId);
 	const users = await db.query.conferenceUser.findMany({
 		where: {
 			conferenceId,
 			conferenceUserType: 'NON_STATE_ACTOR',
+			...NOT_MANAGED_BY_DELEGATOR,
 			...onlyIds(conferenceUserIds)
 		},
 		columns: { id: true, name: true, userEmail: true, cardNumber: true },
@@ -129,7 +130,8 @@ export async function ownNsaCards({
 			conferenceMember: { with: { representation: { columns: { name: true, icon: true } } } }
 		}
 	});
-	const expiresAt = cardExpiry(endDate);
+	if (users.length === 0) return [];
+	const expiresAt = cardExpiry(await conferenceEnd(conferenceId));
 	return Promise.all(
 		users.map(async (user) => {
 			const code = await signCode({
@@ -141,7 +143,7 @@ export async function ownNsaCards({
 				cardNumber: user.cardNumber
 			});
 			if (!code)
-				throw new GraphQLError('SIGNED_CODE_SECRET is not set, so this instance cannot sign cards');
+				throw new RumbleError('SIGNED_CODE_SECRET is not set, so this instance cannot sign cards');
 			const nsa = { name: null, icon: null, ...user.conferenceMember?.representation };
 			return {
 				conferenceUserId: user.id,
@@ -155,18 +157,15 @@ export async function ownNsaCards({
 	);
 }
 
-/** The end date of a conference this instance prints NSA cards for, which they count until. */
-async function printableConference(conferenceId: string) {
+/** The end date of a conference, which its NSA cards count until. */
+async function conferenceEnd(conferenceId: string) {
 	const conference = await db.query.conference.findFirst({
 		where: { id: conferenceId },
-		columns: { managedByDelegator: true, endDate: true }
+		columns: { endDate: true }
 	});
-	if (!conference) throw new GraphQLError('Conference not found');
-	if (conference.managedByDelegator) {
-		throw new GraphQLError('This conference comes from DELEGATOR, which prints its NSA cards');
-	}
+	if (!conference) throw new RumbleError('Conference not found');
 	if (!conference.endDate) {
-		throw new GraphQLError("Set the conference's end date first: the cards count until then");
+		throw new RumbleError("Set the conference's end date first: the cards count until then");
 	}
 	return conference.endDate;
 }
@@ -180,7 +179,7 @@ export async function reprintOwnNsaCard({
 	conferenceUserId: string;
 }) {
 	const [current] = await ownNsaCards({ conferenceId, conferenceUserIds: [conferenceUserId] });
-	if (!current) throw new GraphQLError('NSA user not found for this conference');
+	if (!current) throw new RumbleError('NSA user not found for this conference');
 	const raised = await db
 		.update(schema.conferenceUser)
 		.set({ cardNumber: sql`${schema.conferenceUser.cardNumber} + 1` })
@@ -191,9 +190,8 @@ export async function reprintOwnNsaCard({
 			)
 		)
 		.returning({ id: schema.conferenceUser.id });
-	if (raised.length === 0)
-		throw new GraphQLError('No further cards can be printed for this person');
+	if (raised.length === 0) throw new RumbleError('No further cards can be printed for this person');
 	const [card] = await ownNsaCards({ conferenceId, conferenceUserIds: [conferenceUserId] });
-	if (!card) throw new GraphQLError('NSA user not found for this conference');
+	if (!card) throw new RumbleError('NSA user not found for this conference');
 	return card;
 }

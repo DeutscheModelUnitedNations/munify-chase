@@ -1,4 +1,5 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
+import { and } from 'drizzle-orm';
 
 const DELEGATES_ONLY = 'This request type is only available to delegates.';
 
@@ -11,7 +12,7 @@ export function assertRequestTypeFor({
 	conferenceUserType: string;
 }) {
 	if (requestType.delegatesOnly && conferenceUserType !== 'DELEGATE') {
-		throw new GraphQLError(DELEGATES_ONLY);
+		throw new RumbleError(DELEGATES_ONLY);
 	}
 }
 
@@ -37,7 +38,7 @@ export function manualRequestSeat(args: {
 	if (args.conferenceMemberId && !args.committeeMemberId) {
 		return { conferenceMemberId: args.conferenceMemberId };
 	}
-	throw new GraphQLError('Set exactly one of committeeMemberId and conferenceMemberId.');
+	throw new RumbleError('Set exactly one of committeeMemberId and conferenceMemberId.');
 }
 
 /** Whether a database error is the unique violation of a second pending request. */
@@ -53,5 +54,5 @@ export function assertPending({
 	request: { status: string };
 	message: string;
 }) {
-	if (request.status !== 'PENDING') throw new GraphQLError(message);
+	if (request.status !== 'PENDING') throw new RumbleError(message);
 }

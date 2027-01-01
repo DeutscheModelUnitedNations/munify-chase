@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { SpeakerslistcategoryEnum } from '#lib/api/rumbleClient/client';
+	import type { SpeakersListCategoryEnum } from '#lib/api/rumbleClient/client';
 	import { client } from '#lib/api/rumbleClient/client';
 	import Kbd from '#lib/components/Kbd.svelte';
 	import { m } from '#lib/paraglide/messages';
@@ -19,7 +19,7 @@
 	} | null;
 
 	interface Props {
-		type: SpeakerslistcategoryEnum;
+		type: SpeakersListCategoryEnum;
 		speakersList?: List;
 		otherList?: List;
 	}

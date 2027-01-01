@@ -24,6 +24,6 @@ You print the cards from **Attendance**, tab **By NSA**. It lists every NSA pers
 
 If someone loses their card, open their **QR card** and choose **New card**. The new card gets the next number, and the scanners refuse the earlier ones.
 
-For a conference that comes from a linked MUNify DELEGATOR, DELEGATOR prints the cards (on its downloads page and in each person's user card), and the tab says so instead of offering to print.
+For a conference that comes from a linked MUNify DELEGATOR, DELEGATOR prints the cards (on its downloads page and in each person's user card), and the tab says so. People you added here yourself still get their card here.
 
 ![The By NSA attendance tab with QR card buttons and Print all cards](shot:admin/attendance-by-nsa)

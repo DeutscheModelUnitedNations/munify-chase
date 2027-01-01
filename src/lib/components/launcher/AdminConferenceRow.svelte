@@ -7,6 +7,7 @@
 	import LauncherFlag from './LauncherFlag.svelte';
 	import StatusDot from './StatusDot.svelte';
 	import CommitteeStack from './CommitteeStack.svelte';
+	import OriginBadge from './OriginBadge.svelte';
 	import type { LauncherConference } from './types';
 
 	interface Props {
@@ -47,6 +48,9 @@
 					{[dateRange, conference.location].filter(Boolean).join(' · ')}
 				</span>
 			{/if}
+			{#if conference.origin}
+				<OriginBadge origin={conference.origin} />
+			{/if}
 		</div>
 		{#if conference.committees.length > 0}
 			<div class="min-w-0">
@@ -79,13 +83,20 @@
 			</button>
 			<ul
 				tabindex="-1"
-				class="dropdown-content menu bg-base-100 rounded-box z-10 mt-2 w-44 p-2 shadow-lg"
+				class="dropdown-content menu bg-base-100 rounded-box z-10 mt-2 w-56 p-2 shadow-lg"
 			>
 				<li>
-					<button type="button" class="text-error" onclick={handleDelete}>
-						<i aria-hidden="true" class="ph-duotone ph-trash"></i>
-						{m.launcherDelete()}
-					</button>
+					{#if conference.origin?.managedIn === 'DELEGATOR'}
+						<a href={conference.origin.url} target="_blank" rel="noopener">
+							<i aria-hidden="true" class="ph-duotone ph-arrow-square-out"></i>
+							{m.launcherManageInDelegator()}
+						</a>
+					{:else}
+						<button type="button" class="text-error" onclick={handleDelete}>
+							<i aria-hidden="true" class="ph-duotone ph-trash"></i>
+							{m.launcherDelete()}
+						</button>
+					{/if}
 				</li>
 			</ul>
 		</div>

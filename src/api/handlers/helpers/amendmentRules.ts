@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 import { parseClauseFragment } from '@deutschemodelunitednations/munify-resolution-editor/res-markup';
 import type {
 	OperativeClause,
@@ -15,7 +15,7 @@ type AmendmentChange = Pick<
 function parseFragmentOrThrow(text: string): OperativeClause {
 	const result = parseClauseFragment(text);
 	if (!result.valid) {
-		throw new GraphQLError(`Invalid RES-Markup: ${result.errors.map((e) => e.code).join(', ')}`);
+		throw new RumbleError(`Invalid RES-Markup: ${result.errors.map((e) => e.code).join(', ')}`);
 	}
 	return result.clause;
 }
@@ -84,7 +84,7 @@ export function applyAmendment(current: Resolution, amendment: AmendmentChange) 
 	return { next: applied ? next : null, oldContent };
 }
 
-/** Whether the amendment still awaits a decision. */
+/** Whether the team still has to decide on an amendment. */
 export function isUndecided(status: AmendmentRow['status']) {
 	return status === 'PENDING' || status === 'SUBMITTED';
 }

@@ -5,7 +5,9 @@ import { db, schema } from '#api/db/db';
 import { applyServerMutation, readPaperJson } from '#api/yjs/server';
 import { replaceResolution } from '@deutschemodelunitednations/munify-resolution-editor/yjs';
 import type { Resolution } from '@deutschemodelunitednations/munify-resolution-editor/schema';
-import { GET } from '../../routes/api/graphql/+server';
+import { r } from '#api/rumble';
+import '#api/handlers/register';
+import { context } from '#api/context';
 
 // Asks the provider for its configuration when it loads; the test makes its sessions itself
 vi.mock('#api/services/OIDC', () => ({ OIDC: { core: {} } }));
@@ -18,25 +20,16 @@ const chair = {
 	email: `chair-${ids.conference}@example.org`.toLowerCase()
 };
 
-async function request(source: string) {
-	const enveloped = GET.getEnveloped({
+/** The context of a request by them, as the OIDC handle leaves it */
+const callerContext = () =>
+	context({
 		locals: { oidc: { user: chair, tokens: {} } },
 		request: new Request('http://localhost/api/graphql')
-	} as unknown as Parameters<typeof GET.getEnveloped>[0]);
-	return {
-		enveloped,
-		args: {
-			schema: enveloped.schema,
-			document: enveloped.parse(source),
-			contextValue: await enveloped.contextFactory()
-		}
-	};
-}
+	} as unknown as Parameters<typeof context>[0]);
 
 async function graphql(source: string) {
-	const { enveloped, args } = await request(source);
-	const result = await enveloped.execute(args);
-	expect(result.errors).toBeUndefined();
+	const { errors } = await r.execute({ query: source }, callerContext());
+	expect(errors).toBeUndefined();
 }
 
 async function propose(values: Partial<typeof schema.amendment.$inferInsert>) {
@@ -127,9 +120,11 @@ afterAll(async () => {
 describe('deciding an amendment', () => {
 	test('accepting it twice changes the text once', async () => {
 		const id = await propose({ newContent: 'Requests more', targetPosition: 0 });
-		const accept = () => graphql(`mutation { acceptAmendment(id: "${id}") { id } }`);
-		await Promise.all([accept(), accept()]);
-		await accept();
+		const accept = () =>
+			r.execute({ query: `mutation { acceptAmendment(id: "${id}") { id } }` }, callerContext());
+		const answers = await Promise.all([accept(), accept()]);
+		expect(answers.filter(({ errors }) => errors)).toHaveLength(1);
+		expect((await accept()).errors).toHaveLength(1);
 		expect(await clauses()).toHaveLength(2);
 	});
 
@@ -159,15 +154,15 @@ test('a rewritten amendment reaches everybody showing it', async () => {
 		phase: 'REWRITE'
 	});
 
-	const { enveloped, args } = await request(
-		`subscription { amendment(id: "${subject}") { id newContent } }`
+	const live = r.subscribe(
+		{ query: `subscription { amendment(id: "${subject}") { id newContent } }` },
+		callerContext()
 	);
-	const live = (await enveloped.subscribe(args)) as AsyncGenerator<{
-		data: { amendment: { newContent: string } };
-	}>;
 	const seen: string[] = [];
 	void (async () => {
-		for await (const { data } of live) seen.push(data.amendment.newContent);
+		for await (const { data } of live) {
+			seen.push((data as { amendment: { newContent: string } }).amendment.newContent);
+		}
 	})();
 	await vi.waitFor(() => expect(seen).toEqual(['Two']));
 
@@ -175,5 +170,5 @@ test('a rewritten amendment reaches everybody showing it', async () => {
 		`mutation { updateAmendmentReviewItem(reviewItemId: "${item}", phase: RESOLVED, verdictRewrite: "Three") }`
 	);
 	await vi.waitFor(() => expect(seen).toEqual(['Two', 'Three']));
-	void live.return(undefined);
+	void live.return?.(undefined);
 });

@@ -5,7 +5,11 @@ const committee = (id: string, seated: string[]): Committee => ({
 	id,
 	name: id,
 	abbreviation: id.toUpperCase(),
-	members: seated.map((rep) => ({ id: `${id}-${rep}`, representation: { id: rep } }))
+	members: seated.map((rep) => ({
+		id: `${id}-${rep}`,
+		managedByDelegator: false,
+		representation: { id: rep }
+	}))
 });
 
 const committees = [

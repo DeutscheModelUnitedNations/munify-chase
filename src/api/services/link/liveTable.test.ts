@@ -147,6 +147,55 @@ describe('liveTable', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('keeps missing rows while it cannot ask for them, and asks again later', async () => {
+		vi.useFakeTimers();
+		try {
+			const readIds = vi
+				.fn<(asked: string[]) => Promise<Row[]>>()
+				.mockRejectedValueOnce(new Error('away'))
+				.mockResolvedValue([]);
+			const started = setup(readIds);
+			await vi.advanceTimersByTimeAsync(0);
+			const { remote, table } = await started;
+			remote.answer(0, ids(0, PAGE_SIZE));
+			await vi.advanceTimersByTimeAsync(0);
+			remote.answer(PAGE_SIZE, ids(PAGE_SIZE, 2));
+			await vi.advanceTimersByTimeAsync(0);
+			remote.answer(PAGE_SIZE, ids(PAGE_SIZE, 1));
+			await vi.advanceTimersByTimeAsync(0);
+			expect(table.rows()).toHaveLength(PAGE_SIZE + 2);
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(table.rows()).toHaveLength(PAGE_SIZE + 1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('gives its place at the gate back when stopped before the answer', async () => {
+		const gate = createGate(1);
+		const never = () =>
+			Object.assign(new Promise<undefined>(() => {}), { subscribe: () => () => {} });
+		const table = liveTable<Row>({
+			watchPage: never,
+			readIds: () => Promise.resolve([]),
+			onChange: () => {},
+			onError: () => {},
+			gate
+		});
+		await settled();
+		table.stop();
+		await expect(gate.enter()).resolves.toBeTypeOf('function');
+	});
+
+	it('says nothing once stopped, neither changes nor errors', async () => {
+		const { remote, onChange, table } = await setup();
+		table.stop();
+		remote.answer(0, ids(0, 1));
+		await settled();
+		expect(onChange).not.toHaveBeenCalled();
+		expect(remote.isOpen(0)).toBe(false);
+	});
 });
 
 describe('createGate', () => {

@@ -1,4 +1,5 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
+import { and } from 'drizzle-orm';
 
 /** A speaker is either a committee seat or a conference member (an NSA), never both. */
 export function assertOneSpeakerSeat(args: {
@@ -6,10 +7,10 @@ export function assertOneSpeakerSeat(args: {
 	conferenceMemberId?: string | null;
 }) {
 	if (args.committeeMemberId && args.conferenceMemberId) {
-		throw new GraphQLError('Cannot set both committeeMemberId and conferenceMemberId');
+		throw new RumbleError('Cannot set both committeeMemberId and conferenceMemberId');
 	}
 	if (!args.committeeMemberId && !args.conferenceMemberId) {
-		throw new GraphQLError('Must set either committeeMemberId or conferenceMemberId');
+		throw new RumbleError('Must set either committeeMemberId or conferenceMemberId');
 	}
 }
 
@@ -35,13 +36,13 @@ export function selfServiceCommittee<L extends SelfServiceList>({
 	speakersList: L | undefined;
 	action: 'add' | 'remove';
 }) {
-	if (!speakersList) throw new GraphQLError('Speakers list not found');
-	if (action === 'add' && speakersList.isClosed) throw new GraphQLError('Speakers list is closed');
+	if (!speakersList) throw new RumbleError('Speakers list not found');
+	if (action === 'add' && speakersList.isClosed) throw new RumbleError('Speakers list is closed');
 
 	const committee = speakersList.agendaItem?.committee;
-	if (!committee) throw new GraphQLError('Committee not found for this speakers list');
+	if (!committee) throw new RumbleError('Committee not found for this speakers list');
 	if (!committee.allowDelegationsToAddThemselvesToSpeakersList) {
-		throw new GraphQLError(
+		throw new RumbleError(
 			action === 'add'
 				? 'Self-adding to speakers list is not enabled for this committee'
 				: 'Self-removing from speakers list is not enabled for this committee'
@@ -62,7 +63,7 @@ export function assertMayQueueThemselves(conferenceUser: { conferenceUserType: s
 		conferenceUser.conferenceUserType !== 'DELEGATE' &&
 		conferenceUser.conferenceUserType !== 'NON_STATE_ACTOR'
 	) {
-		throw new GraphQLError('Only delegates and non-state actors can self-add to speakers lists');
+		throw new RumbleError('Only delegates and non-state actors can self-add to speakers lists');
 	}
 }
 
@@ -79,18 +80,18 @@ export function selfAddSeat({
 }) {
 	if (conferenceUser.conferenceUserType !== 'DELEGATE') {
 		if (!conferenceUser.conferenceMember) {
-			throw new GraphQLError('Non-state actor is not assigned a conference member');
+			throw new RumbleError('Non-state actor is not assigned a conference member');
 		}
 		return { committeeMemberId: null, conferenceMemberId: conferenceUser.conferenceMember.id };
 	}
 
 	const seat = conferenceUser.committeeMember;
-	if (!seat) throw new GraphQLError('Delegate is not assigned to a committee');
+	if (!seat) throw new RumbleError('Delegate is not assigned to a committee');
 	if (!seat.present) {
-		throw new GraphQLError('Delegate must be marked as present to add to speakers list');
+		throw new RumbleError('Delegate must be marked as present to add to speakers list');
 	}
 	if (seat.committeeId !== committeeId) {
-		throw new GraphQLError('Delegate is not a member of this committee');
+		throw new RumbleError('Delegate is not a member of this committee');
 	}
 	return { committeeMemberId: seat.id, conferenceMemberId: null };
 }

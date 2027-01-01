@@ -1,4 +1,4 @@
-import { schemaBuilder } from '#api/rumble';
+import { r } from '#api/rumble';
 import { db, schema } from '#api/db/db';
 import { and, count, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
 import { building } from '$app/env';
@@ -120,50 +120,46 @@ interface MissionControlPulseResult {
 
 // ─── GraphQL types ──────────────────────────────────────────────────────────
 
-const HeartbeatStatsRef = schemaBuilder.objectRef<HeartbeatStats>('HeartbeatStats');
-schemaBuilder.objectType(HeartbeatStatsRef, {
-	fields: (t) => ({
-		speechesToday: t.exposeInt('speechesToday'),
-		votesHeldToday: t.exposeInt('votesHeldToday'),
-		resolutionsAdoptedToday: t.exposeInt('resolutionsAdoptedToday'),
-		debateSecondsToday: t.exposeInt('debateSecondsToday')
-	})
+const HeartbeatStatsRef = r.objectType('HeartbeatStats', {
+	fields: {
+		speechesToday: 'Int',
+		votesHeldToday: 'Int',
+		resolutionsAdoptedToday: 'Int',
+		debateSecondsToday: 'Int'
+	}
 });
 
-const BusiestCommitteeRef = schemaBuilder.objectRef<BusiestCommittee>('BusiestCommittee');
-schemaBuilder.objectType(BusiestCommitteeRef, {
-	fields: (t) => ({
-		committeeId: t.exposeID('committeeId'),
-		committeeName: t.exposeString('committeeName'),
-		committeeAbbreviation: t.exposeString('committeeAbbreviation'),
-		interventionCount: t.exposeInt('interventionCount')
-	})
+const BusiestCommitteeRef = r.objectType('BusiestCommittee', {
+	fields: {
+		committeeId: 'ID',
+		committeeName: 'String',
+		committeeAbbreviation: 'String',
+		interventionCount: 'Int'
+	}
 });
 
-const ClosestVoteRef = schemaBuilder.objectRef<ClosestVote>('ClosestVote');
-schemaBuilder.objectType(ClosestVoteRef, {
-	fields: (t) => ({
-		committeeId: t.exposeID('committeeId'),
-		committeeName: t.exposeString('committeeName'),
-		committeeAbbreviation: t.exposeString('committeeAbbreviation'),
-		voteName: t.exposeString('voteName', { nullable: true }),
-		votesPro: t.exposeInt('votesPro'),
-		votesCon: t.exposeInt('votesCon'),
-		margin: t.exposeInt('margin')
-	})
+const ClosestVoteRef = r.objectType('ClosestVote', {
+	fields: {
+		committeeId: 'ID',
+		committeeName: 'String',
+		committeeAbbreviation: 'String',
+		voteName: { type: 'String', nullable: true },
+		votesPro: 'Int',
+		votesCon: 'Int',
+		margin: 'Int'
+	}
 });
 
-const RecentAdoptionRef = schemaBuilder.objectRef<RecentAdoption>('RecentAdoption');
-schemaBuilder.objectType(RecentAdoptionRef, {
-	fields: (t) => ({
-		committeeId: t.exposeID('committeeId'),
-		committeeName: t.exposeString('committeeName'),
-		committeeAbbreviation: t.exposeString('committeeAbbreviation'),
-		paperTitle: t.exposeString('paperTitle', { nullable: true }),
-		documentNumber: t.exposeString('documentNumber', { nullable: true }),
-		agendaItemTitle: t.exposeString('agendaItemTitle'),
-		adoptedAt: t.field({ type: 'DateTime', resolve: (p) => p.adoptedAt })
-	})
+const RecentAdoptionRef = r.objectType('RecentAdoption', {
+	fields: {
+		committeeId: 'ID',
+		committeeName: 'String',
+		committeeAbbreviation: 'String',
+		paperTitle: { type: 'String', nullable: true },
+		documentNumber: { type: 'String', nullable: true },
+		agendaItemTitle: 'String',
+		adoptedAt: 'DateTime'
+	}
 });
 
 const CommitteeActivityEntryRef = committeeActivityType({
@@ -171,152 +167,75 @@ const CommitteeActivityEntryRef = committeeActivityType({
 	idAs: 'ID'
 });
 
-const RegionSpeakingEntryRef = schemaBuilder.objectRef<RegionSpeakingEntry>(
-	'MissionControlRegionSpeakingEntry'
-);
-schemaBuilder.objectType(RegionSpeakingEntryRef, {
-	fields: (t) => ({
-		group: t.exposeString('group'),
-		totalSeconds: t.exposeInt('totalSeconds'),
-		delegationCount: t.exposeInt('delegationCount'),
-		speechCount: t.exposeInt('speechCount')
-	})
+const RegionSpeakingEntryRef = r.objectType('MissionControlRegionSpeakingEntry', {
+	fields: { group: 'String', totalSeconds: 'Int', delegationCount: 'Int', speechCount: 'Int' }
 });
 
-const ConferenceOverviewRef = schemaBuilder.objectRef<ConferenceOverview>('ConferenceOverview');
-schemaBuilder.objectType(ConferenceOverviewRef, {
-	fields: (t) => ({
-		totalDelegates: t.exposeInt('totalDelegates'),
-		totalCommittees: t.exposeInt('totalCommittees'),
-		totalSpeechesAllTime: t.exposeInt('totalSpeechesAllTime'),
-		totalResolutionsAdoptedAllTime: t.exposeInt('totalResolutionsAdoptedAllTime')
-	})
+const ConferenceOverviewRef = r.objectType('ConferenceOverview', {
+	fields: {
+		totalDelegates: 'Int',
+		totalCommittees: 'Int',
+		totalSpeechesAllTime: 'Int',
+		totalResolutionsAdoptedAllTime: 'Int'
+	}
 });
 
-const ResolutionFunnelEntryRef =
-	schemaBuilder.objectRef<ResolutionFunnelEntry>('ResolutionFunnelEntry');
-schemaBuilder.objectType(ResolutionFunnelEntryRef, {
-	fields: (t) => ({
-		status: t.exposeString('status'),
-		count: t.exposeInt('count')
-	})
+const ResolutionFunnelEntryRef = r.objectType('ResolutionFunnelEntry', {
+	fields: { status: 'String', count: 'Int' }
 });
 
-const RepresentationTypeSpeakingEntryRef = schemaBuilder.objectRef<RepresentationTypeSpeakingEntry>(
-	'RepresentationTypeSpeakingEntry'
-);
-schemaBuilder.objectType(RepresentationTypeSpeakingEntryRef, {
-	fields: (t) => ({
-		representationType: t.exposeString('representationType'),
-		totalSeconds: t.exposeInt('totalSeconds'),
-		delegationCount: t.exposeInt('delegationCount')
-	})
+const RepresentationTypeSpeakingEntryRef = r.objectType('RepresentationTypeSpeakingEntry', {
+	fields: { representationType: 'String', totalSeconds: 'Int', delegationCount: 'Int' }
 });
 
-const LongestSpeechTodayRef = schemaBuilder.objectRef<LongestSpeechToday>('LongestSpeechToday');
-schemaBuilder.objectType(LongestSpeechTodayRef, {
-	fields: (t) => ({
-		committeeId: t.exposeID('committeeId'),
-		committeeName: t.exposeString('committeeName'),
-		committeeAbbreviation: t.exposeString('committeeAbbreviation'),
-		durationSeconds: t.exposeInt('durationSeconds')
-	})
+const LongestSpeechTodayRef = r.objectType('LongestSpeechToday', {
+	fields: {
+		committeeId: 'ID',
+		committeeName: 'String',
+		committeeAbbreviation: 'String',
+		durationSeconds: 'Int'
+	}
 });
 
-const AmendmentActivityEntryRef =
-	schemaBuilder.objectRef<AmendmentActivityEntry>('AmendmentActivityEntry');
-schemaBuilder.objectType(AmendmentActivityEntryRef, {
-	fields: (t) => ({
-		status: t.exposeString('status'),
-		count: t.exposeInt('count')
-	})
+const AmendmentActivityEntryRef = r.objectType('AmendmentActivityEntry', {
+	fields: { status: 'String', count: 'Int' }
 });
 
-const VoteOutcomeEntryRef = schemaBuilder.objectRef<VoteOutcomeEntry>('VoteOutcomeEntry');
-schemaBuilder.objectType(VoteOutcomeEntryRef, {
-	fields: (t) => ({
-		outcome: t.exposeString('outcome'),
-		count: t.exposeInt('count')
-	})
+const VoteOutcomeEntryRef = r.objectType('VoteOutcomeEntry', {
+	fields: { outcome: 'String', count: 'Int' }
 });
 
-const CommitteePaperCountEntryRef = schemaBuilder.objectRef<CommitteePaperCountEntry>(
-	'CommitteePaperCountEntry'
-);
-schemaBuilder.objectType(CommitteePaperCountEntryRef, {
-	fields: (t) => ({
-		committeeId: t.exposeID('committeeId'),
-		committeeName: t.exposeString('committeeName'),
-		committeeAbbreviation: t.exposeString('committeeAbbreviation'),
-		paperCount: t.exposeInt('paperCount')
-	})
+const CommitteePaperCountEntryRef = r.objectType('CommitteePaperCountEntry', {
+	fields: {
+		committeeId: 'ID',
+		committeeName: 'String',
+		committeeAbbreviation: 'String',
+		paperCount: 'Int'
+	}
 });
 
-const ListTypeSpeakingEntryRef =
-	schemaBuilder.objectRef<ListTypeSpeakingEntry>('ListTypeSpeakingEntry');
-schemaBuilder.objectType(ListTypeSpeakingEntryRef, {
-	fields: (t) => ({
-		listType: t.exposeString('listType'),
-		totalSeconds: t.exposeInt('totalSeconds'),
-		speechCount: t.exposeInt('speechCount')
-	})
+const ListTypeSpeakingEntryRef = r.objectType('ListTypeSpeakingEntry', {
+	fields: { listType: 'String', totalSeconds: 'Int', speechCount: 'Int' }
 });
 
-const MissionControlPulseRef =
-	schemaBuilder.objectRef<MissionControlPulseResult>('MissionControlPulse');
-schemaBuilder.objectType(MissionControlPulseRef, {
-	fields: (t) => ({
-		heartbeat: t.field({ type: HeartbeatStatsRef, resolve: (p) => p.heartbeat }),
-		busiestCommittee: t.field({
-			type: BusiestCommitteeRef,
-			nullable: true,
-			resolve: (p) => p.busiestCommittee
-		}),
-		closestVote: t.field({ type: ClosestVoteRef, nullable: true, resolve: (p) => p.closestVote }),
-		recentAdoptions: t.field({ type: [RecentAdoptionRef], resolve: (p) => p.recentAdoptions }),
-		committeeActivityLeaderboard: t.field({
-			type: [CommitteeActivityEntryRef],
-			resolve: (p) => p.committeeActivityLeaderboard
-		}),
-		speakingByRegion: t.field({
-			type: [RegionSpeakingEntryRef],
-			resolve: (p) => p.speakingByRegion
-		}),
-		conferenceOverview: t.field({
-			type: ConferenceOverviewRef,
-			resolve: (p) => p.conferenceOverview
-		}),
-		resolutionFunnel: t.field({
-			type: [ResolutionFunnelEntryRef],
-			resolve: (p) => p.resolutionFunnel
-		}),
-		speakingByRepresentationType: t.field({
-			type: [RepresentationTypeSpeakingEntryRef],
-			resolve: (p) => p.speakingByRepresentationType
-		}),
-		longestSpeechToday: t.field({
-			type: LongestSpeechTodayRef,
-			nullable: true,
-			resolve: (p) => p.longestSpeechToday
-		}),
-		amendmentActivity: t.field({
-			type: [AmendmentActivityEntryRef],
-			resolve: (p) => p.amendmentActivity
-		}),
-		voteOutcomesToday: t.field({
-			type: [VoteOutcomeEntryRef],
-			resolve: (p) => p.voteOutcomesToday
-		}),
-		papersAwaitingVote: t.exposeInt('papersAwaitingVote'),
-		papersPerCommittee: t.field({
-			type: [CommitteePaperCountEntryRef],
-			resolve: (p) => p.papersPerCommittee
-		}),
-		speakingByListType: t.field({
-			type: [ListTypeSpeakingEntryRef],
-			resolve: (p) => p.speakingByListType
-		})
-	})
+const MissionControlPulseRef = r.objectType('MissionControlPulse', {
+	fields: {
+		heartbeat: HeartbeatStatsRef,
+		busiestCommittee: { type: BusiestCommitteeRef, nullable: true },
+		closestVote: { type: ClosestVoteRef, nullable: true },
+		recentAdoptions: [RecentAdoptionRef],
+		committeeActivityLeaderboard: [CommitteeActivityEntryRef],
+		speakingByRegion: [RegionSpeakingEntryRef],
+		conferenceOverview: ConferenceOverviewRef,
+		resolutionFunnel: [ResolutionFunnelEntryRef],
+		speakingByRepresentationType: [RepresentationTypeSpeakingEntryRef],
+		longestSpeechToday: { type: LongestSpeechTodayRef, nullable: true },
+		amendmentActivity: [AmendmentActivityEntryRef],
+		voteOutcomesToday: [VoteOutcomeEntryRef],
+		papersAwaitingVote: 'Int',
+		papersPerCommittee: [CommitteePaperCountEntryRef],
+		speakingByListType: [ListTypeSpeakingEntryRef]
+	}
 });
 
 // ─── Query ──────────────────────────────────────────────────────────────────
@@ -520,11 +439,11 @@ async function pulseOf(conferenceId: string): Promise<MissionControlPulseResult>
 	return result;
 }
 
-schemaBuilder.queryFields((t) => ({
-	missionControlPulse: t.field({
-		type: MissionControlPulseRef,
-		nullable: true,
-		args: { conferenceId: t.arg.id({ required: true }) },
-		resolve: forReadableConference(pulseOf)
-	})
-}));
+r.queryField('missionControlPulse', {
+	type: MissionControlPulseRef,
+	nullable: true,
+	args: {
+		conferenceId: 'ID'
+	},
+	resolve: forReadableConference(pulseOf)
+});

@@ -8,12 +8,12 @@ import { getIsGlobalAdmin } from './currentUser.svelte';
  */
 export async function loadConferenceViewer(conferenceId: string, userId: string) {
 	const [conferenceMeta, conferenceUsers, isGlobalAdmin] = await Promise.all([
-		client.liveQuery.conference({
+		client.subscribe.conference({
 			__args: { id: conferenceId },
 			title: true,
 			committees: { id: true, name: true, abbreviation: true }
 		}),
-		client.liveQuery.conferenceUsers({
+		client.subscribe.conferenceUsers({
 			__args: {
 				where: {
 					conference: { id: { eq: conferenceId } },

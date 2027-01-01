@@ -1,11 +1,10 @@
 import sanitizeHtml from 'sanitize-html';
 
 /**
- * The whiteboard's HTML with only what its editor can write (`whiteboardEditorConfig.ts`): the
- * chair's browser sends it, and everybody in the committee renders it.
+ * The whiteboard's HTML with only what its editor writes (`whiteboardEditorConfig.ts`). The
+ * browser of a chair sends it, and everybody in the committee renders it as HTML.
  */
-export function cleanWhiteboard(html: string | null) {
-	if (!html) return html;
+export function cleanWhiteboard(html: string) {
 	return sanitizeHtml(html, {
 		allowedTags: [
 			...['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr', 'blockquote'],
@@ -17,6 +16,8 @@ export function cleanWhiteboard(html: string | null) {
 			ol: ['start', 'type']
 		},
 		allowedSchemes: ['http', 'https', 'mailto', 'tel'],
-		allowedSchemesByTag: { img: ['http', 'https', 'data'] }
+		// uploads and QR codes are stored as data URLs, which an <img> never runs scripts from
+		allowedSchemesByTag: { img: ['http', 'https', 'data'] },
+		allowProtocolRelative: false
 	});
 }

@@ -1,42 +1,29 @@
 import { db } from '#api/db/db';
 import type { Context } from '#api/context';
-import type { schemaBuilder } from '#api/rumble';
+import type { Guarded } from '#api/rumble';
 import {
 	isPaperAuthor,
 	isParticipantInConference,
 	isTeamInConference,
 	sessionUserId
 } from '#api/services/authHelper';
-import { assertFindFirstExists } from '@m1212e/rumble';
-
-export type ResolverContext = (typeof schemaBuilder)['$inferSchemaTypes']['Context'];
+import { assertFindFirstExists } from '#api/services/rows';
 
 /** The paper as the caller's ability to `action` it reaches it; not found otherwise. */
-export async function paperWithAbility({
-	ctx,
+export function paperWithAbility({
+	guarded,
 	paperId,
 	action
 }: {
-	ctx: ResolverContext;
+	guarded: Guarded;
 	paperId: string;
 	action: 'read' | 'update';
 }) {
-	return db.query.resolutionPaper
-		.findFirst(
-			(await ctx.abilities.resolutionPaper.filter(action)).merge({ where: { id: paperId } }).query
-				.single
-		)
-		.then(assertFindFirstExists);
+	return guarded.resolutionPaper.findFirstOrThrow({ where: { id: paperId }, action });
 }
 
 /** Whether the caller is on the team of the committee. */
-export async function chairsCommittee({
-	ctx,
-	committeeId
-}: {
-	ctx: ResolverContext;
-	committeeId: string;
-}) {
+export async function chairsCommittee({ ctx, committeeId }: { ctx: Context; committeeId: string }) {
 	return !!(await db.query.committee.findFirst({
 		where: { ...isTeamInConference(ctx), id: committeeId },
 		columns: { id: true }
@@ -44,33 +31,33 @@ export async function chairsCommittee({
 }
 
 /** Whether the caller is on the team of the paper's committee. */
-export async function chairsPaper({ ctx, paperId }: { ctx: ResolverContext; paperId: string }) {
+export async function chairsPaper({ ctx, paperId }: { ctx: Context; paperId: string }) {
 	return !!(await chairedPaper({ ctx, paperId }));
 }
 
-/** Refuses (not found) unless the caller is on the team of the paper's committee. */
-export async function assertChairsPaper({
-	ctx,
-	paperId
-}: {
-	ctx: ResolverContext;
-	paperId: string;
-}) {
-	await chairedPaper({ ctx, paperId }).then(assertFindFirstExists);
+/** The paper, refused (not found) unless the caller is on the team of its committee. */
+export function assertChairsPaper({ ctx, paperId }: { ctx: Context; paperId: string }) {
+	return chairedPaper({ ctx, paperId }).then(assertFindFirstExists);
 }
 
-function chairedPaper({ ctx, paperId }: { ctx: ResolverContext; paperId: string }) {
+/** The paper, if the caller is on the team of its committee. */
+export function chairedPaper({ ctx, paperId }: { ctx: Context; paperId: string }) {
 	return db.query.resolutionPaper.findFirst({
 		where: { id: paperId, committee: isTeamInConference(ctx) },
-		columns: { id: true }
+		columns: { id: true, committeeId: true }
 	});
 }
+
+/** A filter on papers, with Drizzle's own type: rumble refuses one that may hold undefined. */
+type PaperFilter = NonNullable<
+	NonNullable<Parameters<typeof db.query.resolutionPaper.findFirst>[0]>['where']
+>;
 
 /**
  * The papers the caller may read, as a filter: a working paper is its editors', its sponsors' and
  * the team's, any other the whole conference's. For the document and all that hangs on a paper.
  */
-export function paperVisibleTo(ctx: Context) {
+export function paperVisibleTo(ctx: Context): PaperFilter {
 	const userId = sessionUserId(ctx);
 	return {
 		OR: [
@@ -82,17 +69,13 @@ export function paperVisibleTo(ctx: Context) {
 	};
 }
 
-/**
- * The rule entries granting a paper's team and its creator, for the `OR` of a paper-scoped
- * table's ability.
- */
-export function paperTeamOrCreator(ctx: Context) {
-	const user = ctx.mustBeLoggedIn();
-	return {
-		user,
-		rules: [
-			{ paper: { committee: isTeamInConference(ctx) } },
-			{ paper: { creatorCommitteeMember: { users: { user: { id: user.sub } } } } }
-		]
-	};
+/** For `.when()` on a table of a paper: the team of the paper's committee. */
+export function paperTeam({ context }: { context: Context }) {
+	return { where: { paper: { committee: isTeamInConference(context) } } };
+}
+
+/** For `.when()` on a table of a paper: whoever created the paper. */
+export function paperCreator({ context }: { context: Context }) {
+	const userId = context.mustBeLoggedIn().sub;
+	return { where: { paper: { creatorCommitteeMember: { users: { user: { id: userId } } } } } };
 }

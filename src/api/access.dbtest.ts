@@ -4,7 +4,8 @@ import { nanoid } from '#lib/helpers/nanoid';
 import { db, schema } from './db/db';
 import { context, type Context } from './context';
 import { hocuspocus } from './yjs/server';
-import { GET } from '../routes/api/graphql/+server';
+import { r } from '#api/rumble';
+import '#api/handlers/register';
 
 // Asks the provider for its configuration when it loads; the test makes its sessions itself
 vi.mock('./services/OIDC', () => ({ OIDC: { core: {} } }));
@@ -43,18 +44,9 @@ function eventOf(person: Person) {
 }
 
 async function graphql(person: Person, source: string) {
-	const {
-		schema: graphqlSchema,
-		contextFactory,
-		parse,
-		execute
-	} = GET.getEnveloped(eventOf(person));
-	const result = await execute({
-		schema: graphqlSchema,
-		document: parse(source),
-		contextValue: await contextFactory()
-	});
-	return JSON.parse(JSON.stringify(result));
+	const { data } = await r.execute({ query: source }, context(eventOf(person)));
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each test knows what it asked for
+	return { data: data as any };
 }
 
 /** Whether a person's connection to a paper's document is accepted, and if they may write */

@@ -20,6 +20,9 @@ const paper = (overrides: Partial<DelegatorWorkingPaper> = {}): DelegatorWorking
 	...overrides
 });
 
+/** Where the paper's draft is, as long as nothing moves. */
+const place = { committeeId: 'ga', agendaItemId: 'climate', creatorCommitteeMemberId: seat };
+
 describe('workingPaperChanges', () => {
 	it("takes a paper over with its latest accepted version, by its delegation's seat", () => {
 		const { takeOver } = workingPaperChanges({ papers: [paper()], existing: [], seats });
@@ -49,7 +52,13 @@ describe('workingPaperChanges', () => {
 	});
 
 	it('follows a newer version until CHASE changed the draft, and leaves a current one alone', () => {
-		const draft = { id: 'd', delegatorPaperId: 'paper', delegatorVersion: 1, detachedAt: null };
+		const draft = {
+			...place,
+			id: 'd',
+			delegatorPaperId: 'paper',
+			delegatorVersion: 1,
+			detachedAt: null
+		};
 		const followed = workingPaperChanges({ papers: [paper()], existing: [draft], seats });
 		expect(followed.takeOver.map((u) => [u.draftId, u.versionId])).toEqual([['d', 'v3']]);
 
@@ -60,6 +69,7 @@ describe('workingPaperChanges', () => {
 		const current = { ...draft, delegatorVersion: 3 };
 		expect(workingPaperChanges({ papers: [paper()], existing: [current], seats })).toEqual({
 			takeOver: [],
+			move: [],
 			remove: [],
 			leftBehind: []
 		});
@@ -67,8 +77,8 @@ describe('workingPaperChanges', () => {
 
 	it('removes a draft whose paper is gone, unless CHASE changed it', () => {
 		const drafts = [
-			{ id: 'd1', delegatorPaperId: 'gone', delegatorVersion: 1, detachedAt: null },
-			{ id: 'd2', delegatorPaperId: 'kept', delegatorVersion: 1, detachedAt: new Date() }
+			{ ...place, id: 'd1', delegatorPaperId: 'gone', delegatorVersion: 1, detachedAt: null },
+			{ ...place, id: 'd2', delegatorPaperId: 'kept', delegatorVersion: 1, detachedAt: new Date() }
 		];
 		expect(workingPaperChanges({ papers: [], existing: drafts, seats }).remove).toEqual(['d1']);
 	});

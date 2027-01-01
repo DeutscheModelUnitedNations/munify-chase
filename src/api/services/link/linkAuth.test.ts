@@ -23,8 +23,14 @@ vi.mock('$app/env/private', () => ({
 }));
 vi.mock('$app/env/public', () => ({ PUBLIC_OIDC_AUTHORITY: 'https://idp.example' }));
 
-const { isMachineToken, isSafeRemoteUrl, linkConfig, linkTokenVerdict, rolesOfToken } =
-	await import('./linkAuth');
+const {
+	isMachineToken,
+	isSafeRemoteUrl,
+	linkAccessToken,
+	linkConfig,
+	linkTokenVerdict,
+	rolesOfToken
+} = await import('./linkAuth');
 
 describe('rolesOfToken', () => {
 	test('grants the link role through the role claim, in either shape', () => {
@@ -134,5 +140,44 @@ describe('isSafeRemoteUrl', () => {
 		expect(isSafeRemoteUrl('http://127.0.0.1:5174')).toBe(true);
 		expect(isSafeRemoteUrl('http://chase.example.org')).toBe(false);
 		expect(isSafeRemoteUrl('not a url')).toBe(false);
+	});
+});
+
+describe('linkAccessToken', () => {
+	const config = {
+		remoteUrl: 'https://delegator.example',
+		remoteResource: 'https://delegator.example/api',
+		resource: 'https://chase.example/api',
+		clientId: 'chase',
+		clientSecret: 'secret'
+	};
+
+	test('asks once for all who ask at the same time, again after a failure, and keeps it', async () => {
+		let tokenRequests = 0;
+		vi.stubGlobal('fetch', (url: URL | string) => Promise.resolve(answer(String(url))));
+		const answer = (url: string) => {
+			if (url.includes('.well-known')) {
+				return Response.json({
+					issuer: 'https://idp.example',
+					jwks_uri: 'https://idp.example/jwks',
+					token_endpoint: 'https://idp.example/token'
+				});
+			}
+			tokenRequests++;
+			if (tokenRequests === 1) return new Response('busy', { status: 503 });
+			return Response.json({ access_token: `token-${tokenRequests}`, expires_in: 3600 });
+		};
+		const ask = () => Promise.allSettled(Array.from({ length: 20 }, () => linkAccessToken(config)));
+
+		expect((await ask()).every((result) => result.status === 'rejected')).toBe(true);
+		expect(tokenRequests).toBe(1);
+
+		const tokens = await ask();
+		expect(new Set(tokens.map((result) => result.status === 'fulfilled' && result.value))).toEqual(
+			new Set(['token-2'])
+		);
+		expect(await linkAccessToken(config)).toBe('token-2');
+		expect(tokenRequests).toBe(2);
+		vi.unstubAllGlobals();
 	});
 });

@@ -1,10 +1,10 @@
 import { db, schema } from '#api/db/db';
-import { abilityBuilder, object, query, pubsub as rumblePubsub, schemaBuilder } from '#api/rumble';
-import { assertFindFirstExists } from '@m1212e/rumble';
-import { nanoidValidation } from '#lib/helpers/nanoid';
-import { paperTeamOrCreator, paperWithAbility, paperVisibleTo } from './helpers/paperAccess';
+import { r, pubsub as rumblePubsub } from '#api/rumble';
+import { assertFindFirstExists } from '#api/services/rows';
+import { chosenId } from '#lib/helpers/nanoid';
+import { paperCreator, paperTeam, paperWithAbility, paperVisibleTo } from './helpers/paperAccess';
 
-abilityBuilder.paperEditor.allow('read').when((ctx) => {
+r.abilities.paperEditor.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
 			paper: paperVisibleTo(ctx)
@@ -13,61 +13,61 @@ abilityBuilder.paperEditor.allow('read').when((ctx) => {
 });
 
 // the paper's team and creator, and editors themselves
-abilityBuilder.paperEditor.allow('delete').when((ctx) => {
-	const { user, rules } = paperTeamOrCreator(ctx);
-	return { where: { OR: [...rules, { conferenceUser: { user: { id: user.sub } } }] } };
-});
+r.abilities.paperEditor.allow('delete').when(paperTeam);
+r.abilities.paperEditor.allow('delete').when(paperCreator);
+r.abilities.paperEditor.allow('delete').when(({ context: ctx }) => ({
+	where: { conferenceUser: { user: { id: ctx.mustBeLoggedIn().sub } } }
+}));
 
-const ref = object({ table: 'paperEditor' });
-query({ table: 'paperEditor' });
+const ref = r.implementObject({ table: 'paperEditor' });
+r.implementQuery({ table: 'paperEditor' });
 const pubsub = rumblePubsub({ table: 'paperEditor' });
 
-schemaBuilder.mutationFields((t) => ({
-	addPaperEditor: t.drizzleField({
-		type: ref,
-		args: {
-			id: t.arg.id().validate(nanoidValidation),
-			paperId: t.arg.id({ required: true }),
-			conferenceUserId: t.arg.id({ required: true })
-		},
-		resolve: async (query, _root, args, ctx) => {
-			await paperWithAbility({ ctx, paperId: args.paperId, action: 'update' });
+r.mutationField('addPaperEditor', {
+	type: ref,
+	args: {
+		id: { type: 'ID', nullable: true },
+		paperId: 'ID',
+		conferenceUserId: 'ID'
+	},
+	resolve: async ({ args, guarded }) => {
+		const paper = await paperWithAbility({ guarded, paperId: args.paperId, action: 'update' });
+		// an editor reads the paper, so it has to be somebody of its conference
+		await db.query.conferenceUser
+			.findFirst({
+				where: {
+					id: args.conferenceUserId,
+					conference: { committees: { id: paper.committeeId } }
+				},
+				columns: { id: true }
+			})
+			.then(assertFindFirstExists);
 
-			await db
-				.insert(schema.paperEditor)
-				.values({
-					id: args.id,
-					paperId: args.paperId,
-					conferenceUserId: args.conferenceUserId
-				})
-				.onConflictDoNothing();
+		await db
+			.insert(schema.paperEditor)
+			.values({
+				id: chosenId(args.id),
+				paperId: args.paperId,
+				conferenceUserId: args.conferenceUserId
+			})
+			.onConflictDoNothing();
 
-			pubsub.created();
+		pubsub.created();
 
-			return db.query.paperEditor
-				.findFirst(
-					query(
-						(await ctx.abilities.paperEditor.filter('read')).merge({
-							where: { paperId: args.paperId, conferenceUserId: args.conferenceUserId }
-						}).query.single
-					)
-				)
-				.then(assertFindFirstExists);
-		}
-	}),
+		return guarded.paperEditor.findFirstOrThrow({
+			where: { paperId: args.paperId, conferenceUserId: args.conferenceUserId }
+		});
+	}
+});
 
-	removePaperEditor: t.field({
-		type: 'Boolean',
-		args: { id: t.arg.id({ required: true }) },
-		resolve: async (_root, args, ctx) => {
-			await db
-				.delete(schema.paperEditor)
-				.where(
-					(await ctx.abilities.paperEditor.filter('delete')).merge({ where: { id: args.id } }).sql
-						.where
-				);
-			pubsub.removed();
-			return true;
-		}
-	})
-}));
+r.mutationField('removePaperEditor', {
+	type: 'Boolean',
+	args: {
+		id: 'ID'
+	},
+	resolve: async ({ args, guarded }) => {
+		await guarded.paperEditor.delete({ where: { id: args.id }, returning: false });
+		pubsub.removed();
+		return true;
+	}
+});

@@ -9,6 +9,9 @@ import { error } from '@sveltejs/kit';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { z } from 'zod';
+import { MAX_LOGO_LENGTH } from '#api/handlers/helpers/conferenceLogo';
+import { logger } from '#lib/logger';
 
 const SVG_DATA_URL = /^data:image\/svg\+xml(;base64)?,(.*)$/s;
 
@@ -47,15 +50,42 @@ export async function readJsonBody(request: Request): Promise<unknown> {
 	}
 }
 
-/** Validates the resolution and picks the header out of a PDF request body, a 400 when invalid. */
+const text = z
+	.string()
+	.max(2_000)
+	.nullish()
+	.transform((value) => value ?? undefined);
+
+const headerSchema = z.object({
+	conferenceName: text,
+	conferenceTitle: text,
+	committeeAbbreviation: text,
+	committeeFullName: text,
+	committeeResolutionHeadline: text,
+	documentNumber: text,
+	topic: text,
+	authoringDelegation: text,
+	sponsoringDelegations: z.array(z.string().max(500)).max(500).optional(),
+	lastEdited: text,
+	// percent-encoding makes up to nine characters of one, and the data URL has a short prefix
+	conferenceEmblem: z
+		.string()
+		.max(9 * MAX_LOGO_LENGTH + 100)
+		.nullish()
+		.transform((value) => value ?? undefined)
+});
+
+/** Validates the resolution and the header of a PDF request body, a 400 when invalid. */
 export function parsePdfBody(body: unknown): {
 	resolution: Resolution;
 	header: ResolutionHeaderData;
 } {
-	const fields = (body ?? {}) as { resolution?: unknown; header?: ResolutionHeaderData };
+	const fields = (body ?? {}) as { resolution?: unknown; header?: unknown };
 	const parsed = ResolutionSchema.safeParse(fields.resolution);
 	if (!parsed.success) throw error(400, 'Invalid resolution data');
-	return { resolution: parsed.data, header: fields.header ?? {} };
+	const header = headerSchema.safeParse(fields.header ?? {});
+	if (!header.success) throw error(400, 'Invalid header data');
+	return { resolution: parsed.data, header: header.data };
 }
 
 /** A 500 when the Typst binary is missing. */
@@ -65,6 +95,31 @@ export async function ensureTypstBinary(typstBin: string): Promise<void> {
 	} catch {
 		throw error(500, 'Typst binary not available on the server');
 	}
+}
+
+/**
+ * Runs at most `running` tasks at once and lets `waiting` more queue up; any beyond get a 503. Every
+ * compile is a process of its own, which many at once would starve the server with.
+ */
+export function makeQueue({ running, waiting }: { running: number; waiting: number }) {
+	let active = 0;
+	const queue: (() => void)[] = [];
+	return async function run<T>(task: () => Promise<T>): Promise<T> {
+		if (active >= running) {
+			if (queue.length >= waiting) throw error(503, 'Too many PDFs at once, try again shortly');
+			// whoever finishes hands its place over, so `active` stays as it is
+			await new Promise<void>((start) => queue.push(start));
+		} else {
+			active++;
+		}
+		try {
+			return await task();
+		} finally {
+			const next = queue.shift();
+			if (next) next();
+			else active--;
+		}
+	};
 }
 
 /** The message for a failed compile: Typst's stderr when there is one, else the error itself. */
@@ -82,7 +137,8 @@ export type RunTypst = (
 
 /**
  * Writes the resolution and its emblem into a temporary directory, compiles it with Typst and
- * returns the PDF. The directory is removed afterwards, a failure is a 500 with Typst's output.
+ * returns the PDF. The directory is removed afterwards, a failure is a 500 and Typst's output goes to
+ * the log.
  */
 export async function compileResolutionPdf({
 	resolution,
@@ -109,7 +165,8 @@ export async function compileResolutionPdf({
 		});
 		return new Uint8Array(await readFile(join(dir, 'resolution.pdf')));
 	} catch (e) {
-		throw error(500, `Typst compilation failed: ${compileErrorDetail(e)}`);
+		logger.error('Compiling a resolution PDF failed', { detail: compileErrorDetail(e) });
+		throw error(500, 'Typst compilation failed');
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}

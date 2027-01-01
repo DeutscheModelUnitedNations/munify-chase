@@ -5,6 +5,17 @@ import { isLocalConferenceActive, LOCAL_DEMO_GUEST_CLAIMS } from '#lib/state/loc
 
 let user = $state<UserClaims>();
 
+function fetchCurrentUser() {
+	return client.query.currentUserClaims({
+		id: true,
+		givenName: true,
+		familyName: true,
+		email: true,
+		preferredUsername: true,
+		locale: true
+	});
+}
+
 export async function getCurrentUser() {
 	// Checked unconditionally, ahead of the cache: `user` is a module-level singleton, so
 	// caching either identity would leak across a same-tab transition between the offline
@@ -13,20 +24,10 @@ export async function getCurrentUser() {
 		return LOCAL_DEMO_GUEST_CLAIMS;
 	}
 
-	// Kept only in the browser: on the server this module is shared by everybody
-	if (!browser || !user) {
-		const result = await client.query.currentUserClaims({
-			id: true,
-			givenName: true,
-			familyName: true,
-			email: true,
-			preferredUsername: true,
-			locale: true
-		});
+	// On the server this module is shared by the requests of every user, so nothing is kept there.
+	if (!browser) return fetchCurrentUser();
 
-		if (!browser) return result;
-		user = result;
-	}
+	user ??= await fetchCurrentUser();
 	return user;
 }
 

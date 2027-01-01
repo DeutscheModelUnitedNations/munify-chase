@@ -1,7 +1,7 @@
-import type { RegionalgroupEnum } from '#lib/api/rumbleClient/client';
+import type { RegionalGroupEnum } from '#lib/api/rumbleClient/client';
 import { m } from '#lib/paraglide/messages';
 
-const REGIONAL_GROUP_NAMES: Record<RegionalgroupEnum, () => string> = {
+const REGIONAL_GROUP_NAMES: Record<RegionalGroupEnum, () => string> = {
 	AFRICA: () => m.regionalGroup_africa(),
 	ASIA_PACIFIC: () => m.regionalGroup_asiaPacific(),
 	EASTERN_EUROPE: () => m.regionalGroup_easternEurope(),
@@ -9,7 +9,7 @@ const REGIONAL_GROUP_NAMES: Record<RegionalgroupEnum, () => string> = {
 	WESTERN_EUROPE_OTHERS: () => m.regionalGroup_westernEuropeOthers()
 };
 
-export function translateRegionalGroupEnum(regionalGroup?: RegionalgroupEnum) {
+export function translateRegionalGroupEnum(regionalGroup?: RegionalGroupEnum) {
 	if (!regionalGroup) return '';
 	return REGIONAL_GROUP_NAMES[regionalGroup]?.();
 }

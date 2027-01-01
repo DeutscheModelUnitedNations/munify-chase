@@ -74,8 +74,7 @@ async function authorize(paperId: string, ctx: Context): Promise<AuthResult> {
 	// Read access to paper and paper existence
 	const paper = await db.query.resolutionPaper.findFirst({
 		where: {
-			id: paperId,
-			...paperVisibleTo(ctx)
+			AND: [{ id: paperId }, paperVisibleTo(ctx)]
 		}
 	});
 	if (!paper) return denied();

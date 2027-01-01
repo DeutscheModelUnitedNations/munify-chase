@@ -11,6 +11,7 @@ import {
 	assertConferenceMemberOf,
 	assertSeatIn,
 	SERIALIZABLE,
+	serializable,
 	type Transaction
 } from './helpers/scopedLookups';
 import {
@@ -59,6 +60,7 @@ r.abilities.speakerOnList.allow(['update', 'delete']).when(({ context: ctx }) =>
 const ref = r.implementObject({ table: 'speakerOnList' });
 
 const pubsub = rumblePubsub({ table: 'speakerOnList' });
+const listPubsub = rumblePubsub({ table: 'speakersList' });
 r.implementQuery({ table: 'speakerOnList' });
 
 /** The caller's conference user with their seat, in the conference a list belongs to. */
@@ -177,15 +179,14 @@ r.mutationField('removeSpeakerOnList', {
 	},
 	resolve: async ({ args, guarded }) => {
 		const mayDelete = await guarded.speakerOnList.sql('delete');
-		const removed = await db.transaction(
-			(tx) =>
-				deleteSpeakerAndCloseGap(
-					tx,
-					and(eq(schema.speakerOnList.id, args.speakerOnListId), mayDelete())
-				),
-			SERIALIZABLE
+		const removed = await serializable((tx) =>
+			deleteSpeakerAndCloseGap(
+				tx,
+				and(eq(schema.speakerOnList.id, args.speakerOnListId), mayDelete())
+			)
 		);
 		pubsub.removed();
+		listPubsub.updated(removed.speakersListId);
 
 		return removed.speakersListId;
 	}
@@ -237,7 +238,7 @@ r.mutationField('selfRemoveFromSpeakersList', {
 	resolve: async ({ args, context: ctx }) => {
 		const email = requireEmail(ctx);
 
-		const removed = await db.transaction(async (tx) => {
+		const removed = await serializable(async (tx) => {
 			// The list first, so the conferenceUser lookup is scoped to the right conference
 			// (fixes multi-conference users).
 			const committee = selfServiceCommittee({
@@ -258,9 +259,10 @@ r.mutationField('selfRemoveFromSpeakersList', {
 			if (!entry) throw new RumbleError('You are not on this speakers list');
 
 			return deleteSpeakerAndCloseGap(tx, eq(schema.speakerOnList.id, entry.id));
-		}, SERIALIZABLE);
+		});
 
 		pubsub.removed();
+		listPubsub.updated(removed.speakersListId);
 
 		return removed.speakersListId;
 	}

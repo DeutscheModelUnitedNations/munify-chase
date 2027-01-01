@@ -577,7 +577,6 @@ export const optimistic: OptimisticMutationConfig = {
 		const baseSpeakersList = {
 			agendaItemId: id,
 			agendaItem,
-			timeLeft: 0,
 			startTimestamp: null,
 			isClosed: false,
 			phase: 'SPEECH' as const,
@@ -599,6 +598,7 @@ export const optimistic: OptimisticMutationConfig = {
 					id: speakersListId,
 					type: 'SPEAKERS_LIST',
 					speakingTime: 180,
+					timeLeft: 180,
 					...baseSpeakersList
 				},
 				{
@@ -606,6 +606,7 @@ export const optimistic: OptimisticMutationConfig = {
 					id: commentListId,
 					type: 'COMMENT_LIST',
 					speakingTime: 30,
+					timeLeft: 30,
 					...baseSpeakersList
 				}
 			],

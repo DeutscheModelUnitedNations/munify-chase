@@ -65,14 +65,16 @@ r.mutationField('createAgendaItem', {
 				agendaItemId: res.id,
 				id: chosenId(args.speakersListId),
 				type: 'SPEAKERS_LIST',
-				speakingTime: 180
+				speakingTime: 180,
+				timeLeft: 180
 			});
 
 			await tx.insert(schema.speakersList).values({
 				agendaItemId: res.id,
 				id: chosenId(args.commentListId),
 				type: 'COMMENT_LIST',
-				speakingTime: 30
+				speakingTime: 30,
+				timeLeft: 30
 			});
 
 			return res.id;

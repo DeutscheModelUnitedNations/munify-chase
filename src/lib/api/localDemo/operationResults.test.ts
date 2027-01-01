@@ -36,8 +36,8 @@ describe('makeLocalDemoMutationResult', () => {
 		);
 		expect(makeLocalDemoMutationResult(op).data).toEqual({
 			setPresenceForCommitteeMembers: [
-				{ __typename: 'Committeemember', id: 'a', present: true },
-				{ __typename: 'Committeemember', id: 'b', present: true }
+				{ __typename: 'CommitteeMember', id: 'a', present: true },
+				{ __typename: 'CommitteeMember', id: 'b', present: true }
 			]
 		});
 	});

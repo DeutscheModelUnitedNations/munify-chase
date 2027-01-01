@@ -11,8 +11,8 @@
 
 	let { committeeId, committee, mode, children }: Props = $props();
 
-	// Awaited on its own line: Svelte restores the component context between statements, not
-	// inside one, and the latch creates an effect
+	// Await on its own line: inside the call, Svelte runs latchedBallotSession after the await
+	// outside the component's effect context, and its $effect throws effect_orphan
 	const live = await liveVoteWithBallots(committeeId);
 	const getSession = latchedBallotSession(live);
 	let session = $derived(getSession());

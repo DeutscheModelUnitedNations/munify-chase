@@ -1,8 +1,8 @@
-import { abilityBuilder, schemaBuilder, object, query } from '#api/rumble';
+import { r } from '#api/rumble';
 import { isAdmin, isGlobalAdmin, isTeamInConference } from '#api/services/authHelper';
 import { userClaims } from './helpers/userClaims';
 
-abilityBuilder.user.allow('read').when(({ oidc }) => {
+r.abilities.user.allow('read').when(({ context: { oidc } }) => {
 	if (oidc?.user) {
 		return {
 			where: { id: oidc.user.sub }
@@ -10,7 +10,7 @@ abilityBuilder.user.allow('read').when(({ oidc }) => {
 	}
 });
 
-abilityBuilder.user.allow('read').when((ctx) => {
+r.abilities.user.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
 			conferenceMemberships: {
@@ -21,7 +21,7 @@ abilityBuilder.user.allow('read').when((ctx) => {
 });
 
 //  needed to display comment author names
-abilityBuilder.user.allow('read').when((ctx) => {
+r.abilities.user.allow('read').when(({ context: ctx }) => {
 	return {
 		where: {
 			conferenceMemberships: isTeamInConference(ctx)
@@ -31,7 +31,9 @@ abilityBuilder.user.allow('read').when((ctx) => {
 			givenName: true,
 			familyName: true,
 			preferredUsername: true,
-			email: false,
+			// The same address a team member reads as `conferenceUser.userEmail`: rumble only follows a
+			// relation whose joined columns are readable, and conferenceUser.user joins on the email
+			email: true,
 			locale: false,
 			createdAt: false,
 			updatedAt: false
@@ -39,39 +41,30 @@ abilityBuilder.user.allow('read').when((ctx) => {
 	};
 });
 
-object({ table: 'user' });
+r.implementObject({ table: 'user' });
 
-const UserClaims = schemaBuilder
-	.objectRef<{
-		id: string;
-		givenName: string | null;
-		familyName: string | null;
-		email: string | null;
-		preferredUsername: string | null;
-		locale: string | null;
-	}>('UserClaims')
-	.implement({
-		fields: (t) => ({
-			id: t.exposeString('id'),
-			givenName: t.exposeString('givenName', { nullable: true }),
-			familyName: t.exposeString('familyName', { nullable: true }),
-			email: t.exposeString('email', { nullable: true }),
-			preferredUsername: t.exposeString('preferredUsername', { nullable: true }),
-			locale: t.exposeString('locale', { nullable: true })
-		})
-	});
+const UserClaims = r.objectType('UserClaims', {
+	fields: {
+		id: 'String',
+		givenName: { type: 'String', nullable: true },
+		familyName: { type: 'String', nullable: true },
+		email: { type: 'String', nullable: true },
+		preferredUsername: { type: 'String', nullable: true },
+		locale: { type: 'String', nullable: true }
+	}
+});
 
-query({ table: 'user' });
+r.implementQuery({ table: 'user' });
 
-schemaBuilder.queryFields((t) => ({
-	isGlobalAdmin: t.boolean({
-		resolve: (root, args, ctx) => {
-			ctx.mustBeLoggedIn();
-			return isGlobalAdmin(ctx);
-		}
-	}),
-	currentUserClaims: t.field({
-		type: UserClaims,
-		resolve: (_root, _args, ctx) => userClaims(ctx.mustBeLoggedIn())
-	})
-}));
+r.queryField('isGlobalAdmin', {
+	type: 'Boolean',
+	resolve: ({ context: ctx }) => {
+		ctx.mustBeLoggedIn();
+		return isGlobalAdmin(ctx);
+	}
+});
+
+r.queryField('currentUserClaims', {
+	type: UserClaims,
+	resolve: ({ context: ctx }) => userClaims(ctx.mustBeLoggedIn())
+});

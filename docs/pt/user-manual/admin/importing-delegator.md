@@ -53,10 +53,15 @@ No último passo, **Editar**, os administradores globais clicam em **Criar Confe
 
 Em vez de trocar ficheiros, o CHASE pode ser ligado a uma instância do MUNify DELEGATOR. A ligação configura-se no servidor, não na interface: ambas as instâncias autenticam as pessoas no mesmo fornecedor e conhecem-se através dele. Depois de configurada, o launcher mostra aos Global Admins o seu estado. A partir daí:
 
-- Cada conferência do DELEGATOR aparece aqui por si, com os seus comités, pontos da agenda, funções, equipa e, assim que a atribuição for publicada, os participantes. O launcher deixa de criar ou importar conferências.
-- O que vem do DELEGATOR altera-se lá: nomes, siglas, datas e pessoas não podem ser editados nem eliminados aqui. O estado das sessões, as definições de apresentação e tudo o que acrescentar localmente continuam a ser seus.
-- O DELEGATOR lê de volta a presença e as resoluções adotadas, e os documentos de trabalho aceites chegam aqui como rascunhos (marcados com **Do DELEGATOR, versão n**) até alguém os alterar aqui.
+- Cada conferência do DELEGATOR aparece aqui por si, com os seus comités, pontos da agenda, funções, equipa e, assim que a atribuição for publicada, os participantes.
+- Continua a poder criar conferências próprias com **Criar Conferência**. São geridas inteiramente no CHASE, e o DELEGATOR não sabe delas. No launcher, os Global Admins veem em cada conferência se está **Gerido no DELEGATOR** ou **Gerido no CHASE**.
+- O que vem do DELEGATOR altera-se lá: nomes, siglas, datas e pessoas não podem ser editados nem eliminados aqui, nem a própria conferência. Na configuração aparecem bloqueados. O estado das sessões, as definições de apresentação e tudo o que acrescentar localmente continuam a ser seus.
+- Se o DELEGATOR enviar mais tarde um comité com o mesmo nome ou um país que acrescentou aqui, assume o seu registo com tudo o que já decorreu nele. Se dois comités diferentes tiverem a mesma sigla, ou o DELEGATOR der a um dos seus comités o nome do seu, a sincronização desta conferência para até mudar o nome ou a sigla do seu comité ou o eliminar. Os Global Admins veem o erro no cartão da ligação no launcher.
+- Se o DELEGATOR retirar um país a que deu aqui um lugar, o país fica com esse lugar, enquanto o comité existir, e passa a ser gerido no CHASE.
+- O DELEGATOR lê de volta a presença e as resoluções adotadas, e os documentos de trabalho aceites chegam aqui como rascunhos (marcados com **Do DELEGATOR, versão n**) até alguém os alterar aqui. Um rascunho apagado aqui não volta.
 - As alterações chegam sozinhas. Se faltar algo, os Global Admins clicam em **Sincronizar agora**, no cartão da ligação no launcher ou acima dos utilizadores de uma conferência na configuração: o CHASE pede tudo de novo ao DELEGATOR, e o DELEGATOR lê o CHASE de novo.
+- Quando uma conferência termina no DELEGATOR ou é lá eliminada, fica aqui e passa a ser gerida no CHASE.
+- Um ficheiro de uma conferência que já está aqui não pode ser importado de novo. Se ao criar uma conferência reaproveitar o ID do DELEGATOR, ela passa a pertencer ao DELEGATOR assim que chegar de lá.
 - Retirar a ligação da configuração termina tudo isto. Os registos ficam como registos locais normais.
 
-A importação de ficheiros e a exportação de presença continuam disponíveis em "avançado" para quando não há ligação.
+A importação de ficheiros e a exportação de presença continuam disponíveis para conferências que não chegam pela ligação.

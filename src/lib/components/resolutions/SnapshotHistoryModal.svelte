@@ -14,7 +14,7 @@
 
 	let { open = $bindable(), paperId, close }: Props = $props();
 
-	const snapshots = await client.liveQuery.paperContentSnapshots({
+	const snapshots = await client.subscribe.paperContentSnapshots({
 		__args: {
 			where: { paper: { id: { eq: paperId } } },
 			orderBy: { createdAt: 'desc' }

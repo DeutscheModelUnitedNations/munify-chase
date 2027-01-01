@@ -24,7 +24,7 @@
 		presentationOpen
 	} from '#lib/state/presentationWindow.svelte';
 
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: page.params.committeeId! },
 		id: true,
 		status: true,

@@ -11,9 +11,10 @@
 
 	const currentUser = await getCurrentUser();
 
-	const conference = await client.liveQuery.conference({
+	const conference = await client.subscribe.conference({
 		__args: { id: page.params.conferenceId! },
 		id: true,
+		managedByDelegator: true,
 		title: true,
 		pressWebsite: true,
 		location: true,
@@ -23,11 +24,13 @@
 		logoSvg: true,
 		committees: {
 			id: true,
+			managedByDelegator: true,
 			name: true,
 			abbreviation: true,
 			observersVoteOnProcedure: true,
 			members: {
 				id: true,
+				managedByDelegator: true,
 				representation: {
 					id: true,
 					name: true,
@@ -40,6 +43,7 @@
 		},
 		users: {
 			id: true,
+			managedByDelegator: true,
 			userEmail: true,
 			name: true,
 			conferenceUserType: true,
@@ -75,6 +79,7 @@
 		},
 		representations: {
 			id: true,
+			managedByDelegator: true,
 			name: true,
 			alpha2Code: true,
 			alpha3Code: true,
@@ -102,7 +107,7 @@
 		}
 	});
 
-	const conferenceUsers = await client.liveQuery.conferenceUsers({
+	const conferenceUsers = await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				conference: { id: { eq: page.params.conferenceId } },

@@ -22,6 +22,7 @@ import {
 const rep = { id: 'r', name: 'Peru', alpha2Code: 'PE', alpha3Code: 'PER', icon: null };
 const row = (overrides: Partial<ConferenceUserRow> = {}): ConferenceUserRow => ({
 	id: 'u',
+	managedByDelegator: false,
 	userEmail: 'a@b.de',
 	name: null,
 	conferenceUserType: 'DELEGATE',

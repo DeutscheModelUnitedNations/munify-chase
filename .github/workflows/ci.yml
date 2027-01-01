@@ -6,6 +6,10 @@ on:
     branches: [main]
     tags: ['*']
 
+# Read-only unless a job asks for more below
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -18,14 +22,14 @@ jobs:
   format:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - run: bun run format:check
 
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bun run lint
@@ -33,7 +37,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bun run test
@@ -41,7 +45,7 @@ jobs:
   i18n:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - run: bun run i18n:check
       - run: bun run i18n:validate
@@ -49,9 +53,9 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
-      - uses: aquasecurity/trivy-action@v0.36.0
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -66,7 +70,7 @@ jobs:
   typecheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bunx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
@@ -100,7 +104,7 @@ jobs:
       # oidc-mock.yaml's "Global Admin" is one by its `roles` claim, as in .env.example
       OIDC_ROLE_CLAIM: roles
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bun run db:migrate
@@ -109,7 +113,7 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:e2e
       - if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-results
           path: test-results/
@@ -122,15 +126,19 @@ jobs:
   # steps skip, so the job still passes for docker-build's `needs`.
   migration-upgrade:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # paths-filter lists the files of a pull request
+      pull-requests: read
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The previous release tag and its tree
           fetch-depth: 0
           fetch-tags: true
-      - uses: dorny/paths-filter@v4
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: changes
         if: github.event_name == 'pull_request'
         with:
@@ -164,7 +172,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Complexity hotspots are derived from git history, which a shallow
           # clone truncates.
@@ -177,14 +185,15 @@ jobs:
       - run: bunx svelte-kit sync
       - run: bunx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
 
-      # Rendered twice on purpose: re-rendering a saved JSON report loses the score.
-      # Each pass is a couple of seconds.
+      # Rendered twice on purpose, a couple of seconds each. The combined report has no
+      # health score, so that comes from `fallow health` and is added to the end of both.
       - name: Analyse
         run: |
           set -o pipefail
+          score=$(bunx fallow health --score --no-findings-gate --format github-summary | sed -n '/Health:/p')
           render() {
             local status=0
-            bunx fallow --score --format "$1" > "$2" || status=$?
+            bunx fallow --format "$1" > "$2" || status=$?
             # 0 = clean, 1 = findings; both are successful runs. Anything higher is a
             # real error and should surface rather than post a broken comment.
             if [ "$status" -gt 1 ]; then
@@ -192,6 +201,7 @@ jobs:
               cat "$2"
               exit 1
             fi
+            printf '\n%s\n' "$score" >> "$2"
           }
           render pr-comment-github fallow-comment.md
           render github-summary fallow-summary.md
@@ -200,7 +210,7 @@ jobs:
       # Pull requests from a fork get a read-only token whatever this job asks
       # for, so posting 403s there. The report is on the job summary either way,
       # and an advisory job must not go red over a comment it could not write.
-      - uses: actions/github-script@v9
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
             const body = require('fs').readFileSync('fallow-comment.md', 'utf8');
@@ -244,7 +254,7 @@ jobs:
     env:
       NODE_OPTIONS: '--max-old-space-size=8192'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - run: bunx svelte-kit sync
       - run: bunx @inlang/paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
@@ -265,17 +275,23 @@ jobs:
   docker-build:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     env:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       SENTRY_URL: ${{ secrets.SENTRY_URL }}
-      # the image as built, before the checks passed; `publish` gives it its real tags
-      STAGED: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
     steps:
-      - uses: actions/checkout@v7
+      # The image as built, before the checks passed; `publish` gives it its real tags. Docker
+      # refuses capitals in a repository name, so the name is lowercased here.
+      - name: Name the staged image
+        run: echo "STAGED=ghcr.io/${GITHUB_REPOSITORY,,}:ci-${GITHUB_SHA}" >> "$GITHUB_ENV"
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
@@ -283,12 +299,12 @@ jobs:
 
       # labels only (source, revision, version); the tags come with `publish`
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ghcr.io/${{ github.repository }}
 
       - id: build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           push: true
@@ -299,7 +315,7 @@ jobs:
             VERSION=${{ github.ref_name }}
             SHA=${{ github.sha }}
 
-      - uses: aquasecurity/trivy-action@v0.36.0
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.STAGED }}
           format: 'table'
@@ -354,22 +370,25 @@ jobs:
     if: github.event_name == 'push'
     needs: [format, lint, test, i18n, security, typecheck, e2e, migration-upgrade, docker-build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           flavor: |
             latest=false
@@ -386,8 +405,8 @@ jobs:
       - name: Tag the image
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
-          STAGED: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
         run: |
+          STAGED="ghcr.io/${GITHUB_REPOSITORY,,}:ci-${GITHUB_SHA}"
           args=()
           while read -r tag; do [ -n "$tag" ] && args+=(-t "$tag"); done <<< "$TAGS"
           docker buildx imagetools create "${args[@]}" "$STAGED"
@@ -408,15 +427,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   # ============================================
-  # LAYER 3: DEPLOY (push to main / tag only)
+  # LAYER 3: DEPLOY (version tag push only)
   # ============================================
   # Triggers a Dokploy redeploy of the application once the new image has
   # been built, scanned and published under its tags. Dokploy's per-app
   # deploy webhook just needs a POST to its URL — the application to
   # redeploy is encoded in the URL itself, so no body/auth header is needed.
+  # Only version tags (v1.2.3) deploy; a push to main just publishes the `main` image.
 
   deploy:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [publish]
     runs-on: ubuntu-latest
     env:
@@ -445,20 +465,74 @@ jobs:
       contents: write
     outputs:
       body: ${{ steps.notes.outputs.body }}
+      id: ${{ steps.gh-release.outputs.id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - id: notes
         uses: ./.github/actions/release-notes
         with:
           version: ${{ github.ref_name }}
 
-      - uses: softprops/action-gh-release@v3
+      - id: gh-release
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           generate_release_notes: true
           body: ${{ steps.notes.outputs.body }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Adds German and English release notes for organisers to the release body
+  # (scripts/release-summary/: a focus sentence, features by audience, fixes), written
+  # from the PR descriptions, which munify.cloud shows in its news, then asks
+  # the website to rebuild and announces the release in Slack (`postToSlack.ts`, the
+  # webhook's channel, `SLACK_RELEASE_LOCALE` de/en). Each step is skipped while its secret is missing.
+  release-summary:
+    if: github.ref_type == 'tag'
+    needs: [release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-bun
+
+      - name: Summarise the release
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::ANTHROPIC_API_KEY is not set, the release keeps its body without a summary"
+            exit 0
+          fi
+          bun scripts/release-summary/run.ts
+
+      - name: Tell munify.cloud
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::WEBSITE_DISPATCH_TOKEN is not set, munify.cloud picks the release up at its daily build"
+            exit 0
+          fi
+          gh api repos/DeutscheModelUnitedNations/munify-website/dispatches -f event_type=app-released
+
+      - name: Announce in Slack
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          SLACK_RELEASE_WEBHOOK_URL: ${{ secrets.SLACK_RELEASE_WEBHOOK_URL }}
+          SLACK_RELEASE_LOCALE: ${{ vars.SLACK_RELEASE_LOCALE }}
+        run: |
+          if [ -z "$SLACK_RELEASE_WEBHOOK_URL" ]; then
+            echo "::warning::SLACK_RELEASE_WEBHOOK_URL is not set, the release is not announced in Slack"
+            exit 0
+          fi
+          bun scripts/release-summary/postToSlack.ts
 
   # ============================================
   # LAYER 4: NATIVE CLIENT BUILD (tag push only)
@@ -494,7 +568,7 @@ jobs:
             args: '--target universal-apple-darwin'
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: native-client
           fetch-depth: 0
@@ -522,12 +596,12 @@ jobs:
       - uses: ./.github/actions/setup-bun
 
       - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: ${{ matrix.rust_targets }}
 
       - name: Rust cache
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: ./src-tauri -> target
 
@@ -537,7 +611,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
 
-      - uses: tauri-apps/tauri-action@v1
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PUBLIC_OIDC_AUTHORITY: ${{ vars.PUBLIC_OIDC_AUTHORITY }}
@@ -547,14 +621,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          # Attach the artifacts to the release the `release` job created for
-          # this tag. tauri-action finds the existing release by tag name.
-          #
-          # tauri-action unconditionally overwrites the body of an existing,
-          # non-draft release with whatever `releaseBody` resolves to
-          # (tauri-apps/tauri-action#1277) — pass the same body the `release`
-          # job used, or this step blanks it out.
-          tagName: ${{ github.ref_name }}
+          # Attach the artifacts to the release the `release` job created. By
+          # tag name, tauri-action would overwrite the body of the existing
+          # release (tauri-apps/tauri-action#1277), dropping GitHub's generated
+          # "What's Changed" and the summary `release-summary` writes meanwhile;
+          # by id it only uploads. `releaseBody` then only fills latest.json's
+          # notes for the updater.
+          releaseId: ${{ needs.release.outputs.id }}
           releaseBody: ${{ needs.release.outputs.body }}
           releaseDraft: false
           # NOTE: prereleases are excluded by GitHub's /releases/latest, which the

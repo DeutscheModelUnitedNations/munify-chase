@@ -1,8 +1,20 @@
+import { browser } from '$app/env';
 import { client, type UserClaims } from '#lib/api/rumbleClient/client';
 import { urqlClient } from '#lib/api/client';
 import { isLocalConferenceActive, LOCAL_DEMO_GUEST_CLAIMS } from '#lib/state/localDemo.svelte';
 
 let user = $state<UserClaims>();
+
+function fetchCurrentUser() {
+	return client.query.currentUserClaims({
+		id: true,
+		givenName: true,
+		familyName: true,
+		email: true,
+		preferredUsername: true,
+		locale: true
+	});
+}
 
 export async function getCurrentUser() {
 	// Checked unconditionally, ahead of the cache: `user` is a module-level singleton, so
@@ -12,18 +24,10 @@ export async function getCurrentUser() {
 		return LOCAL_DEMO_GUEST_CLAIMS;
 	}
 
-	if (!user) {
-		const result = await client.query.currentUserClaims({
-			id: true,
-			givenName: true,
-			familyName: true,
-			email: true,
-			preferredUsername: true,
-			locale: true
-		});
+	// On the server this module is shared by the requests of every user, so nothing is kept there.
+	if (!browser) return fetchCurrentUser();
 
-		user = result;
-	}
+	user ??= await fetchCurrentUser();
 	return user;
 }
 

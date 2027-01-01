@@ -1,36 +1,8 @@
-import { createYoga } from '#api/rumble';
-import { dev } from '$app/env';
+import type { RequestHandler } from '@sveltejs/kit';
+import { r } from '#api/rumble';
 
 import '#api/handlers/register';
 
-const yogaInstance = createYoga({
-	graphqlEndpoint: '/api/graphql',
-	maskedErrors: !dev,
-	// The deepest query in this app reaches depth 7
-	// (committee → activeAgendaItem → speakersList → speakers → committeeMember → representation → name).
-	// Raise armor's default of 6 to 10 so legitimate queries pass while still rejecting absurd ones.
-	armorConfig: {
-		maxDepth: { n: 10 }
-	},
-	fetchAPI: {
-		fetch,
-		Request,
-		Response,
-		Headers,
-		FormData,
-		ReadableStream,
-		WritableStream,
-		TransformStream,
-		Blob,
-		// File doesn't seem to exist
-		// File,
-		btoa,
-		TextEncoder,
-		TextDecoder,
-		URLPattern,
-		URL,
-		URLSearchParams
-	}
-});
-
-export { yogaInstance as GET, yogaInstance as POST, yogaInstance as OPTIONS };
+export const GET: RequestHandler = (event) => r.handle(event.request, event);
+export const POST: RequestHandler = (event) => r.handle(event.request, event);
+export const OPTIONS: RequestHandler = (event) => r.handle(event.request, event);

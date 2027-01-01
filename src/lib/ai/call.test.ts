@@ -5,7 +5,7 @@ const engine = vi.hoisted(() => ({
 	loadedModelSupportsThinking: vi.fn(() => true),
 	resetIdleTimer: vi.fn()
 }));
-const urql = vi.hoisted(() => ({ query: vi.fn() }));
+const urql = vi.hoisted(() => ({ mutation: vi.fn() }));
 vi.mock('./model', () => engine);
 vi.mock('#lib/api/client', () => ({ urqlClient: urql }));
 
@@ -22,7 +22,7 @@ function localEngine(content: string | undefined) {
 }
 
 function serverAnswers(result: { data?: unknown; error?: unknown }) {
-	urql.query.mockReturnValue({ toPromise: () => Promise.resolve(result) });
+	urql.mutation.mockReturnValue({ toPromise: () => Promise.resolve(result) });
 }
 
 beforeEach(() => {
@@ -69,11 +69,10 @@ describe('callAI offline', () => {
 });
 
 describe('callAI online', () => {
-	it('asks the server, bypassing the cache', async () => {
+	it('asks the server', async () => {
 		serverAnswers({ data: { aiCall: 'Answer' } });
 		expect(await callAI({ messages, mode: 'online', temperature: 0.1 })).toBe('Answer');
-		expect(urql.query.mock.calls[0][1]).toMatchObject({ messages, temperature: 0.1 });
-		expect(urql.query.mock.calls[0][2]).toEqual({ requestPolicy: 'network-only' });
+		expect(urql.mutation.mock.calls[0][1]).toMatchObject({ messages, temperature: 0.1 });
 	});
 
 	it('answers empty without data and throws the server error', async () => {

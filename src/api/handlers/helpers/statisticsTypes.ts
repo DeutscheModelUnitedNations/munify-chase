@@ -1,46 +1,42 @@
-import { db } from '#api/db/db';
-import { schemaBuilder } from '#api/rumble';
-import type { CommitteeActivity } from './statisticsMath';
-import type { ResolverContext } from './paperAccess';
+import { r, type Guarded } from '#api/rumble';
+import type { Context } from '#api/context';
 
 /**
  * The committee activity type the statistics and mission control both answer, each under its own
  * name and with its own type of `committeeId`.
  */
-export function committeeActivityType({ name, idAs }: { name: string; idAs: 'ID' | 'String' }) {
-	const ref = schemaBuilder.objectRef<CommitteeActivity>(name);
-	schemaBuilder.objectType(ref, {
-		fields: (t) => ({
-			committeeId: idAs === 'ID' ? t.exposeID('committeeId') : t.exposeString('committeeId'),
-			committeeName: t.exposeString('committeeName'),
-			committeeAbbreviation: t.exposeString('committeeAbbreviation'),
-			totalSpeakingSeconds: t.exposeInt('totalSpeakingSeconds'),
-			speechCount: t.exposeInt('speechCount'),
-			voteCount: t.exposeInt('voteCount')
-		})
-	});
-	return ref;
-}
-
-/** The conference, when the signed-in caller may read it. */
-async function readableConference({
-	ctx,
-	conferenceId
+export function committeeActivityType<const Name extends string, Id extends 'ID' | 'String'>({
+	name,
+	idAs
 }: {
-	ctx: ResolverContext;
-	conferenceId: string;
+	name: Name;
+	idAs: Id;
 }) {
-	ctx.mustBeLoggedIn();
-	return db.query.conference.findFirst(
-		(await ctx.abilities.conference.filter('read')).merge({ where: { id: conferenceId } }).query
-			.single
-	);
+	return r.objectType(name, {
+		fields: {
+			committeeId: idAs as 'ID' | 'String',
+			committeeName: 'String',
+			committeeAbbreviation: 'String',
+			totalSpeakingSeconds: 'Int',
+			speechCount: 'Int',
+			voteCount: 'Int'
+		}
+	});
 }
 
-/** A resolver for a conference's figures, answering null unless the caller may read it. */
+/** A resolver for a conference's figures, answering null unless the signed-in caller may read it. */
 export function forReadableConference<T>(figuresOf: (conferenceId: string) => Promise<T>) {
-	return async (_root: unknown, args: { conferenceId: string }, ctx: ResolverContext) =>
-		(await readableConference({ ctx, conferenceId: args.conferenceId }))
-			? figuresOf(args.conferenceId)
-			: null;
+	return async ({
+		args: { conferenceId },
+		context,
+		guarded
+	}: {
+		args: { conferenceId: string };
+		context: Context;
+		guarded: Guarded;
+	}) => {
+		context.mustBeLoggedIn();
+		const conference = await guarded.conference.findFirst({ where: { id: conferenceId } });
+		return conference ? figuresOf(conferenceId) : null;
+	};
 }

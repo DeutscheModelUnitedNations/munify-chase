@@ -17,7 +17,7 @@
 	let { open = $bindable(), conferenceId, actor, committees }: Props = $props();
 
 	// The people sitting for the NSA, each of whom needs a committee
-	const users = await client.liveQuery.conferenceUsers({
+	const users = await client.subscribe.conferenceUsers({
 		__args: { where: { conference: { id: { eq: conferenceId } } } },
 		id: true,
 		userEmail: true,

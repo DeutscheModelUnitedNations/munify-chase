@@ -22,7 +22,7 @@ export function completeVotingSession({
  * "is a vote happening?": open iff it references a session, closed when null.
  */
 export function liveVoteWithBallots(committeeId: string) {
-	return client.liveQuery.committee({
+	return client.subscribe.committee({
 		__args: { id: committeeId },
 		id: true,
 		activeVotingSession: {

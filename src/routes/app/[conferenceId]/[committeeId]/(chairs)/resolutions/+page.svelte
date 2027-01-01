@@ -22,7 +22,7 @@
 	const conferenceId = $derived(page.params.conferenceId!);
 	const committeeId = $derived(page.params.committeeId!);
 
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: committeeId },
 		id: true,
 		name: true,
@@ -51,7 +51,7 @@
 		}
 	}
 
-	const papers = await client.liveQuery.resolutionPapers({
+	const papers = await client.subscribe.resolutionPapers({
 		__args: { where: { committee: { id: { eq: committeeId } } } },
 		...paperListSelection,
 		createdAt: true,

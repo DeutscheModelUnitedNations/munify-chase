@@ -18,7 +18,7 @@
 	// happening?" — driving the modal from this FK keeps every tab consistent
 	// (including offline popups whose cross-tab synthetic mutations would otherwise
 	// roll back a list-based `where: completedAt isNull` query result).
-	const committeeWithVote = await client.liveQuery.committee({
+	const committeeWithVote = await client.subscribe.committee({
 		__args: { id: committeeId },
 		id: true,
 		activeVotingSession: {

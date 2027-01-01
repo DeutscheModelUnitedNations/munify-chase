@@ -12,6 +12,7 @@
 
 	interface Representation {
 		id: string;
+		managedByDelegator: boolean;
 		name: string | null;
 		alpha2Code: string | null;
 		alpha3Code: string | null;
@@ -124,9 +125,14 @@
 									</button>
 								{/if}
 								<button
-									class="btn btn-ghost btn-sm text-error"
+									class="btn btn-ghost btn-sm"
+									class:text-error={!actor.managedByDelegator}
 									onclick={() => deleteActor(actor.id)}
 									aria-label={m.deleteRepresentation()}
+									disabled={actor.managedByDelegator}
+									title={actor.managedByDelegator
+										? m.lockedByDelegator()
+										: m.deleteRepresentation()}
 								>
 									<i aria-hidden="true" class="ph-fill ph-trash text-sm"></i>
 								</button>

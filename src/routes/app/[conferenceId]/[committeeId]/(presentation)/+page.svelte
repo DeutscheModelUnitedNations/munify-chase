@@ -28,7 +28,7 @@
 
 	const committeeId = page.params.committeeId!;
 
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: committeeId },
 		id: true,
 		abbreviation: true,
@@ -118,9 +118,9 @@
 		type: true
 	} as const;
 
-	const pendingRequests = await client.liveQuery.requests({
+	const pendingRequests = await client.subscribe.requests({
 		__args: {
-			where: { committeeId: { eq: committeeId }, status: 'PENDING' },
+			where: { committeeId: { eq: committeeId }, status: { eq: 'PENDING' } },
 			orderBy: { createdAt: 'asc' }
 		},
 		id: true,

@@ -32,7 +32,7 @@
 		committeeMember: { id: true, representation: representationSelection }
 	} as const;
 
-	const sponsors = await client.liveQuery.amendmentSponsors({
+	const sponsors = await client.subscribe.amendmentSponsors({
 		__args: { where: { amendment: { id: { eq: amendmentId } } } },
 		...sponsorSelection
 	});

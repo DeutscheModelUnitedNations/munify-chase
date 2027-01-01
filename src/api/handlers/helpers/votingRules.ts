@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 import { votesIn } from '#lib/helpers/seatRights';
 
 type VotingMode = 'SHOW_OF_HANDS' | 'ROLL_CALL' | 'DEVICE_BASED';
@@ -44,7 +44,7 @@ export function assertActiveSession({
 	sessionId: string;
 }) {
 	if (activeVotingSessionId !== sessionId) {
-		throw new GraphQLError('Voting session is not the active session for this committee');
+		throw new RumbleError('Voting session is not the active session for this committee');
 	}
 }
 
@@ -61,16 +61,16 @@ export function assertDeviceWindowOpen({
 	now: number;
 }) {
 	if (session.mode !== 'DEVICE_BASED') {
-		throw new GraphQLError('Voting session is not a device-based vote');
+		throw new RumbleError('Voting session is not a device-based vote');
 	}
 	if (!session.deviceVotingStartedAt || !session.deviceVotingWindowSeconds) {
-		throw new GraphQLError('Voting window has not been opened');
+		throw new RumbleError('Voting window has not been opened');
 	}
 	const windowEndsAt =
 		session.deviceVotingStartedAt.getTime() +
 		session.deviceVotingWindowSeconds * 1000 +
 		DEVICE_VOTE_GRACE_MS;
-	if (now > windowEndsAt) throw new GraphQLError('Voting window has closed');
+	if (now > windowEndsAt) throw new RumbleError('Voting window has closed');
 }
 
 /**
@@ -88,19 +88,19 @@ export function deviceVoterSeat({
 	committeeId: string;
 }) {
 	if (conferenceUser.conferenceUserType !== 'DELEGATE') {
-		throw new GraphQLError('Only delegates can cast a device-based vote');
+		throw new RumbleError('Only delegates can cast a device-based vote');
 	}
 	const seat = conferenceUser.committeeMember;
-	if (!seat) throw new GraphQLError('Delegate is not assigned to a committee seat');
+	if (!seat) throw new RumbleError('Delegate is not assigned to a committee seat');
 	if (!seat.present) {
 		// Otherwise an absent delegate's vote lands in the votingVote table and inflates
 		// votesPro/Con/Abstain, while the chair/presentation "who hasn't voted" list (scoped to
 		// present members only, matching the roll-call chair's own member filter) never lists (or
 		// clears) them, so the tally silently drifts out of sync with what's displayed.
-		throw new GraphQLError('Delegate must be marked as present to vote');
+		throw new RumbleError('Delegate must be marked as present to vote');
 	}
 	if (seat.committeeId !== committeeId) {
-		throw new GraphQLError('Delegate is not a member of this committee');
+		throw new RumbleError('Delegate is not a member of this committee');
 	}
 	return seat.id;
 }
@@ -117,7 +117,7 @@ export function assertVotesIn({
 	substantive: boolean;
 }) {
 	if (!votesIn({ representationType: seat.representation.type }, seat.committee, substantive)) {
-		throw new GraphQLError(
+		throw new RumbleError(
 			substantive
 				? 'Observer states have no vote in substantive votes'
 				: 'This seat has no vote in this committee'

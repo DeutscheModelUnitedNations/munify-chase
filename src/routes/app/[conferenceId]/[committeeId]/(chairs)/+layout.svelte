@@ -35,7 +35,7 @@
 	const committeeId = page.params.committeeId!;
 	const conferenceId = page.params.conferenceId!;
 
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: committeeId },
 		id: true,
 		abbreviation: true,
@@ -100,9 +100,9 @@
 	// Persistent notifications for incoming requests - kept separate from the
 	// `committee` query above so it can be watched in its own effect below
 	// regardless of which chair tab is open.
-	const pendingRequestsForNotifications = await client.liveQuery.requests({
+	const pendingRequestsForNotifications = await client.subscribe.requests({
 		__args: {
-			where: { committeeId: { eq: committeeId }, status: 'PENDING' },
+			where: { committeeId: { eq: committeeId }, status: { eq: 'PENDING' } },
 			orderBy: { createdAt: 'asc' }
 		},
 		id: true,

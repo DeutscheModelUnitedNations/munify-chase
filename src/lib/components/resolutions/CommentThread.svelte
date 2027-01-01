@@ -29,7 +29,8 @@
 		author: {
 			id: true,
 			name: true,
-			userEmail: true,
+			// Only the team may read the email of others, for anybody else it is null
+			...(isTeam(viewer) ? { userEmail: true } : {}),
 			conferenceUserType: true,
 			user: {
 				givenName: true,

@@ -23,7 +23,7 @@
 	const committeeId = $derived(page.params.committeeId!);
 
 	const currentUser = await getCurrentUser();
-	const conferenceUsers = await client.liveQuery.conferenceUsers({
+	const conferenceUsers = await client.subscribe.conferenceUsers({
 		__args: {
 			where: {
 				user: { id: { eq: currentUser.id ?? '' } },
@@ -38,13 +38,13 @@
 	const myMemberId = $derived(viewer?.committeeMemberId ?? null);
 	const myConfUserId = $derived(viewer?.id ?? '');
 
-	const committee = await client.liveQuery.committee({
+	const committee = await client.subscribe.committee({
 		__args: { id: committeeId },
 		id: true,
 		activeAgendaItem: { id: true, title: true }
 	});
 
-	const papers = await client.liveQuery.resolutionPapers({
+	const papers = await client.subscribe.resolutionPapers({
 		__args: { where: { committee: { id: { eq: committeeId } } } },
 		...paperListSelection,
 		editors: { id: true, conferenceUser: { id: true } }

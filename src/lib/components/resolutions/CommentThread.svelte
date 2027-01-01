@@ -18,7 +18,7 @@
 
 	let { paperId, selectedClauseId, viewer }: Props = $props();
 
-	const comments = await client.liveQuery.resolutionComments({
+	const comments = await client.subscribe.resolutionComments({
 		__args: { where: { paper: { id: { eq: paperId } } }, orderBy: { createdAt: 'asc' } },
 		id: true,
 		content: true,
@@ -29,8 +29,7 @@
 		author: {
 			id: true,
 			name: true,
-			// Only the team may read the email of others: for anybody else it resolves to null, which
-			// the non-null field turns into an error that takes the whole page down
+			// Only the team may read the email of others, for anybody else it is null
 			...(isTeam(viewer) ? { userEmail: true } : {}),
 			conferenceUserType: true,
 			user: {

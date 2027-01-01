@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	conferenceChange,
-	leftOutNotes,
+	conferenceNotes,
 	leftOutWarning,
 	openConferences,
 	sameConference,
@@ -124,16 +124,16 @@ describe('leftOutWarning', () => {
 	});
 });
 
-describe('leftOutNotes', () => {
+describe('conferenceNotes', () => {
 	it("keeps each conference's warning until that conference is written without one", () => {
-		const notes = leftOutNotes();
+		const notes = conferenceNotes();
 		expect(notes.text()).toBeNull();
-		notes.note({ conferenceId: 'a', warning: 'a misses people' });
-		notes.note({ conferenceId: 'b', warning: undefined });
+		notes.note({ conferenceId: 'a', text: 'a misses people' });
+		notes.note({ conferenceId: 'b', text: undefined });
 		expect(notes.text()).toBe('a misses people');
-		notes.note({ conferenceId: 'b', warning: 'b misses people' });
+		notes.note({ conferenceId: 'b', text: 'b misses people' });
 		expect(notes.text()).toBe('a misses people\nb misses people');
-		notes.note({ conferenceId: 'a', warning: undefined });
+		notes.note({ conferenceId: 'a', text: undefined });
 		expect(notes.text()).toBe('b misses people');
 	});
 });

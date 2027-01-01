@@ -1,6 +1,7 @@
-import { nativeDateExchange } from '@m1212e/rumble/client';
+import { rumbleExchange } from '@m1212e/rumble/client';
 import {
 	Client,
+	type ClientOptions,
 	CombinedError,
 	type Exchange,
 	type Operation,
@@ -23,9 +24,9 @@ import {
 	removeClearOfflineCacheMarker
 } from '#lib/helpers/clearOfflineCacheMarker';
 import { makeLocalDemoMutationResult, makeSuccessResult } from './localDemo/operationResults';
+import { createIsolatedClient } from './isolatedOperations';
 import { cleanupStaleCaches, hashSchema } from './offlineCacheStorage';
 import { remoteFunctionsExchange } from './remoteFunctionsExchange';
-import { serverRequest } from './serverRequest';
 import { keepSyntheticOptimisticExchange } from './syntheticOptimisticExchange';
 import {
 	localDemoConferenceUpdates,
@@ -34,7 +35,7 @@ import {
 	withLocalDemoMutationCommits
 } from './localDemo/seedConference';
 
-const exchanges: Exchange[] = [nativeDateExchange];
+const exchanges: Exchange[] = [];
 
 function getLocalDemoSeed(op: Operation): unknown {
 	return (op.context as { localDemoSeed?: unknown }).localDemoSeed;
@@ -146,6 +147,8 @@ if (browser) {
 		(ops$) => {
 			reexecuteActiveQueries = () => {
 				for (const op of activeQueries.values()) {
+					// rumbleExchange subscribes a live query again itself
+					if (op.context.isLiveQuery) continue;
 					client.reexecuteOperation(
 						makeOperation('query', op, { ...op.context, requestPolicy: 'network-only' })
 					);
@@ -273,6 +276,8 @@ if (browser) {
 	});
 
 	exchanges.push(
+		// keeps `client.subscribe` live; below everything that answers queries, right above the transports
+		rumbleExchange,
 		subscriptionExchange({
 			isSubscriptionOperation: (op) => op.kind === 'subscription' || wsConnected,
 			forwardSubscription(request, operation) {
@@ -304,41 +309,23 @@ if (browser) {
 }
 if (!browser) {
 	// TODO maybe remove when remote functions can handle subscriptions
-	exchanges.push(remoteFunctionsExchange);
+	// A live query is asked once here: remoteFunctionsExchange answers it before rumbleExchange,
+	// which only makes it a query at all, would subscribe.
+	exchanges.push(remoteFunctionsExchange, rumbleExchange);
 }
 
 exchanges.push(fetchExchange);
 
-/** A client with this module's exchanges: the browser's one, or one per server request */
-export function makeUrqlClient() {
-	return new Client({
-		url: '/api/graphql',
-		requestPolicy: 'cache-and-network',
-		exchanges,
-		fetchOptions: {
-			credentials: 'include'
-		}
-	});
-}
+export const clientOptions: ClientOptions = {
+	url: '/api/graphql',
+	requestPolicy: 'cache-and-network',
+	exchanges,
+	fetchOptions: {
+		credentials: 'include'
+	}
+};
 
-const sharedClient = makeUrqlClient();
-
-/**
- * The browser's client. On the server it stands for the client of the current request, which
- * the generated `client` calls while a page renders and loads, and only outside a request for
- * the shared one. `hooks.server.ts` gives every request one: a client shares an operation,
- * results included, between everybody asking for the same query, so a shared one would hand one
- * visitor's render what another may read.
- */
-export const urqlClient: Client = browser
-	? sharedClient
-	: new Proxy(sharedClient, {
-			get(shared, prop) {
-				const target = serverRequest()?.client ?? shared;
-				const value = Reflect.get(target, prop, target);
-				return typeof value === 'function' ? value.bind(target) : value;
-			}
-		});
+export const urqlClient = browser ? new Client(clientOptions) : createIsolatedClient(clientOptions);
 
 if (browser) {
 	seedLocalDemoConference(urqlClient);

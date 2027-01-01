@@ -44,9 +44,9 @@
 			: `width: ${getPercentage(votesPro)}`}
 	>
 		{#if showNumbers && votesPro !== 0 && votesPro != null}
-			<span class="badge badge-success border-base-100 translate-2 border-1 shadow-sm"
-				>{votesPro ?? 0}</span
-			>
+			<span class="badge badge-success border-base-100 translate-2 border-1 shadow-sm">
+				{votesPro ?? 0}
+			</span>
 		{/if}
 	</div>
 	<div
@@ -60,9 +60,9 @@
 		style="width: {getPercentage(votesAbstain)}"
 	>
 		{#if showNumbers && votesAbstain != null && votesAbstain !== 0}
-			<span class="badge badge-info border-base-100 -translate-2 border-1 shadow-sm"
-				>{votesAbstain ?? 0}</span
-			>
+			<span class="badge badge-info border-base-100 -translate-2 border-1 shadow-sm">
+				{votesAbstain ?? 0}
+			</span>
 		{/if}
 	</div>
 	<div
@@ -70,9 +70,9 @@
 		style="width: {getPercentage(votesCon)}"
 	>
 		{#if showNumbers && votesCon != null && votesCon !== 0}
-			<span class="badge badge-error border-base-100 -translate-x-2 border-1 shadow-sm"
-				>{votesCon ?? 0}</span
-			>
+			<span class="badge badge-error border-base-100 -translate-x-2 border-1 shadow-sm">
+				{votesCon ?? 0}
+			</span>
 		{/if}
 	</div>
 

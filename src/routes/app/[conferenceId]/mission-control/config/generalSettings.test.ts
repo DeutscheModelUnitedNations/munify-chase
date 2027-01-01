@@ -41,7 +41,7 @@ describe('settings form', () => {
 	});
 
 	it('clears columns of empty fields on save', () => {
-		const update = settingsUpdate({ id: 'c', form: settingsForm(conference) });
+		const update = settingsUpdate({ id: 'c', form: settingsForm(conference), managed: false });
 		expect(update).toEqual({
 			id: 'c',
 			title: 'MUN',
@@ -49,6 +49,16 @@ describe('settings form', () => {
 			location: 'Berlin',
 			startDate: new Date('2026-05-01'),
 			endDate: null,
+			hasModeratedCaucus: true,
+			logoSvg: ''
+		});
+	});
+
+	it('leaves out what a linked DELEGATOR owns', () => {
+		const update = settingsUpdate({ id: 'c', form: settingsForm(conference), managed: true });
+		expect(update).toEqual({
+			id: 'c',
+			pressWebsite: null,
 			hasModeratedCaucus: true,
 			logoSvg: ''
 		});

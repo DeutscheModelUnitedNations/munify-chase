@@ -9,7 +9,7 @@
 	import SortableHeaderCell from './SortableHeaderCell.svelte';
 	import TablePagination from './TablePagination.svelte';
 	import AddMembersForm from './AddMembersForm.svelte';
-	import ManagedPeopleNotice from '#lib/components/delegatorLink/ManagedPeopleNotice.svelte';
+	import ManagedNotice from '#lib/components/delegatorLink/ManagedNotice.svelte';
 	import {
 		assignmentCounts,
 		assignmentRepresentation,
@@ -121,7 +121,7 @@
 		return matchesSearch({
 			search: String(filterValue),
 			texts: [
-				user.userEmail,
+				user.userEmail ?? '',
 				userDisplayName(user),
 				roleLabel(user.conferenceUserType),
 				assignmentText(user),
@@ -219,7 +219,7 @@
 </script>
 
 <BasicCard title={m.conferenceMembers()}>
-	<ManagedPeopleNotice conferenceId={conference.id} />
+	<ManagedNotice conferenceId={conference.id} text={m.delegatorLinkPeopleNotice()} />
 
 	<!-- Search input -->
 	<div class="mb-4">

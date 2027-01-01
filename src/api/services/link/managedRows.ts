@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { RumbleError } from '@m1212e/rumble/error';
 
 /**
  * Rows a linked DELEGATOR owns are changed there (`docs/plans/delegator-link.md`). What CHASE owns
@@ -13,7 +13,7 @@ export function assertNotManagedByDelegator({
 	touchesDelegatorFields?: boolean;
 }) {
 	if (managed && touchesDelegatorFields) {
-		throw new GraphQLError('This comes from MUNify DELEGATOR. Change it there.');
+		throw new RumbleError('This comes from MUNify DELEGATOR. Change it there.');
 	}
 }
 

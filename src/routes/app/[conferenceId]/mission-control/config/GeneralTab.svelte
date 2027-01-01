@@ -16,6 +16,7 @@
 	interface Props {
 		conference: {
 			id: string;
+			managedByDelegator: boolean;
 			title: string;
 			pressWebsite: string | null;
 			location: string | null;
@@ -30,6 +31,8 @@
 
 	let form = $state<GeneralSettingsForm>(settingsForm(untrack(() => conference)));
 	let isSaving = $state(false);
+	/** Title, place and dates of a conference from DELEGATOR are changed there. */
+	let managed = $derived(conference.managedByDelegator);
 
 	let logoPreview = $derived(svgToDataUrl(form.logoSvg));
 
@@ -58,12 +61,20 @@
 		form = settingsForm(conference);
 	});
 
+	// DELEGATOR's fields cannot be edited while locked, so they follow every sync. Otherwise they
+	// would unlock with outdated values once the conference is CHASE's own, and be saved like that.
+	$effect(() => {
+		if (!managed) return;
+		const { title, location, startDate, endDate } = settingsForm(conference);
+		Object.assign(form, { title, location, startDate, endDate });
+	});
+
 	async function saveSettings() {
 		isSaving = true;
 		try {
 			await toast.promise(
 				client.mutate.updateConference({
-					__args: settingsUpdate({ id: conference.id, form }),
+					__args: settingsUpdate({ id: conference.id, form, managed }),
 					id: true
 				}),
 				promiseToastStrings(m.configuration(), 'update')
@@ -84,6 +95,7 @@
 				id="conference-title"
 				type="text"
 				class="input input-bordered w-full"
+				disabled={managed}
 				bind:value={form.title}
 			/>
 		</div>
@@ -110,6 +122,7 @@
 				type="text"
 				class="input input-bordered w-full"
 				placeholder={m.conferenceLocationPlaceholder()}
+				disabled={managed}
 				bind:value={form.location}
 			/>
 		</div>
@@ -123,6 +136,7 @@
 					id="conference-start-date"
 					type="date"
 					class="input input-bordered w-full"
+					disabled={managed}
 					bind:value={form.startDate}
 				/>
 			</div>
@@ -134,6 +148,7 @@
 					id="conference-end-date"
 					type="date"
 					class="input input-bordered w-full"
+					disabled={managed}
 					bind:value={form.endDate}
 				/>
 			</div>

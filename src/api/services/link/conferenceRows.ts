@@ -107,17 +107,18 @@ export function leftOutWarning({
 }
 
 /**
- * Per conference, why people were left out of its last mirror (`leftOutWarning`). The link has one
- * `lastError`, so a conference written fine afterwards must not clear another's warning.
+ * Per conference, what is wrong with its last sync: why it failed, or whom it left out
+ * (`leftOutWarning`). The link has one `lastError`, so a conference written fine afterwards must
+ * not clear another's.
  */
-export function leftOutNotes() {
+export function conferenceNotes() {
 	const notes = new Map<string, string>();
 	return {
-		note({ conferenceId, warning }: { conferenceId: string; warning: string | undefined }) {
-			if (warning) notes.set(conferenceId, warning);
+		note({ conferenceId, text }: { conferenceId: string; text: string | undefined }) {
+			if (text) notes.set(conferenceId, text);
 			else notes.delete(conferenceId);
 		},
-		/** What the link shows, null when no conference leaves anybody out. */
+		/** What the link shows, null when nothing is wrong. */
 		text: () => (notes.size > 0 ? [...notes.values()].join('\n') : null)
 	};
 }

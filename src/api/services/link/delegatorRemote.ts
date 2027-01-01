@@ -1,23 +1,11 @@
 import { Client, fetchExchange, subscriptionExchange, type CombinedError } from '@urql/core';
-import { createClient as createSSEClient } from 'graphql-sse';
-import {
-	makeLiveQuery,
-	makeMutation,
-	makeQuery,
-	makeSubscription,
-	nativeDateExchange
-} from '@m1212e/rumble/client';
+import { createClient as createSSEClient, NetworkError } from 'graphql-sse';
+import { makeMutation, makeQuery, makeSubscription, rumbleExchange } from '@m1212e/rumble/client';
 import { schema } from './delegatorClient/schema';
 import type { Mutation, Query, Subscription } from './delegatorClient/client';
 import { LINK_TOKEN_HEADER } from './linkAuth';
 import { coalesceConnections } from './coalesceConnections';
-
-/** The subscriptions DELEGATOR's schema offers, which a live query subscribes to by name. */
-const availableSubscriptions = new Set(
-	schema.__schema.types
-		.filter((type) => type.name === schema.__schema.subscriptionType?.name)
-		.flatMap((type) => ('fields' in type ? (type.fields ?? []).map((field) => field.name) : []))
-);
+import { lostStreams } from './lostStreams';
 
 /**
  * A typed client of a DELEGATOR instance (`docs/plans/delegator-link.md`), generated from its
@@ -52,9 +40,14 @@ export function createDelegatorClient({
 		return fetch(input, { ...init, headers: merged });
 	};
 	const connections = coalesceConnections(onConnected);
+	const streams = lostStreams(connections.connected);
 	const sse = createSSEClient({
 		url: new URL('/api/graphql', url).toString(),
-		headers,
+		// a failed token request counts as DELEGATOR being away: anything else ends the subscription
+		headers: () =>
+			headers().catch((error: unknown) => {
+				throw new NetworkError(error instanceof Error ? error : String(error));
+			}),
 		// keep trying while DELEGATOR is away; the worker reconciles once it is back
 		retryAttempts: Infinity,
 		on: { connected: connections.connected }
@@ -65,13 +58,24 @@ export function createDelegatorClient({
 		requestPolicy: 'network-only',
 		fetch: linkFetch,
 		exchanges: [
-			nativeDateExchange,
+			// keeps what `subscribe` follows live
+			rumbleExchange,
 			fetchExchange,
 			subscriptionExchange({
 				forwardSubscription: (request) => ({
-					subscribe: (sink) => ({
-						unsubscribe: sse.subscribe({ ...request, query: request.query ?? '' }, sink)
-					})
+					subscribe: (sink) => {
+						const watched = streams.watch(sink);
+						const unsubscribe = sse.subscribe(
+							{ ...request, query: request.query ?? '' },
+							watched.sink
+						);
+						return {
+							unsubscribe: () => {
+								watched.stop();
+								unsubscribe();
+							}
+						};
+					}
 				})
 			})
 		]
@@ -80,11 +84,11 @@ export function createDelegatorClient({
 	// every selection carries the id, in the result types too
 	const options = { urqlClient, schema, autoIncludeIdField: 'id' };
 	return {
-		liveQuery: makeLiveQuery<Query, false, 'id'>({ ...options, availableSubscriptions, onError }),
 		query: makeQuery<Query, false, 'id'>(options),
 		mutate: makeMutation<Mutation, 'id'>(options),
-		subscribe: makeSubscription<Subscription, 'id'>(options),
+		subscribe: makeSubscription<Subscription, false, 'id'>({ ...options, onError }),
 		dispose: () => {
+			streams.dispose();
 			connections.dispose();
 			sse.dispose();
 		}

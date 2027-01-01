@@ -35,7 +35,7 @@ const REAUTH_INTERVAL_MS = 30_000;
 
 // `ctx` is undefined when upgrade-time auth failed (native client without a
 // session cookie); onAuthenticate resolves it from the in-band Bearer token.
-export interface YjsConnectionContext {
+interface YjsConnectionContext {
 	ctx: Context | undefined;
 }
 
@@ -374,5 +374,23 @@ export async function readPaperJson(paperId: string): Promise<string> {
 		return JSON.stringify(yDocToJson(connection.document));
 	} finally {
 		await connection.disconnect();
+	}
+}
+
+const STORE_ON_STOP_MS = 5000;
+
+/** Stores what is still waiting for its debounce, when the server stops. */
+export async function storeOpenPapers() {
+	hocuspocus.closeConnections();
+	hocuspocus.flushPendingStores();
+	// A stored paper nobody has open is unloaded
+	const deadline = Date.now() + STORE_ON_STOP_MS;
+	while (hocuspocus.documents.size > 0 && Date.now() < deadline) {
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+	if (hocuspocus.documents.size > 0) {
+		yjsLogger.error('Papers were still open when the server stopped', {
+			paperIds: [...hocuspocus.documents.keys()]
+		});
 	}
 }

@@ -174,7 +174,7 @@ r.mutationField('createCommittee', {
 			.returning()
 			.then(assertFirstEntryExists);
 
-		pubsub.updated(result.id);
+		pubsub.created();
 
 		return result.id;
 	}

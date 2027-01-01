@@ -9,6 +9,7 @@
 	import * as m from '#lib/paraglide/messages';
 	import ConferenceNavbar from '../ConferenceNavbar.svelte';
 	import { client } from '#lib/api/rumbleClient/client';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import AdoptionConfetti from '#lib/components/AdoptionConfetti.svelte';
 	import { goto } from '$app/navigation';
@@ -34,7 +35,9 @@
 		getIsGlobalAdmin()
 	]);
 	const earlyRole = conferenceUsersEarly?.[0]?.conferenceUserType;
-	if (!isGlobalAdmin && earlyRole !== 'ADMIN' && earlyRole !== 'TEAM') {
+	const mayWatch = isGlobalAdmin || earlyRole === 'ADMIN' || earlyRole === 'TEAM';
+	// The server cannot navigate: it leaves the page empty and the browser moves on
+	if (browser && !mayWatch) {
 		goto(
 			resolve('/app/[conferenceId]/participant', {
 				conferenceId: page.params.conferenceId!
@@ -259,7 +262,7 @@
 />
 
 <main id="main-content" tabindex="-1">
-	{#if conference}
+	{#if conference && mayWatch}
 		<MissionControlGrid conference={conference as unknown as MissionControlConference} {pulse} />
 	{/if}
 </main>

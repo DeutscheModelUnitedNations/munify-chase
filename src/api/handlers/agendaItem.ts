@@ -78,7 +78,7 @@ r.mutationField('createAgendaItem', {
 			return res.id;
 		});
 
-		pubsub.updated(agendaItemId);
+		pubsub.created();
 		return agendaItemId;
 	}
 });

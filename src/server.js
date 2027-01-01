@@ -13,3 +13,13 @@ server.on('upgrade', (req, socket, head) => {
 		socket.destroy();
 	}
 });
+
+// WebSockets keep the server from closing, and the database connections the process from ending
+let stopping;
+const stop = () => (stopping ??= globalThis.__wssShutdown?.());
+process.on('SIGTERM', stop);
+process.on('SIGINT', stop);
+process.on('sveltekit:shutdown', async () => {
+	await stop();
+	process.exit(0);
+});
